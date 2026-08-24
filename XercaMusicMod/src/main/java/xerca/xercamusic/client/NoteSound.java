@@ -5,6 +5,7 @@ import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import xerca.xercamusic.common.NoteEvent;
 
 import javax.annotation.Nullable;
 
@@ -58,17 +59,6 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
     }
 
     /**
-     * Enable multi-point glissando. Waypoints are evenly distributed across the duration.
-     * Segment 0: originalPitch → waypoints[0], Segment 1: waypoints[0] → waypoints[1], etc.
-     */
-    public void setGlissando(float[] targetPitches, int durationTicks) {
-        this.pitchWaypoints = targetPitches;
-        this.waypointPositions = null;
-        this.glissandoTotalTicks = Math.max(1, durationTicks);
-        this.glissandoTicksElapsed = 0;
-    }
-
-    /**
      * Enable multi-point glissando with custom timing positions.
      * @param targetPitches array of target pitches for each waypoint
      * @param positions     parallel array of fractional positions (0.0-1.0) when each waypoint is reached; null = evenly spaced
@@ -91,6 +81,43 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
         this.vibratoDelaySeconds = Math.max(0.0f, delaySeconds);
         this.vibratoFadeSeconds = Math.max(0.0f, fadeInSeconds);
         this.vibratoTicksElapsed = 0;
+    }
+
+    /**
+     * Apply the pitch effects described by {@code event} (glissando and/or vibrato) to this sound.
+     *
+     * @param basePitch     the unmodified pitch of the sample the note is played from
+     * @param durationTicks how long the note lasts, used to pace the glissando
+     */
+    void applyEffects(NoteEvent event, float basePitch, int durationTicks) {
+        if (event.hasGlissando()) {
+            byte[] waypoints = event.getEffectiveWaypoints();
+            if (waypoints != null && waypoints.length > 0) {
+                float[] pitchWaypoints = new float[waypoints.length];
+                for (int i = 0; i < waypoints.length; i++) {
+                    pitchWaypoints[i] = basePitch * (float) Math.pow(2.0, waypoints[i] / 12.0);
+                }
+
+                byte[] encodedPositions = event.getEffectivePositions();
+                float[] positions = null;
+                if (encodedPositions != null && encodedPositions.length == waypoints.length) {
+                    positions = new float[encodedPositions.length];
+                    for (int i = 0; i < encodedPositions.length; i++) {
+                        positions[i] = (encodedPositions[i] & 0xFF) / 100.0f;
+                    }
+                }
+                setGlissando(pitchWaypoints, positions, durationTicks);
+            }
+        }
+
+        if (event.hasVibrato()) {
+            setVibrato(
+                    event.vibratoDepthSemitones(),
+                    event.vibratoRateHz(),
+                    event.vibratoDelaySeconds(),
+                    event.vibratoFadeSeconds()
+            );
+        }
     }
 
     @Override

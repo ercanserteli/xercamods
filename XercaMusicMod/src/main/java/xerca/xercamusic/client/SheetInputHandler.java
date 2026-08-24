@@ -49,19 +49,6 @@ class SheetInputHandler {
             return true;
         }
 
-        // Overlays are rendered above the sheet controls, so they must also receive
-        // mouse input first when their bounds overlap the timeline/navigation sliders.
-        if (isInside(gui.noteEditBox, dmouseX, dmouseY)) {
-            gui.setFocused(gui.noteEditBox);
-            gui.setDragging(true);
-            return gui.noteEditBox.mouseClicked(new MouseButtonEvent(dmouseX, dmouseY, new MouseButtonInfo(mouseButton, 0)), false);
-        }
-        if (isInside(gui.markerEditBox, dmouseX, dmouseY)) {
-            gui.setFocused(gui.markerEditBox);
-            gui.setDragging(true);
-            return gui.markerEditBox.mouseClicked(new MouseButtonEvent(dmouseX, dmouseY, new MouseButtonInfo(mouseButton, 0)), false);
-        }
-
         if (gui.callSuperMouseClicked(dmouseX, dmouseY, mouseButton)) {
             gui.setDragging(true);
             return true;
@@ -203,15 +190,6 @@ class SheetInputHandler {
             }
         }
         return true;
-    }
-
-    private static boolean isInside(GuiEventListener listener, double mouseX, double mouseY) {
-        if (!(listener instanceof net.minecraft.client.gui.components.AbstractWidget widget)
-                || !widget.visible || !widget.active) {
-            return false;
-        }
-        return mouseX >= widget.getX() && mouseX < widget.getX() + widget.getWidth()
-                && mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight();
     }
 
     boolean handleMouseDragged(double posX, double posY, int mouseButton, double deltaX, double deltaY) {
@@ -771,7 +749,7 @@ class SheetInputHandler {
                 }
                 byte newNote = (byte) (event.note + semitones);
                 int newId = IItemInstrument.noteToId(newNote);
-                if (newId >= 0 && newId < IItemInstrument.MAX_NOTE - IItemInstrument.MIN_NOTE + 1) {
+                if (newId >= 0 && newId < IItemInstrument.TOTAL_NOTES) {
                     if (!changed) {
                         pushUndo();
                         gui.dirtyFlag.hasNotes = true;

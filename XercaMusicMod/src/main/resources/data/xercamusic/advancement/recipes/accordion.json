@@ -11,14 +11,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "minecraft:planks"
-            ]
-          },
-          {
-            "items": [
-              "minecraft:leather"
-            ]
+            "items": "minecraft:leather"
           }
         ]
       }

@@ -5,12 +5,13 @@ import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagProvider;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.tags.BlockTags;
 import xerca.xercamusic.common.block.Blocks;
 
 import java.util.concurrent.CompletableFuture;
 
 @SuppressWarnings("unused")
-public class BlockTags implements DataGeneratorEntrypoint {
+public class DataGenerators implements DataGeneratorEntrypoint {
     @Override
     public void onInitializeDataGenerator(FabricDataGenerator fabricDataGenerator) {
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
@@ -24,13 +25,13 @@ public class BlockTags implements DataGeneratorEntrypoint {
 
         @Override
         protected void addTags(HolderLookup.Provider registries) {
-            valueLookupBuilder(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE).add(
+            valueLookupBuilder(BlockTags.MINEABLE_WITH_AXE).add(
                     Blocks.BLOCK_METRONOME,
                     Blocks.MUSIC_BOX,
                     Blocks.DRUM_KIT,
                     Blocks.PIANO
             );
-            valueLookupBuilder(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE).add(
+            valueLookupBuilder(BlockTags.MINEABLE_WITH_PICKAXE).add(
                     Blocks.STEELPAN
             );
         }

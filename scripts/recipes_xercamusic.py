@@ -25,6 +25,11 @@ recipes = [
     ShapedRecipe([' s ', 'pip', 'rpr'], {'id': 'xercamusic:bass_guitar'}, {'p': {'item': 'minecraft:spruce_planks'}, 's': {'item': 'minecraft:stick'}, 'i': {'item': 'minecraft:string'}, 'r': {'item': 'minecraft:redstone'}}, {'item': 'minecraft:redstone'}, ""),
     ShapedRecipe(['iii', 'sss'], {'id': 'xercamusic:oboe'}, {'s': {'item': 'minecraft:stick'}, 'i': {'item': 'minecraft:iron_nugget'}}, {'item': 'minecraft:stick'}, ""),
     ShapedRecipe(['  g', 'ggg', 'gg '], {'id': 'xercamusic:french_horn'}, {'g': {'item': 'minecraft:gold_nugget'}}, {'item': 'minecraft:gold_nugget'}, ""),
+    ShapedRecipe(['ppp', 'sss', 'ppp'], {'id': 'xercamusic:harpsichord'}, {'s': {'item': 'minecraft:string'}, 'p': {'tag': 'minecraft:planks'}}, {'item': 'minecraft:string'}, ""),
+    ShapedRecipe(['sis', 's s'], {'id': 'xercamusic:steelpan'}, {'s': {'item': 'minecraft:stick'}, 'i': {'item': 'minecraft:iron_ingot'}}, {'item': 'minecraft:iron_ingot'}, ""),
+    ShapedRecipe([' i ', 'ili', ' i '], {'id': 'xercamusic:cuica'}, {'i': {'item': 'minecraft:iron_nugget'}, 'l': {'item': 'minecraft:leather'}}, {'item': 'minecraft:leather'}, ""),
+    ShapedRecipe(['plp', 'plp'], {'id': 'xercamusic:accordion'}, {'p': {'tag': 'minecraft:planks'}, 'l': {'item': 'minecraft:leather'}}, {'item': 'minecraft:leather'}, ""),
+    ShapedRecipe(['  g', 'g g', 'gg '], {'id': 'xercamusic:tenor_saxophone'}, {'g': {'item': 'minecraft:gold_nugget'}}, {'item': 'minecraft:gold_nugget'}, ""),
 
     ShapelessRecipe([{'item': 'minecraft:note_block'}, {'item': 'minecraft:clock'}], {'id': 'xercamusic:metronome'}, {'item': 'minecraft:note_block'}, ""),
     ShapelessRecipe([{'item': 'minecraft:paper'}, {'item': 'minecraft:ink_sac'}, {'item': 'minecraft:feather'}], {'id': 'xercamusic:music_sheet'}, {'item': 'minecraft:paper'}, ""),

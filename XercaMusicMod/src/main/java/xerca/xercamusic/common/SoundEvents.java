@@ -68,7 +68,7 @@ public class SoundEvents {
     private static final String NAME_BASS_GUITAR = "bass_guitar";
     private static final String NAME_HARP_MC = "harp_mc";
     private static final String NAME_REDSTONE_PIANO = "redstone_piano";
-        private static final String NAME_TRUMPET = "trumpet";
+    private static final String NAME_TRUMPET = "trumpet";
     private static final String NAME_ORGAN = "organ";
     private static final String NAME_HARPSICHORD = "harpsichord";
     private static final String NAME_STEELPAN = "steelpan";
@@ -129,6 +129,7 @@ public class SoundEvents {
         cuicas.clear();
         accordions.clear();
         tenor_saxophones.clear();
+
         // ranges
         addRange(drum_kits, NAME_DRUM_KIT, 21, 116);
         addRange(harp_mcs, NAME_HARP_MC, 27, 111, 6);
@@ -187,23 +188,29 @@ public class SoundEvents {
         addFixed(bass_guitars, NAME_BASS_GUITAR,
                 33, 39, 45, 51, 57, 63, 69, 75);
 
-        // Trumpet samples (MIDI 48-84, step 6)
         addFixed(trumpets, NAME_TRUMPET, 48, 54, 60, 66, 72, 78, 84);
 
-        // Eredstone Piano samples (MIDI 24-96, step 6)
         addFixed(redstone_pianos, NAME_REDSTONE_PIANO,
                 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96);
 
-        // Organ samples (MIDI 36-96, step 6)
         addFixed(organs, NAME_ORGAN,
                 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96);
-        
-        addFixed(harpsichords, NAME_HARPSICHORD, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84);
-        
-        addFixed(steelpans, NAME_STEELPAN, 42, 48, 54, 60, 66, 72, 78, 84, 90);
-        addFixed(cuicas, NAME_CUICA,  36, 42, 48, 54, 60, 66, 72, 78, 84, 90);
-        addFixed(accordions, NAME_ACCORDION, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90);
-        addFixed(tenor_saxophones, NAME_TENOR_SAXOPHONE, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78);
+
+        addFixed(harpsichords, NAME_HARPSICHORD,
+                30, 36, 42, 48, 54, 60, 66, 72, 78, 84);
+
+        addFixed(steelpans, NAME_STEELPAN,
+                42, 48, 54, 60, 66, 72, 78, 84, 90);
+
+        addFixed(cuicas, NAME_CUICA,
+                36, 42, 48, 54, 60, 66, 72, 78, 84, 90);
+
+        addFixed(accordions, NAME_ACCORDION,
+                30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90);
+
+        addFixed(tenor_saxophones, NAME_TENOR_SAXOPHONE,
+                24, 30, 36, 42, 48, 54, 60, 66, 72, 78);
+
         // Instrument SoundEvent setting
         ((IItemInstrument) Items.CYMBAL).setSounds(cymbals);
         ((IItemInstrument) Items.DRUM_KIT).setSounds(drum_kits);
@@ -232,6 +239,7 @@ public class SoundEvents {
         ((IItemInstrument) Items.CUICA).setSounds(cuicas);
         ((IItemInstrument) Items.ACCORDION).setSounds(accordions);
         ((IItemInstrument) Items.TENOR_SAXOPHONE).setSounds(tenor_saxophones);
+
         ((IItemInstrument) Items.HARP_MC).setSounds(harp_mcs);
     }
 

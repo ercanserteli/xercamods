@@ -13,24 +13,20 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.NotNull;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 
 public class BlockSteelpan extends BlockInstrument {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 
-    /*
-     * The Blockbench model VoxelShapes. The four entries follow Direction's
-     * horizontal data-value order: north, south, west, east.
-     */
     private static final VoxelShape BASE = Shapes.or(
             Block.box(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 16.0D),
             Block.box(15.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
             Block.box(1.0D, 0.0D, 0.0D, 15.0D, 1.0D, 1.0D),
             Block.box(1.0D, 0.0D, 15.0D, 15.0D, 1.0D, 16.0D)
     );
-    
+
+    // Indexed by Direction.get3DDataValue() - 2, i.e. north, south, west, east
     private static final VoxelShape[] SHAPES = {
             Shapes.or(
                     BASE,
@@ -70,9 +66,8 @@ public class BlockSteelpan extends BlockInstrument {
     }
 
     @Override
-    public @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter world, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        // Now the black outline will perfectly hug your complex 3D model!
-        return SHAPES[Math.max(0, state.getValue(FACING).get3DDataValue() - 2)];
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPES[state.getValue(FACING).get3DDataValue() - 2];
     }
 
     @Override
@@ -86,12 +81,12 @@ public class BlockSteelpan extends BlockInstrument {
     }
 
     @Override
-    public @NotNull BlockState rotate(BlockState state, Rotation rotation) {
+    public BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
-    public @NotNull BlockState mirror(BlockState state, Mirror mirror) {
+    public BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 

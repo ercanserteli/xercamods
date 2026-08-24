@@ -4,11 +4,13 @@ import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -628,6 +631,38 @@ public final class MusicRegressionGameTests {
     }
 
     @GameTest
+    public void clipboardDecodePreservesVibratoNotes(GameTestHelper helper) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeByte(MusicClipboard.COPY_BEGIN_BYTE);
+        buf.writeInt(7);
+        buf.writeInt(2);
+
+        NoteEvent vibrato = new NoteEvent((byte) 64, (short) 0, (byte) 96, (byte) 4);
+        vibrato.setVibratoEnabled(true);
+        vibrato.setVibratoDepthCents(75);
+        vibrato.setVibratoRateTenthsHz(65);
+        vibrato.setVibratoDelayTicks(6);
+        vibrato.setVibratoFadeTicks(9);
+        vibrato.encodeToBuffer(buf);
+        new NoteEvent((byte) 67, (short) 5, (byte) 110, (byte) 2).encodeToBuffer(buf);
+
+        buf.writeInt(0);
+
+        MusicClipboard.ParsedMusic parsed = MusicClipboard.decode(Base64.getEncoder().encodeToString(copyWrittenBytes(buf)));
+        assertTrue(helper, parsed != null, "Expected clipboard payload with vibrato notes to parse");
+        assert parsed != null;
+        assertTrue(helper, parsed.notes().size() == 2, "Expected both notes to survive the vibrato clipboard round trip");
+        NoteEvent decoded = parsed.notes().getFirst();
+        assertTrue(helper, decoded.hasVibrato(), "Expected clipboard vibrato flag to be preserved");
+        assertTrue(helper, decoded.vibratoDepthCents() == 75, "Expected clipboard vibrato depth to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoRateHz() - 6.5f) < 0.001f, "Expected clipboard vibrato rate to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoDelaySeconds() - 0.3f) < 0.001f, "Expected clipboard vibrato delay to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoFadeSeconds() - 0.45f) < 0.001f, "Expected clipboard vibrato fade to be preserved");
+        assertTrue(helper, !parsed.notes().get(1).hasVibrato(), "Expected the note after a vibrato note to stay aligned");
+        helper.succeed();
+    }
+
+    @GameTest
     public void clipboardDecodeAcceptsPreGlissandoCopyFormat(GameTestHelper helper) {
         MusicClipboard.ParsedMusic parsed = MusicClipboard.decode(PRE_GLISSANDO_CLIPBOARD_SAMPLE);
         assertTrue(helper, parsed != null, "Expected pre-glissando clipboard sample to parse");
@@ -1195,6 +1230,25 @@ public final class MusicRegressionGameTests {
 
         assertTrue(helper, !result.consumesAction(), "Expected distant piano use to be ignored");
         assertTrue(helper, countSpiritsNear(helper, pianoPos) == 0, "Expected distant piano use to not start playback");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void woodenBlocksAreMineableWithAnAxe(GameTestHelper helper) {
+        for (Block block : new Block[]{Blocks.BLOCK_METRONOME, Blocks.MUSIC_BOX, Blocks.DRUM_KIT, Blocks.PIANO}) {
+            assertTrue(helper, block.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE),
+                    "Expected " + BuiltInRegistries.BLOCK.getKey(block) + " to be in minecraft:mineable/axe");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void steelpanIsMineableWithAPickaxeOnly(GameTestHelper helper) {
+        BlockState steelpan = Blocks.STEELPAN.defaultBlockState();
+        assertTrue(helper, steelpan.is(BlockTags.MINEABLE_WITH_PICKAXE),
+                "Expected steelpan to be in minecraft:mineable/pickaxe");
+        assertTrue(helper, !steelpan.is(BlockTags.MINEABLE_WITH_AXE),
+                "Expected steelpan to stay out of minecraft:mineable/axe");
         helper.succeed();
     }
 }

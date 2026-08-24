@@ -171,6 +171,12 @@ public final class MusicClipboard {
                 }
             }
         }
+        if (event.hasVibrato()) {
+            if (buffer.readableBytes() < NoteEvent.VIBRATO_BUFFER_BYTES) {
+                return null;
+            }
+            event.decodeVibratoFromBuffer(buffer);
+        }
         return isValidNote(event) ? event : null;
     }
 
@@ -194,7 +200,7 @@ public final class MusicClipboard {
                 || event.length <= 0
                 || event.time + event.length > MAX_LENGTH_BEATS
                 || !isValidVolume(event.volume)
-                || (event.flags & ~NoteEvent.FLAG_GLISSANDO) != 0) {
+                || (event.flags & ~(NoteEvent.FLAG_GLISSANDO | NoteEvent.FLAG_VIBRATO)) != 0) {
             return false;
         }
         byte[] waypoints = event.glissandoWaypoints;

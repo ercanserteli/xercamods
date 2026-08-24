@@ -20,12 +20,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-
-import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix3x2fStack;
-
-import com.mojang.blaze3d.vertex.PoseStack;
-
 import xerca.xercamusic.common.*;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
@@ -71,9 +66,7 @@ public class GuiMusicSheet extends Screen {
     private static final int[] OCTAVE_COLORS_TRANS = {0x165B3200, 0x16FF0000, 0x160AEE00, 0x160059FF, 0x167B00FF, 0x16EF00B7, 0x1600E2DF, 0X16F4E800};
     private static final int[] VIBRATO_WAVE = {0, -1, 0, 1};
     static final int MAX_LENGTH_BEATS = 32000;
-    static final byte COPY_BEGIN_BYTE = (byte) 50;
     static final int MAX_NOTE_LENGTH = 120;  // Max note length in beats (byte max is 127)
-    private static final int MAX_EDITABLE_NOTE = IItemInstrument.idToNote(IItemInstrument.TOTAL_NOTES - 1);
     static final int MAX_UNDO_LENGTH = 16;
     private static final String NOTE_LEFT_STR_KEY = "note.leftButton";
     private static final String NOTE_RIGHT_STR_KEY = "note.rightButton";
@@ -159,10 +152,9 @@ public class GuiMusicSheet extends Screen {
     private int maxSliderPosition = 500;
     int currentOctavePos = 1;
     private float volume = 1.f;
-    static final int maxNoteLength = MAX_NOTE_LENGTH;
-    boolean helpOn = false;
-    int helpScrollOffset = 0;
-    private int helpContentHeight = 0;
+    boolean helpOn;
+    int helpScrollOffset;
+    private int helpContentHeight;
     private final int[] helpSectionContentY = new int[7];
     private int helpPanelX;
     private int helpPanelY;
@@ -261,7 +253,8 @@ public class GuiMusicSheet extends Screen {
         }
 
         this.id = sheetId;
-        if (sanitizeLoadedNotes()) {
+        // Only rewrite notes on sheets this player may edit, otherwise closing a signed sheet would resend it
+        if ((!isSigned || selfSigned || generation > 1) && sanitizeLoadedNotes()) {
             updateLength(false);
         }
         if (this.notes.isEmpty()) {
@@ -298,7 +291,7 @@ public class GuiMusicSheet extends Screen {
     }
 
     private static byte clampNoteToEditableRange(byte note) {
-        return (byte) Math.max(IItemInstrument.MIN_NOTE, Math.min(MAX_EDITABLE_NOTE, note));
+        return (byte) Math.max(IItemInstrument.MIN_NOTE, Math.min(IItemInstrument.MAX_NOTE, note));
     }
 
     private static byte clampNoteLength(byte length) {
@@ -807,45 +800,11 @@ public class GuiMusicSheet extends Screen {
             return null;
         }
 
-        this.applyNoteEffects(sound, event, insSound.pitch(), beatsToTicks(event.length));
+        if (sound != null) {
+            sound.applyEffects(event, insSound.pitch(), beatsToTicks(event.length));
+        }
 
         return sound;
-    }
-    
-    private void applyNoteEffects(NoteSound sound, NoteEvent event, float basePitch, int durationTicks) {
-        if (sound == null) {
-            return;
-        }
-
-        if (event.hasGlissando()) {
-            byte[] waypoints = event.getEffectiveWaypoints();
-            if (waypoints != null && waypoints.length > 0) {
-                float[] pitchWaypoints = new float[waypoints.length];
-                for (int i = 0; i < waypoints.length; i++) {
-                    pitchWaypoints[i] = basePitch * (float) Math.pow(2.0, waypoints[i] / 12.0);
-                }
-
-                byte[] encodedPositions = event.getEffectivePositions();
-                if (encodedPositions != null && encodedPositions.length == waypoints.length) {
-                    float[] positions = new float[encodedPositions.length];
-                    for (int i = 0; i < encodedPositions.length; i++) {
-                        positions[i] = (encodedPositions[i] & 0xFF) / 100.0f;
-                    }
-                    sound.setGlissando(pitchWaypoints, positions, durationTicks);
-                } else {
-                    sound.setGlissando(pitchWaypoints, durationTicks);
-                }
-            }
-        }
-
-        if (event.hasVibrato()) {
-            sound.setVibrato(
-                    event.vibratoDepthSemitones(),
-                    event.vibratoRateHz(),
-                    event.vibratoDelaySeconds(),
-                    event.vibratoFadeSeconds()
-            );
-        }
     }
 
     private int beatsToTicks(int beats) {
@@ -2026,22 +1985,17 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        protected void renderContents(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void renderContents(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
             if (!instrumentStack.isEmpty()) {
                 guiGraphics.renderItem(instrumentStack, getX(), getY());
             }
 
-            Matrix3x2fStack pose = guiGraphics.pose();
             if (isHovered && active) {
-                pose.pushMatrix();
                 guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, INSTRUMENT_HOVER_COLOR);
-                pose.popMatrix();
             }
 
             if (prevInsLocked) {
-                pose.pushMatrix();
                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, LOCK_TEXTURE, getX() + 1, getY(), 0, 0, 5, 7, 5, 7);
-                pose.popMatrix();
             }
         }
     }
@@ -2074,6 +2028,7 @@ public class GuiMusicSheet extends Screen {
         private static final String[] noteNamesSolfege = {"La", "La#", "Si", "Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#"};
         private @Nullable NoteEvent event;
         private @Nullable NoteSound previewSound;
+        private @Nullable BetterSlider draggedSlider;
         private boolean changed;
         private boolean refreshPreviewOnRelease;
 
@@ -2083,7 +2038,7 @@ public class GuiMusicSheet extends Screen {
                 @Override
                 public void applyValue() {
                     setChanged();
-                    event.volume = (byte) Math.round(value * 127.0f);
+                    requireEvent().volume = (byte) Math.round(value * 127.0f);
                 }
             };
             sliderVibratoDepth = new BetterSlider(5, 0, 94, 10,
@@ -2093,7 +2048,7 @@ public class GuiMusicSheet extends Screen {
                 @Override
                 public void applyValue() {
                     setChanged();
-                    event.setVibratoDepthCents((int) Math.round(getValue()));
+                    requireEvent().setVibratoDepthCents((int) Math.round(getValue()));
                     refreshPreviewOnRelease = true;
                 }
             };
@@ -2105,7 +2060,7 @@ public class GuiMusicSheet extends Screen {
                 @Override
                 public void applyValue() {
                     setChanged();
-                    event.setVibratoRateTenthsHz((int) Math.round(getValue() * 10.0));
+                    requireEvent().setVibratoRateTenthsHz((int) Math.round(getValue() * 10.0));
                     refreshPreviewOnRelease = true;
                 }
             };
@@ -2116,7 +2071,7 @@ public class GuiMusicSheet extends Screen {
                 @Override
                 public void applyValue() {
                     setChanged();
-                    event.setVibratoDelayTicks((int) Math.round(getValue() * 20.0));
+                    requireEvent().setVibratoDelayTicks((int) Math.round(getValue() * 20.0));
                     refreshPreviewOnRelease = true;
                 }
             };
@@ -2127,11 +2082,12 @@ public class GuiMusicSheet extends Screen {
                 @Override
                 public void applyValue() {
                     setChanged();
-                    event.setVibratoFadeTicks((int) Math.round(getValue() * 20.0));
+                    requireEvent().setVibratoFadeTicks((int) Math.round(getValue() * 20.0));
                     refreshPreviewOnRelease = true;
                 }
             };
             buttonNoteDown = Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> {
+                NoteEvent event = requireEvent();
                 if (event.note > IItemInstrument.MIN_NOTE) {
                     setChanged();
                     event.note--;
@@ -2139,7 +2095,8 @@ public class GuiMusicSheet extends Screen {
                 }
             }).bounds(0, 0, 10, 8).build();
             buttonNoteUp = Button.builder(Component.translatable(NOTE_RIGHT_STR_KEY), button -> {
-                if (event.note < MAX_EDITABLE_NOTE) {
+                NoteEvent event = requireEvent();
+                if (event.note < IItemInstrument.MAX_NOTE) {
                     setChanged();
                     event.note++;
                     playPrev();
@@ -2162,18 +2119,13 @@ public class GuiMusicSheet extends Screen {
                 }
             }).bounds(0, 0, 10, 8).build();
             buttonVibrato = Button.builder(Component.empty(), button -> {
+                NoteEvent event = requireEvent();
                 setChanged();
                 event.setVibratoEnabled(!event.hasVibrato());
                 updateVibratoControls();
                 playPrev();
             }).bounds(0, 0, 94, 10).build();
-            buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> {
-                this.visible = false;
-                this.active = false;
-                if (previewSound != null && !previewSound.isStopped()) {
-                    previewSound.stopSound();
-                }
-            }).bounds(0, 0, 10, 10).build();
+            buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> close()).bounds(0, 0, 10, 10).build();
             buttonPrev = Button.builder(Component.translatable("note.startPreviewButton"), button -> playPrev()).
                     bounds(0, 0, 10, 10).build();
 
@@ -2191,17 +2143,10 @@ public class GuiMusicSheet extends Screen {
             children[11] = buttonPrev;
         }
 
-        private byte clampNote(byte note) {
-            return clampNoteToEditableRange(note);
-        }
-
-        private byte clampLength(byte length) {
-            return clampNoteLength(length);
-        }
-
         private void sanitizeEditedEvent() {
-            byte clampedNote = clampNote(event.note);
-            byte clampedLength = clampLength(event.length);
+            NoteEvent event = requireEvent();
+            byte clampedNote = clampNoteToEditableRange(event.note);
+            byte clampedLength = clampNoteLength(event.length);
             if (event.note != clampedNote || event.length != clampedLength) {
                 setChanged();
                 event.note = clampedNote;
@@ -2222,7 +2167,7 @@ public class GuiMusicSheet extends Screen {
             if (previewSound != null && !previewSound.isStopped()) {
                 previewSound.stopSound();
             }
-            previewSound = playSound(event, previewInstrument);
+            previewSound = playSound(requireEvent(), previewInstrument);
         }
 
         private void updateVibratoControls() {
@@ -2328,6 +2273,7 @@ public class GuiMusicSheet extends Screen {
             changed = false;
             this.event = event;
             sanitizeEditedEvent();
+            this.draggedSlider = null;
             this.refreshPreviewOnRelease = false;
             this.height = event.hasVibrato() ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT;
             x = Math.max(0, Math.min(x, GuiMusicSheet.this.width - width));
@@ -2359,6 +2305,9 @@ public class GuiMusicSheet extends Screen {
                     if (widget.visible
                             && mouseX >= widget.getX() && mouseX < widget.getX() + widget.getWidth() &&
                             mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight()) {
+                        if (widget instanceof BetterSlider slider) {
+                            draggedSlider = slider;
+                        }
                         widget.mouseClicked(event, isDoubleClick);
                         return true;
                     }
@@ -2377,15 +2326,9 @@ public class GuiMusicSheet extends Screen {
 
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-            double posX = event.x();
-            double posY = event.y();
-            for (AbstractWidget widget : children) {
-                if (widget instanceof BetterSlider slider && slider.active && slider.visible
-                        && posX >= slider.getX() && posX < slider.getX() + slider.getWidth()
-                        && posY >= slider.getY() && posY < slider.getY() + slider.getHeight()) {
-                    slider.mouseDragged(event, deltaX, deltaY);
-                    break;
-                }
+            // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+                draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;
         }
@@ -2397,6 +2340,7 @@ public class GuiMusicSheet extends Screen {
 
         @Override
         public boolean mouseReleased(MouseButtonEvent event) {
+            draggedSlider = null;
             for (AbstractWidget widget : children) {
                 if (widget instanceof BetterSlider slider) {
                     slider.onRelease(event);
@@ -2431,6 +2375,7 @@ public class GuiMusicSheet extends Screen {
         public final Button buttonDelete;
         public final Button buttonExit;
         private @Nullable VolumeMarker marker;
+        private @Nullable BetterSlider draggedSlider;
         private final AbstractWidget[] children = new AbstractWidget[4];
         private boolean changed;
 
@@ -2495,6 +2440,7 @@ public class GuiMusicSheet extends Screen {
                 noteEditBox.close();
             }
             changed = false;
+            this.draggedSlider = null;
             this.setX(x);
             this.setY(y);
             this.visible = true;
@@ -2528,6 +2474,9 @@ public class GuiMusicSheet extends Screen {
                 for(AbstractWidget widget : children) {
                     if(mouseX >= widget.getX() && mouseX < widget.getX() + widget.getWidth() &&
                             mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight()){
+                        if (widget instanceof BetterSlider slider) {
+                            draggedSlider = slider;
+                        }
                         widget.mouseClicked(event, isDoubleClick);
                         return true;
                     }
@@ -2544,15 +2493,9 @@ public class GuiMusicSheet extends Screen {
 
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-            double posX = event.x();
-            double posY = event.y();
-            if(posX >= sliderStartVolume.getX() && posX < sliderStartVolume.getX() + sliderStartVolume.getWidth() &&
-                    posY >= sliderStartVolume.getY() && posY < sliderStartVolume.getY() + sliderStartVolume.getHeight()){
-                sliderStartVolume.mouseDragged(event, deltaX, deltaY);
-            }
-            if(posX >= sliderEndVolume.getX() && posX < sliderEndVolume.getX() + sliderEndVolume.getWidth() &&
-                    posY >= sliderEndVolume.getY() && posY < sliderEndVolume.getY() + sliderEndVolume.getHeight()){
-                sliderEndVolume.mouseDragged(event, deltaX, deltaY);
+            // The drag stays with the slider that was pressed, so slipping onto the other one does not move it
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+                draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;
         }
@@ -2564,6 +2507,7 @@ public class GuiMusicSheet extends Screen {
 
         @Override
         public boolean mouseReleased(MouseButtonEvent event) {
+            draggedSlider = null;
             sliderStartVolume.onRelease(event);
             sliderEndVolume.onRelease(event);
             return true;

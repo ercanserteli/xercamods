@@ -29,6 +29,7 @@ public class NoteEvent implements Serializable {
     public static final int MIN_VIBRATO_RATE_TENTHS_HZ = 20;
     public static final int MAX_VIBRATO_RATE_TENTHS_HZ = 80;
     public static final int MAX_VIBRATO_ENVELOPE_TICKS = 40;
+    public static final int VIBRATO_BUFFER_BYTES = 4;
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -38,8 +39,8 @@ public class NoteEvent implements Serializable {
     public byte length;
     public byte flags;              // Articulation flags (see FLAG_* constants)
     public byte glissandoInterval;  // Signed semitones to slide for glissando (+up, -down); used for single-point
-    public byte[] glissandoWaypoints; // Multi-point glissando: array of semitone offsets. null = use glissandoInterval
-    public byte[] glissandoWaypointPositions; // Parallel to glissandoWaypoints: beat position as % of note length (1-100). null = evenly spaced.
+    public @Nullable byte[] glissandoWaypoints; // Multi-point glissando: array of semitone offsets. null = use glissandoInterval
+    public @Nullable byte[] glissandoWaypointPositions; // Parallel to glissandoWaypoints: beat position as % of note length (1-100). null = evenly spaced.
     private byte vibratoDepthCents;
     private byte vibratoRateTenthsHz;
     private byte vibratoDelayTicks;
@@ -434,32 +435,21 @@ public class NoteEvent implements Serializable {
         }
         resetVibratoSettings();
         if (hasVibrato()) {
-            this.vibratoDepthCents = buf.readByte();
-            this.vibratoRateTenthsHz = buf.readByte();
-            this.vibratoDelayTicks = buf.readByte();
-            this.vibratoFadeTicks = buf.readByte();
-            sanitizeVibratoSettings();
+            decodeVibratoFromBuffer(buf);
         }
+    }
+
+    // Reads the VIBRATO_BUFFER_BYTES trailing bytes written by encodeToBuffer for vibrato notes
+    void decodeVibratoFromBuffer(FriendlyByteBuf buf) {
+        this.vibratoDepthCents = buf.readByte();
+        this.vibratoRateTenthsHz = buf.readByte();
+        this.vibratoDelayTicks = buf.readByte();
+        this.vibratoFadeTicks = buf.readByte();
+        sanitizeVibratoSettings();
     }
 
     public float floatVolume() {
         return volume/127.0f;
     }
 
-    @SuppressWarnings("MethodDoesntCallSuperMethod")
-    @Override
-    public NoteEvent clone() {
-        NoteEvent copy = new NoteEvent(note, time, volume, length, flags, glissandoInterval);
-        if (glissandoWaypoints != null) {
-            copy.glissandoWaypoints = glissandoWaypoints.clone();
-        }
-        if (glissandoWaypointPositions != null) {
-            copy.glissandoWaypointPositions = glissandoWaypointPositions.clone();
-        }
-        copy.vibratoDepthCents = vibratoDepthCents;
-        copy.vibratoRateTenthsHz = vibratoRateTenthsHz;
-        copy.vibratoDelayTicks = vibratoDelayTicks;
-        copy.vibratoFadeTicks = vibratoFadeTicks;
-        return copy;
-    }
 }
