@@ -70,7 +70,7 @@ class SheetInputHandler {
             int my = mouseY - gui.noteImageY;
             if (validClick(mx, my)) {
                 gui.selectionStart = gui.editCursorEnd = gui.editCursor =
-                        ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                        ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
                 if (isShiftHeld()) {
                     byte note = pixelToNote(my);
                     gui.rectSelection = true;
@@ -92,7 +92,7 @@ class SheetInputHandler {
                 int nrx = mx - GuiMusicSheet.NOTE_REGION_LEFT;
                 int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
 
-                int time = (nrx / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                int time = (nrx / gui.pixelsPerBeat()) + gui.sliderPosition;
                 int note = gui.noteFromPixelY(nry);
                 if (mouseButton == 0) {
                     // Check for Shift (crescendo) or Ctrl (decrescendo) modifiers
@@ -218,7 +218,7 @@ class SheetInputHandler {
         // if right button is pressed
         if (mouseButton == 1) {
             if (validClick(mx, my)) {
-                int noteX = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                int noteX = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
                 if (gui.selectionStart > noteX) {
                     gui.editCursor = noteX;
                 } else {
@@ -239,7 +239,7 @@ class SheetInputHandler {
                     gui.currentlyAddedMarker = marker;
                 }
             } else if (gui.currentlyAddedNote != null && validClick(mx, my)) {
-                int time = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                int time = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
                 if (gui.currentlyAddedNote.time < time && time - gui.currentlyAddedNote.time <= GuiMusicSheet.MAX_NOTE_LENGTH) {
                     gui.currentlyAddedNote.length = (byte) (time - gui.currentlyAddedNote.time);
                 }
@@ -254,7 +254,7 @@ class SheetInputHandler {
 
         int nrx = mx - GuiMusicSheet.NOTE_REGION_LEFT;
         int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
-        int time = (nrx / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+        int time = (nrx / gui.pixelsPerBeat()) + gui.sliderPosition;
         int note = gui.noteFromPixelY(nry);
 
         // Update marker bounds
@@ -1023,7 +1023,7 @@ class SheetInputHandler {
         if (gui.glissandoSourceNote == null || gui.glissandoSourceNote.length <= 0) {
             return 1;
         }
-        float exactTime = noteRegionX / (float) gui.pixelsPerGridUnit() + gui.sliderPosition;
+        float exactTime = noteRegionX / (float) gui.pixelsPerBeat() + gui.sliderPosition;
         int relativeBeat = (int) Math.floor(exactTime - gui.glissandoSourceNote.time);
         int noteLength = gui.glissandoSourceNote.length & 0xFF;
         return Math.clamp(relativeBeat + 1L, 1, noteLength);

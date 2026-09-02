@@ -181,6 +181,8 @@ public class SoundEvents {
         // ranges
         addRange(drum_kits, NAME_DRUM_KIT, 21, 116);
         addRange(harp_mcs, NAME_HARP_MC, 27, 111, 6);
+        addRange(bongos, NAME_BONGOS, 45, 80);
+        addRange(timpanis, NAME_TIMPANI, 45, 92);
 
         addFixed(guitars, NAME_GUITAR,
                 24, 28, 34, 40, 48, 54, 55, 59, 65, 72, 78, 84, 90, 96, 102);
@@ -284,10 +286,6 @@ public class SoundEvents {
 
         addFixed(lutes, NAME_LUTE,
                 38, 44, 50, 56, 62, 68, 74);
-
-        addRange(bongos, NAME_BONGOS, 45, 80);
-
-        addRange(timpanis, NAME_TIMPANI, 45, 92);
 
         addFixed(glockenspiels, NAME_GLOCKENSPIEL,
                 48, 54, 60, 66, 72, 78, 84);

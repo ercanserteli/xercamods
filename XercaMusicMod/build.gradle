@@ -87,8 +87,11 @@ tasks.register("generateSoundsJson") {
             String relativePath = soundsRoot.toPath().relativize(sample.toPath()).toString().replace('\\', '/')
             String soundPath = relativePath.substring(0, relativePath.length() - ".ogg".length())
             String instrumentName = sample.parentFile.name
-            String noteNumber = (sample.name =~ /(\d+)\.ogg$/)[0][1]
-            String eventName = instrumentName + noteNumber
+            def noteMatcher = sample.name =~ /(\d+)\.ogg$/
+            if (!noteMatcher) {
+                throw new GradleException("Sample $sample does not end in a note number")
+            }
+            String eventName = instrumentName + noteMatcher[0][1]
 
             if (soundDefinitions.containsKey(eventName)) {
                 throw new GradleException("Duplicate sound event name '$eventName' from $sample")

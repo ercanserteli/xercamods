@@ -38,7 +38,6 @@ import static xerca.xercamusic.common.Mod.MAX_NOTES_IN_PACKET;
 import static xerca.xercamusic.common.Mod.onlyCallOnClient;
 
 public class GuiMusicSheet extends Screen {
-    public static final int BEATS_IN_SCREEN = 91;
     private static final int MAX_ZOOM_LEVEL = 6;
     private static final String[] OCTAVE_NAMES = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
     private static final Identifier NOTE_GUI_LEFT_TEXTURE = Mod.id("textures/gui/music_sheet_left.png");
@@ -178,7 +177,8 @@ public class GuiMusicSheet extends Screen {
          "note.helpNav2a", "note.helpNav2b",
          "note.helpNav3a", "note.helpNav3b",
          "note.helpNav4a", "note.helpNav4b",
-         "note.helpNav5a", "note.helpNav5b"},
+         "note.helpNav5a", "note.helpNav5b",
+         "note.helpNav6a", "note.helpNav6b"},
         {"note.helpSection.playback",
          "note.helpPlay1a", "note.helpPlay1b",
          "note.helpPlay2a", "note.helpPlay2b",
@@ -347,10 +347,6 @@ public class GuiMusicSheet extends Screen {
 
     boolean callSuperMouseScrolled(double x, double y, double sx, double sy) {
         return super.mouseScrolled(x, y, sx, sy);
-    }
-
-    private static int octaveFromNote(byte note) {
-        return (note - IItemInstrument.MIN_NOTE) / 12;
     }
 
     private int getCurrentOffhandInsIndex() {
@@ -767,11 +763,6 @@ public class GuiMusicSheet extends Screen {
         return 3 + zoomLevel;
     }
 
-    // Kept for callers that deal with horizontal grid positions.
-    int pixelsPerGridUnit() {
-        return pixelsPerBeat();
-    }
-
     int beatsInScreen() {
         return (NOTE_REGION_RIGHT - NOTE_REGION_LEFT + 1) / pixelsPerBeat();
     }
@@ -885,7 +876,7 @@ public class GuiMusicSheet extends Screen {
     }
 
     private int beatsToTicks(int beats) {
-        return Math.round(beats * 20.0f / bps);
+        return Math.max(1, Math.round(beats * 20.0f / bps));
     }
 
     private void playPreviewSound(int curStart, int curEnd) {
@@ -1089,7 +1080,7 @@ public class GuiMusicSheet extends Screen {
                 // The sheet texture contains its normal-sized grid. Cover just the
                 // editable region so the zoomed grid does not have small lines showing through.
                 guiGraphics.fill(x1, noteImageY + NOTE_REGION_TOP, x2, noteImageY + NOTE_REGION_BOTTOM, 0xFFFFF3DE);
-                for (int x = x1; x < x2; x += pixelsPerGridUnit()) {
+                for (int x = x1; x < x2; x += pixelsPerBeat()) {
                     guiGraphics.fill(x, noteImageY + NOTE_REGION_TOP, x + 1, noteImageY + NOTE_REGION_BOTTOM, 0xFFCCBFA8);
                 }
             }
@@ -1468,7 +1459,7 @@ public class GuiMusicSheet extends Screen {
             if (rectSelection) {
                 // Rectangular selection: only cover the selected note range
                 y1 = noteToPixelY(rectSelectNoteTop);
-                y2 = noteToPixelY(rectSelectNoteBottom) + pixelsPerGridUnit();
+                y2 = noteToPixelY(rectSelectNoteBottom) + pixelsPerBeat();
                 // Clamp to note region bounds
                 y1 = Math.max(y1, noteImageY + NOTE_REGION_TOP);
                 y2 = Math.min(y2, noteImageY + NOTE_REGION_BOTTOM);
@@ -1704,7 +1695,7 @@ public class GuiMusicSheet extends Screen {
         }
 
         int noteRegionX = mouseRelX - NOTE_REGION_LEFT;
-        float exactTime = noteRegionX / (float) pixelsPerGridUnit() + sliderPosition;
+        float exactTime = noteRegionX / (float) pixelsPerBeat() + sliderPosition;
         int relativeBeat = (int) Math.floor(exactTime - event.time);
         int beatIndex = Math.clamp(relativeBeat + 1L, 1, noteLength);
         byte hoveredNote = (byte) noteFromPixelY(mouseRelY - NOTE_REGION_TOP);
@@ -2049,7 +2040,7 @@ public class GuiMusicSheet extends Screen {
     /** A compact reset-to-fit icon: four stepped corners around a small screen. */
     public static class ZoomResetButton extends Button {
         public ZoomResetButton(int x, int y, OnPress onClick) {
-            super(x, y, 16, 16, Component.literal("Reset zoom"), onClick, DEFAULT_NARRATION);
+            super(x, y, 16, 16, Component.translatable("note.resetZoom"), onClick, DEFAULT_NARRATION);
         }
 
         @Override
