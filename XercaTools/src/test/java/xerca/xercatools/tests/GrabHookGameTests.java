@@ -1,20 +1,30 @@
 package xerca.xercatools.tests;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import xerca.xercatools.enchantment.GrabHookEnchantments;
 import xerca.xercatools.entity.EntityGrabHook;
 import xerca.xercatools.item.Items;
+
+import java.util.List;
+import java.util.Optional;
 
 public class GrabHookGameTests {
     private static final String BASIC_TEMPLATE = "xercatools:basic_test";
@@ -179,6 +189,24 @@ public class GrabHookGameTests {
             "Gentle Grab should still catch the entity");
         helper.assertTrue(pig.getHealth() == healthBefore,
             "Gentle Grab should deal no damage on catch");
+        helper.succeed();
+    }
+
+    @GameTest(template = BASIC_TEMPLATE, batch = WEAPONS_BATCH)
+    public static void grabHookOffersEnchantmentsInEnchantingTable(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack rod = new ItemStack(Items.GRAB_HOOK);
+        helper.assertTrue(rod.isEnchantable(), "Grab hook should be enchantable");
+
+        Optional<HolderSet.Named<Enchantment>> tableEnchantments =
+            level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(EnchantmentTags.IN_ENCHANTING_TABLE);
+        helper.assertTrue(tableEnchantments.isPresent(), "Enchanting table enchantment tag should exist");
+
+        List<EnchantmentInstance> available =
+            EnchantmentHelper.getAvailableEnchantmentResults(30, rod, tableEnchantments.get().stream());
+        Holder<Enchantment> turboGrab = GrabHookEnchantments.turboGrab(level.registryAccess());
+        helper.assertTrue(available.stream().anyMatch(i -> i.enchantment.equals(turboGrab)),
+            "Enchanting table should offer Turbo Grab for the grab hook, got " + available.size() + " results");
         helper.succeed();
     }
 }

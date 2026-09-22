@@ -21,7 +21,7 @@ import java.util.List;
 
 public class ItemGrabHook extends FishingRodItem {
     public ItemGrabHook(String name) {
-        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)).durability(210));
+        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)).durability(210).enchantable(1));
     }
 
     @Override
