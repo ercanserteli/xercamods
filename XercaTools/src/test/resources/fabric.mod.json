@@ -10,7 +10,8 @@
       "xerca.xercatools.tests.WeaponsGameTests",
       "xerca.xercatools.tests.ScytheGameTests",
       "xerca.xercatools.tests.GrabHookGameTests",
-      "xerca.xercatools.tests.FlaskAndLauncherGameTests"
+      "xerca.xercatools.tests.FlaskAndLauncherGameTests",
+      "xerca.xercatools.tests.EnchantabilityGameTests"
     ]
   },
   "depends": {
