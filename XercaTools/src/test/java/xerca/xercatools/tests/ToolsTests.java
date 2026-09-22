@@ -46,6 +46,10 @@ public class ToolsTests {
             helper.register(Mod.id("grab_hook_damages_entity_by_default"), grabHookGameTests::grabHookDamagesEntityByDefault);
             helper.register(Mod.id("grab_hook_keeps_corpse_when_entity_dies_on_impact"), grabHookGameTests::grabHookKeepsCorpseWhenEntityDiesOnImpact);
             helper.register(Mod.id("grab_hook_gentle_grab_deals_no_damage"), grabHookGameTests::grabHookGentleGrabDealsNoDamage);
+            helper.register(Mod.id("grab_hook_offers_enchantments_in_enchanting_table"), grabHookGameTests::grabHookOffersEnchantmentsInEnchantingTable);
+            EnchantabilityGameTests enchantabilityGameTests = new EnchantabilityGameTests();
+            helper.register(Mod.id("enchantable_items_are_enchantable"), enchantabilityGameTests::enchantableItemsAreEnchantable);
+            helper.register(Mod.id("enchantable_items_offer_unbreaking"), enchantabilityGameTests::enchantableItemsOfferUnbreaking);
             ScytheGameTests scytheGameTests = new ScytheGameTests();
             helper.register(Mod.id("scythe_can_harvest_max_age_crop"), scytheGameTests::scytheCanHarvestMaxAgeCrop);
             helper.register(Mod.id("scythe_cannot_harvest_young_crop"), scytheGameTests::scytheCannotHarvestYoungCrop);
