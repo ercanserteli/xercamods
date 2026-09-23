@@ -96,6 +96,7 @@
   "note.resetZoom": "ズームをリセット",
   "note.helpTooltip": "ヘルプを表示",
   "note.helpTitle": "ヘルプと操作",
+  "note.searchSection": "コントロールまたはキーを検索...",
   "note.helpSection.mouse": "マウス",
   "note.helpSection.navigation": "ナビゲーション",
   "note.helpSection.playback": "再生",

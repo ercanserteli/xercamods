@@ -96,6 +96,7 @@
   "note.resetZoom": "Återställ zoom",
   "note.helpTooltip": "Visa hjälp",
   "note.helpTitle": "Hjälp och kontroller",
+  "note.searchSection": "Sök efter kontroller eller tangenter...",
   "note.helpSection.mouse": "Mus",
   "note.helpSection.navigation": "Navigering",
   "note.helpSection.playback": "Uppspelning",

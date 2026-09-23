@@ -96,6 +96,7 @@
   "note.resetZoom": "Сбросить масштаб",
   "note.helpTooltip": "Показать справку",
   "note.helpTitle": "Справка и управление",
+  "note.searchSection": "Поиск контролов или клавиш...",
   "note.helpSection.mouse": "Мышь",
   "note.helpSection.navigation": "Навигация",
   "note.helpSection.playback": "Воспроизведение",

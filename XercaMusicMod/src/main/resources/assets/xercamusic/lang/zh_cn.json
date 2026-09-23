@@ -96,6 +96,7 @@
   "note.resetZoom": "重置缩放",
   "note.helpTooltip": "显示帮助",
   "note.helpTitle": "帮助与操作",
+  "note.searchSection": "搜索操作或按键...",
   "note.helpSection.mouse": "鼠标",
   "note.helpSection.navigation": "导航",
   "note.helpSection.playback": "播放",
