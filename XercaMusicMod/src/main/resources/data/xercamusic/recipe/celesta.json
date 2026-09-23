@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ppp",
+    "iii",
+    "ppp"
+  ],
+  "key": {
+    "i": "minecraft:iron_nugget",
+    "p": "#minecraft:planks"
+  },
+  "result": {
+    "id": "xercamusic:celesta"
+  }
+}

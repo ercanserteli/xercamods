@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sls",
+    "sls"
+  ],
+  "key": {
+    "s": "minecraft:stick",
+    "l": "minecraft:leather"
+  },
+  "result": {
+    "id": "xercamusic:bongos"
+  }
+}

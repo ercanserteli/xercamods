@@ -40,6 +40,7 @@ class SheetInputHandler {
             int my = (int) Math.round(dmouseY);
             if (!gui.handleHelpClick(mx, my)) {
                 gui.helpOn = false;
+                gui.helpSearchFocused = false;
                 gui.updateButtons();
             }
             return true;
@@ -47,6 +48,19 @@ class SheetInputHandler {
 
         if (handleTopLevelMouseClicked(dmouseX, dmouseY, mouseButton)) {
             return true;
+        }
+
+        // Overlays are rendered above the sheet controls, so they must also receive
+        // mouse input first when their bounds overlap the timeline/navigation sliders.
+        if (isInside(gui.noteEditBox, dmouseX, dmouseY)) {
+            gui.setFocused(gui.noteEditBox);
+            gui.setDragging(true);
+            return gui.noteEditBox.mouseClicked(new MouseButtonEvent(dmouseX, dmouseY, new MouseButtonInfo(mouseButton, 0)), false);
+        }
+        if (isInside(gui.markerEditBox, dmouseX, dmouseY)) {
+            gui.setFocused(gui.markerEditBox);
+            gui.setDragging(true);
+            return gui.markerEditBox.mouseClicked(new MouseButtonEvent(dmouseX, dmouseY, new MouseButtonInfo(mouseButton, 0)), false);
         }
 
         if (gui.callSuperMouseClicked(dmouseX, dmouseY, mouseButton)) {
@@ -70,7 +84,7 @@ class SheetInputHandler {
             int my = mouseY - gui.noteImageY;
             if (validClick(mx, my)) {
                 gui.selectionStart = gui.editCursorEnd = gui.editCursor =
-                        ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / 3) + gui.sliderPosition;
+                        ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
                 if (isShiftHeld()) {
                     byte note = pixelToNote(my);
                     gui.rectSelection = true;
@@ -92,8 +106,8 @@ class SheetInputHandler {
                 int nrx = mx - GuiMusicSheet.NOTE_REGION_LEFT;
                 int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
 
-                int time = (nrx / 3) + gui.sliderPosition;
-                int note = 47 - (nry / 3) + IItemInstrument.MIN_NOTE + gui.currentOctavePos * 12;
+                int time = (nrx / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                int note = gui.noteFromPixelY(nry);
                 if (mouseButton == 0) {
                     // Check for Shift (crescendo) or Ctrl (decrescendo) modifiers
                     boolean shiftHeld = isShiftHeld();
@@ -175,9 +189,12 @@ class SheetInputHandler {
                 }
             } else {
                 // Test current octave clicks
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < gui.visibleOctaves(); i++) {
                     final int x = GuiMusicSheet.NOTE_REGION_LEFT - 24;
-                    final int y = GuiMusicSheet.NOTE_REGION_BOTTOM - 18 - i * 36;
+                    int lowerRows = i * 12;
+                    int upperRows = Math.min((i + 1) * 12, gui.visibleNoteRows());
+                    final int y = (gui.pixelFromBottomRows(lowerRows) + gui.pixelFromBottomRows(upperRows)) / 2
+                            - gui.noteImageY - 3;
                     if (mx >= x - 10 && mx <= x + 10 && my >= y - 4 && my <= y + 12) {
                         GuiMusicSheet.setCurrentOctave(gui.currentOctavePos + i);
                         gui.midiHandler.setCurrentOctave(GuiMusicSheet.getCurrentOctave());
@@ -190,6 +207,15 @@ class SheetInputHandler {
             }
         }
         return true;
+    }
+
+    private static boolean isInside(GuiEventListener listener, double mouseX, double mouseY) {
+        if (!(listener instanceof net.minecraft.client.gui.components.AbstractWidget widget)
+                || !widget.visible || !widget.active) {
+            return false;
+        }
+        return mouseX >= widget.getX() && mouseX < widget.getX() + widget.getWidth()
+                && mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight();
     }
 
     boolean handleMouseDragged(double posX, double posY, int mouseButton, double deltaX, double deltaY) {
@@ -215,7 +241,7 @@ class SheetInputHandler {
         // if right button is pressed
         if (mouseButton == 1) {
             if (validClick(mx, my)) {
-                int noteX = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / 3) + gui.sliderPosition;
+                int noteX = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
                 if (gui.selectionStart > noteX) {
                     gui.editCursor = noteX;
                 } else {
@@ -223,7 +249,7 @@ class SheetInputHandler {
                 }
                 if (gui.rectSelection) {
                     int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
-                    byte note = (byte) (47 - (nry / 3) + IItemInstrument.MIN_NOTE + gui.currentOctavePos * 12);
+                    byte note = (byte) gui.noteFromPixelY(nry);
                     gui.rectSelectNoteTop = (byte) Math.max(gui.rectSelectNoteStart, note);
                     gui.rectSelectNoteBottom = (byte) Math.min(gui.rectSelectNoteStart, note);
                 }
@@ -236,8 +262,8 @@ class SheetInputHandler {
                     gui.currentlyAddedMarker = marker;
                 }
             } else if (gui.currentlyAddedNote != null && validClick(mx, my)) {
-                int time = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / 3) + gui.sliderPosition;
-                if (gui.currentlyAddedNote.time < time && time - gui.currentlyAddedNote.time <= GuiMusicSheet.MAX_PLACED_NOTE_LENGTH) {
+                int time = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+                if (gui.currentlyAddedNote.time < time && time - gui.currentlyAddedNote.time <= GuiMusicSheet.MAX_NOTE_LENGTH) {
                     gui.currentlyAddedNote.length = (byte) (time - gui.currentlyAddedNote.time);
                 }
             }
@@ -251,8 +277,8 @@ class SheetInputHandler {
 
         int nrx = mx - GuiMusicSheet.NOTE_REGION_LEFT;
         int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
-        int time = (nrx / 3) + gui.sliderPosition;
-        int note = 47 - (nry / 3) + IItemInstrument.MIN_NOTE + gui.currentOctavePos * 12;
+        int time = (nrx / gui.pixelsPerGridUnit()) + gui.sliderPosition;
+        int note = gui.noteFromPixelY(nry);
 
         // Update marker bounds
         short newStartTime = (short) Math.min(gui.markerStartTime, time);
@@ -329,6 +355,10 @@ class SheetInputHandler {
             }
             return true;
         }
+        if (isCtrlHeld() && scrollY != 0.d) {
+            gui.changeZoom(scrollY > 0.d ? 1 : -1);
+            return true;
+        }
         if (isShiftHeld() && scrollY != 0.d) {
             // Shift+Scroll: horizontal scrolling
             int scrollAmount = 8;
@@ -367,6 +397,18 @@ class SheetInputHandler {
     // --------- Keyboard Input ---------
 
     boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
+        if (gui.helpOn) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || (keyCode == GLFW.GLFW_KEY_H && !gui.helpSearchFocused)) {
+                gui.helpOn = false;
+                gui.helpSearchFocused = false;
+                gui.updateButtons();
+            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && gui.helpSearchFocused && !gui.helpSearch.isEmpty()) {
+                gui.helpSearch = gui.helpSearch.substring(0, gui.helpSearch.length() - 1);
+                gui.helpScrollOffset = 0;
+            }
+            return true;
+        }
+
         // Intercept ESC to cancel glissando mode without closing the screen
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && gui.glissandoMode) {
             gui.glissandoMode = false;
@@ -593,6 +635,10 @@ class SheetInputHandler {
     }
 
     boolean handleCharTyped(char typedChar, int something) {
+        if (gui.helpOn) {
+            gui.handleHelpCharacter(typedChar);
+            return true;
+        }
         gui.callSuperCharTyped(typedChar, something);
 
         if (!gui.isSigned) {
@@ -1016,7 +1062,7 @@ class SheetInputHandler {
         if (gui.glissandoSourceNote == null || gui.glissandoSourceNote.length <= 0) {
             return 1;
         }
-        float exactTime = noteRegionX / 3.0f + gui.sliderPosition;
+        float exactTime = noteRegionX / (float) gui.pixelsPerGridUnit() + gui.sliderPosition;
         int relativeBeat = (int) Math.floor(exactTime - gui.glissandoSourceNote.time);
         int noteLength = gui.glissandoSourceNote.length & 0xFF;
         return Math.clamp(relativeBeat + 1L, 1, noteLength);
@@ -1057,6 +1103,6 @@ class SheetInputHandler {
     }
 
     private byte pixelToNote(int mouseRelY) {
-        return (byte) (47 - ((mouseRelY - GuiMusicSheet.NOTE_REGION_TOP) / 3) + IItemInstrument.MIN_NOTE + gui.currentOctavePos * 12);
+        return (byte) gui.noteFromPixelY(mouseRelY - GuiMusicSheet.NOTE_REGION_TOP);
     }
 }

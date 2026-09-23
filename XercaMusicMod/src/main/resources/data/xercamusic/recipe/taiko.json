@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lll",
+    "ppp"
+  ],
+  "key": {
+    "p": "#minecraft:planks",
+    "l": "minecraft:leather"
+  },
+  "result": {
+    "id": "xercamusic:taiko"
+  }
+}
