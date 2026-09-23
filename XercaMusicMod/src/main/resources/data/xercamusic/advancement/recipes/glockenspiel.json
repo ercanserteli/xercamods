@@ -1,9 +1,32 @@
 {
   "parent": "xercamusic:recipes/root",
-  "rewards": {"recipes": ["xercamusic:glockenspiel"]},
-  "criteria": {
-    "has_item": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:stick"}]}},
-    "has_the_recipe": {"trigger": "minecraft:recipe_unlocked", "conditions": {"recipe": "xercamusic:glockenspiel"}}
+  "rewards": {
+    "recipes": [
+      "xercamusic:glockenspiel"
+    ]
   },
-  "requirements": [["has_item", "has_the_recipe"]]
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:gold_nugget"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "xercamusic:glockenspiel"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item",
+      "has_the_recipe"
+    ]
+  ]
 }

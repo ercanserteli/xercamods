@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ggg",
+    "ggg"
+  ],
+  "key": {
+    "g": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "xercamusic:harmonica"
+  }
+}

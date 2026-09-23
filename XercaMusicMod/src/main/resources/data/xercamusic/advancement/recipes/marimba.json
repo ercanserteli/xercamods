@@ -1,9 +1,32 @@
 {
   "parent": "xercamusic:recipes/root",
-  "rewards": {"recipes": ["xercamusic:marimba"]},
-  "criteria": {
-    "has_item": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:stick"}]}},
-    "has_the_recipe": {"trigger": "minecraft:recipe_unlocked", "conditions": {"recipe": "xercamusic:marimba"}}
+  "rewards": {
+    "recipes": [
+      "xercamusic:marimba"
+    ]
   },
-  "requirements": [["has_item", "has_the_recipe"]]
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:iron_nugget"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "xercamusic:marimba"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item",
+      "has_the_recipe"
+    ]
+  ]
 }

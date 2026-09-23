@@ -1,9 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["sss", " p "],
+  "pattern": [
+    "iii"
+  ],
   "key": {
-    "s": "minecraft:stick",
-    "p": "#minecraft:planks"
+    "i": "minecraft:iron_nugget"
   },
-  "result": {"id": "xercamusic:tin_whistle"}
+  "result": {
+    "id": "xercamusic:tin_whistle"
+  }
 }

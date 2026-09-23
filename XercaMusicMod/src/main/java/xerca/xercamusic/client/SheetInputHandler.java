@@ -177,12 +177,9 @@ class SheetInputHandler {
                 // Test current octave clicks
                 for (int i = 0; i < gui.visibleOctaves(); i++) {
                     final int x = GuiMusicSheet.NOTE_REGION_LEFT - 24;
-                    int lowerRows = i * 12;
-                    int upperRows = Math.min((i + 1) * 12, gui.visibleNoteRows());
-                    final int y = (gui.pixelFromBottomRows(lowerRows) + gui.pixelFromBottomRows(upperRows)) / 2
-                            - gui.noteImageY - 3;
+                    final int y = gui.octaveLabelY(i) - gui.noteImageY;
                     if (mx >= x - 10 && mx <= x + 10 && my >= y - 4 && my <= y + 12) {
-                        GuiMusicSheet.setCurrentOctave(gui.currentOctavePos + i);
+                        GuiMusicSheet.setCurrentOctave(gui.firstVisibleOctave() + i);
                         gui.midiHandler.setCurrentOctave(GuiMusicSheet.getCurrentOctave());
                         if (gui.recording) {
                             gui.recordingNotes.clear();
@@ -333,7 +330,9 @@ class SheetInputHandler {
             return true;
         }
         if (isCtrlHeld() && scrollY != 0.d) {
-            gui.changeZoom(scrollY > 0.d ? 1 : -1);
+            gui.changeZoom(scrollY > 0.d ? 1 : -1,
+                    (int) Math.round(x) - gui.noteImageLeftX - GuiMusicSheet.NOTE_REGION_LEFT,
+                    (int) Math.round(y) - gui.noteImageY - GuiMusicSheet.NOTE_REGION_TOP);
             return true;
         }
         if (isShiftHeld() && scrollY != 0.d) {

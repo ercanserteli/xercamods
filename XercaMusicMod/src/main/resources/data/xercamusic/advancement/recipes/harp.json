@@ -1,9 +1,32 @@
 {
   "parent": "xercamusic:recipes/root",
-  "rewards": {"recipes": ["xercamusic:harp"]},
-  "criteria": {
-    "has_item": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:stick"}]}},
-    "has_the_recipe": {"trigger": "minecraft:recipe_unlocked", "conditions": {"recipe": "xercamusic:harp"}}
+  "rewards": {
+    "recipes": [
+      "xercamusic:harp"
+    ]
   },
-  "requirements": [["has_item", "has_the_recipe"]]
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:string"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "xercamusic:harp"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item",
+      "has_the_recipe"
+    ]
+  ]
 }

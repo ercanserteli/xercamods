@@ -1,9 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["sss", " p "],
+  "pattern": [
+    " s ",
+    "pip",
+    " p "
+  ],
   "key": {
+    "p": "minecraft:birch_planks",
     "s": "minecraft:stick",
-    "p": "#minecraft:planks"
+    "i": "minecraft:string"
   },
-  "result": {"id": "xercamusic:lute"}
+  "result": {
+    "id": "xercamusic:lute"
+  }
 }

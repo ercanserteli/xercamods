@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["sss", " p "],
+  "pattern": [
+    "lll",
+    "i i",
+    " i "
+  ],
   "key": {
-    "s": "minecraft:stick",
-    "p": "#minecraft:planks"
+    "l": "minecraft:leather",
+    "i": "minecraft:iron_ingot"
   },
-  "result": {"id": "xercamusic:timpani"}
+  "result": {
+    "id": "xercamusic:timpani"
+  }
 }

@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.MusicClipboard;
 import xerca.xercamusic.common.NoteEvent;
+import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 
 import static xerca.xercamusic.client.MusicClientTests.*;
@@ -91,6 +92,73 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             scrollVertically(context, -1);
             check(intField(context, s -> s.currentOctavePos) == octaveBefore,
                     "Expected scrolling down to restore the octave position");
+
+            // Every zoom level must be able to scroll to both ends of the note range
+            // (regression: whole-octave paging left the top of the range unreachable at 5 of the 7 levels).
+            context.runOnClient(client -> {
+                GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+                Button up = readField(sheet, GuiMusicSheet.class, "octaveUp");
+                Button down = readField(sheet, GuiMusicSheet.class, "octaveDown");
+                sheet.resetZoom();
+                for (int level = 0; level <= 6; level++) {
+                    for (int i = 0; i < 12; i++) {
+                        down.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
+                    }
+                    check(sheet.lowestVisibleNote() == IItemInstrument.MIN_NOTE,
+                            "Expected zoom level " + level + " to scroll down to note " + IItemInstrument.MIN_NOTE
+                                    + ", got " + sheet.lowestVisibleNote());
+                    for (int i = 0; i < 12; i++) {
+                        up.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
+                    }
+                    int highest = sheet.lowestVisibleNote() + sheet.visibleNoteRows() - 1;
+                    check(highest == IItemInstrument.MAX_NOTE,
+                            "Expected zoom level " + level + " to scroll up to note " + IItemInstrument.MAX_NOTE
+                                    + ", got " + highest);
+                    check(sheet.isNoteVisible(IItemInstrument.MAX_NOTE),
+                            "Expected note " + IItemInstrument.MAX_NOTE + " to be visible at zoom level " + level);
+                    check(sheet.firstVisibleOctave() + sheet.visibleOctaves() <= 8,
+                            "Octave tints overflow the palette at zoom level " + level);
+
+                    // Note bars must tile their rows exactly: no gaps, no bleeding into the neighbours.
+                    int lowest = sheet.lowestVisibleNote();
+                    int spanned = 0;
+                    for (int note = lowest; note < lowest + sheet.visibleNoteRows(); note++) {
+                        int height = sheet.notePixelHeight(note);
+                        check(sheet.noteToPixelY(note) + height == sheet.noteToPixelY(note - 1),
+                                "Note " + note + " is drawn " + height + " px tall but its row ends "
+                                        + (sheet.noteToPixelY(note - 1) - sheet.noteToPixelY(note))
+                                        + " px below its top at zoom level " + level);
+                        spanned += height;
+                    }
+                    check(spanned == 144, "Expected the note rows to span the 144 px grid at zoom level "
+                            + level + ", got " + spanned);
+                    sheet.changeZoom(1, 136, 72);
+                }
+                sheet.resetZoom();
+                sheet.currentOctavePos = octaveBefore;
+            });
+
+            // Zooming holds the beat and note under the cursor, instead of anchoring to the left edge.
+            context.runOnClient(client -> {
+                GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+                sheet.resetZoom();
+                sheet.setSliderPos(40);
+                final int anchorX = 120;
+                final int anchorY = 100;
+                for (int direction : new int[]{1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1}) {
+                    int beatBefore = sheet.sliderPosition + anchorX / sheet.pixelsPerBeat();
+                    int noteBefore = sheet.noteFromPixelY(anchorY);
+                    sheet.changeZoom(direction, anchorX, anchorY);
+                    int beatAfter = sheet.sliderPosition + anchorX / sheet.pixelsPerBeat();
+                    check(beatAfter == beatBefore,
+                            "Expected zoom to hold beat " + beatBefore + " under the cursor, got " + beatAfter);
+                    check(sheet.isNoteVisible(noteBefore),
+                            "Expected note " + noteBefore + " under the cursor to stay visible after zooming");
+                }
+                sheet.resetZoom();
+                sheet.setSliderPos(0);
+                sheet.currentOctavePos = octaveBefore;
+            });
 
             // Help panel toggles with H.
             pressKey(context, GLFW.GLFW_KEY_H, 0, 0);

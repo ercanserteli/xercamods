@@ -1,5 +1,6 @@
 package xerca.xercamusic.tests;
 
+import com.google.gson.JsonParser;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -46,10 +47,15 @@ import xerca.xercamusic.common.tile_entity.TileEntityMusicBox;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
+import java.io.Reader;
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Stream;
 
 import static xerca.xercamusic.tests.TestAsserts.assertTrue;
 
@@ -1250,5 +1256,45 @@ public final class MusicRegressionGameTests {
         assertTrue(helper, !steelpan.is(BlockTags.MINEABLE_WITH_AXE),
                 "Expected steelpan to stay out of minecraft:mineable/axe");
         helper.succeed();
+    }
+
+    @GameTest
+    public void everyLocaleNamesEveryItemAndBlock(GameTestHelper helper) {
+        Set<String> nameKeys = new TreeSet<>();
+        BuiltInRegistries.ITEM.stream()
+                .filter(item -> Mod.MODID.equals(BuiltInRegistries.ITEM.getKey(item).getNamespace()))
+                .forEach(item -> nameKeys.add(item.getDescriptionId()));
+        BuiltInRegistries.BLOCK.stream()
+                .filter(block -> Mod.MODID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()))
+                .forEach(block -> nameKeys.add(block.getDescriptionId()));
+        // harp_mc backs the default note block preview sound and is never shown to a player.
+        nameKeys.remove(Items.HARP_MC.getDescriptionId());
+        assertTrue(helper, nameKeys.size() > 40, "Expected the mod registries to yield item and block name keys");
+
+        for (Path file : localeFiles(helper)) {
+            Set<String> present = readJsonKeys(file);
+            List<String> missing = nameKeys.stream().filter(key -> !present.contains(key)).toList();
+            assertTrue(helper, missing.isEmpty(),
+                    file.getFileName() + " is missing " + missing.size() + " name(s): " + missing);
+        }
+        helper.succeed();
+    }
+
+    private static List<Path> localeFiles(GameTestHelper helper) {
+        URL langUrl = MusicRegressionGameTests.class.getResource("/assets/" + Mod.MODID + "/lang/en_us.json");
+        assertTrue(helper, langUrl != null, "Expected en_us.json on the classpath");
+        try (Stream<Path> files = Files.list(Path.of(Objects.requireNonNull(langUrl).toURI()).getParent())) {
+            return files.filter(path -> path.getFileName().toString().endsWith(".json")).sorted().toList();
+        } catch (IOException | URISyntaxException e) {
+            throw new AssertionError("Could not list the lang directory", e);
+        }
+    }
+
+    private static Set<String> readJsonKeys(Path file) {
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject().keySet();
+        } catch (IOException e) {
+            throw new AssertionError("Could not read " + file, e);
+        }
     }
 }

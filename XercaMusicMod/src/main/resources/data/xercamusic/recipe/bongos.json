@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["sss", " p "],
+  "pattern": [
+    " p ",
+    "plp",
+    " p "
+  ],
   "key": {
-    "s": "minecraft:stick",
-    "p": "#minecraft:planks"
+    "p": "minecraft:jungle_planks",
+    "l": "minecraft:leather"
   },
-  "result": {"id": "xercamusic:bongos"}
+  "result": {
+    "id": "xercamusic:bongos"
+  }
 }

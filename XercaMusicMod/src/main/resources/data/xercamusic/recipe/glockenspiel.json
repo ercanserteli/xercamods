@@ -1,9 +1,14 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["sss", " p "],
+  "pattern": [
+    "sss",
+    "ggg"
+  ],
   "key": {
     "s": "minecraft:stick",
-    "p": "#minecraft:planks"
+    "g": "minecraft:gold_nugget"
   },
-  "result": {"id": "xercamusic:glockenspiel"}
+  "result": {
+    "id": "xercamusic:glockenspiel"
+  }
 }

@@ -1,9 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["iii", "ppp"],
+  "pattern": [
+    " p ",
+    "pgp",
+    " r "
+  ],
   "key": {
-    "i": "minecraft:iron_nugget",
-    "p": "#minecraft:planks"
+    "p": "#minecraft:planks",
+    "g": "minecraft:gold_nugget",
+    "r": "minecraft:redstone"
   },
-  "result": {"id": "xercamusic:small_music_box"}
+  "result": {
+    "id": "xercamusic:small_music_box"
+  }
 }

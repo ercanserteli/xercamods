@@ -576,7 +576,7 @@ public class GuiMusicSheet extends Screen {
         }).bounds(noteImageLeftX + BPM_BUT_X, noteImageY + BPM_BUT_Y + 1 + BPM_BUT_H, BPM_BUT_W, BPM_BUT_H).build());
 
         this.octaveUp = this.addRenderableWidget(Button.builder(Component.translatable("note.upButton"), button -> {
-            if (currentOctavePos < 8 - visibleOctaves()) {
+            if (currentOctavePos < maxOctavePos()) {
                 currentOctavePos++;
             }
         }).bounds(noteImageLeftX + 15, noteImageY + 30, BPM_BUT_W, BPM_BUT_H).build());
@@ -730,24 +730,30 @@ public class GuiMusicSheet extends Screen {
         updateButtons();
     }
 
-    void changeZoom(int direction) {
-        int newZoomLevel = Math.clamp(zoomLevel + direction, 0, MAX_ZOOM_LEVEL);
-        if (newZoomLevel == zoomLevel) return;
-
-        zoomLevel = newZoomLevel;
-        int maxOctavePosition = 8 - visibleOctaves();
-        currentOctavePos = Math.clamp(currentOctavePos, 0, maxOctavePosition);
-        updateLength(true);
-        setSliderPos(sliderPosition);
-        updateButtons();
+    void changeZoom(int direction, int anchorX, int anchorY) {
+        applyZoom(Math.clamp(zoomLevel + direction, 0, MAX_ZOOM_LEVEL), anchorX, anchorY);
     }
 
     void resetZoom() {
-        if (zoomLevel == 0) return;
-        zoomLevel = 0;
-        currentOctavePos = Math.clamp(currentOctavePos, 0, 4);
+        applyZoom(0, (NOTE_REGION_RIGHT - NOTE_REGION_LEFT) / 2, 72);
+    }
+
+    // Zooms around the grid position (anchorX, anchorY), keeping the beat and note under it in place.
+    private void applyZoom(int newZoomLevel, int anchorX, int anchorY) {
+        if (newZoomLevel == zoomLevel) return;
+
+        int x = Math.clamp(anchorX, 0, NOTE_REGION_RIGHT - NOTE_REGION_LEFT);
+        int y = Math.clamp(anchorY, 0, 143);
+        int anchorBeat = sliderPosition + x / pixelsPerBeat();
+        int anchorNote = noteFromPixelY(y);
+
+        zoomLevel = newZoomLevel;
+        // Vertical paging moves in octaves, so the note can only be held to the nearest one.
+        int anchorRowOffset = anchorNote - IItemInstrument.MIN_NOTE - visibleNoteRows() + 1
+                + Math.floorDiv(y * visibleNoteRows(), 144);
+        currentOctavePos = Math.clamp(Math.floorDiv(anchorRowOffset + 6, 12), 0, maxOctavePos());
         updateLength(true);
-        setSliderPos(sliderPosition);
+        setSliderPos(anchorBeat - x / pixelsPerBeat());
         updateButtons();
     }
 
@@ -756,7 +762,27 @@ public class GuiMusicSheet extends Screen {
     }
 
     int visibleOctaves() {
-        return (visibleNoteRows() + 11) / 12;
+        return Math.ceilDiv(hiddenOctaveRows() + visibleNoteRows(), 12);
+    }
+
+    int maxOctavePos() {
+        return Math.ceilDiv(IItemInstrument.TOTAL_NOTES - visibleNoteRows(), 12);
+    }
+
+    int noteRowOffset() {
+        return Math.min(currentOctavePos * 12, IItemInstrument.TOTAL_NOTES - visibleNoteRows());
+    }
+
+    int lowestVisibleNote() {
+        return IItemInstrument.MIN_NOTE + noteRowOffset();
+    }
+
+    int firstVisibleOctave() {
+        return noteRowOffset() / 12;
+    }
+
+    int hiddenOctaveRows() {
+        return noteRowOffset() % 12;
     }
 
     int pixelsPerBeat() {
@@ -772,25 +798,38 @@ public class GuiMusicSheet extends Screen {
     }
 
     int noteToPixelY(int note) {
-        int row = visibleNoteRows() - 1 - note + IItemInstrument.MIN_NOTE + currentOctavePos * 12;
+        int row = visibleNoteRows() - 1 - note + lowestVisibleNote();
         return noteImageY + NOTE_REGION_TOP + Math.floorDiv(row * 144, visibleNoteRows());
     }
 
     int notePixelHeight(int note) {
-        return Math.max(2, 3 + zoomLevel);
+        return noteToPixelY(note - 1) - noteToPixelY(note);
     }
 
     int noteFromPixelY(int relativeY) {
         int row = Math.min(visibleNoteRows() - 1, Math.max(0, Math.floorDiv(relativeY * visibleNoteRows(), 144)));
-        return visibleNoteRows() - 1 - row + IItemInstrument.MIN_NOTE + currentOctavePos * 12;
+        return visibleNoteRows() - 1 - row + lowestVisibleNote();
     }
 
     int pixelFromBottomRows(int rows) {
         return noteImageY + NOTE_REGION_BOTTOM - Math.floorDiv(rows * 144, visibleNoteRows());
     }
 
+    int octaveLowerRows(int index) {
+        return Math.max(0, index * 12 - hiddenOctaveRows());
+    }
+
+    int octaveUpperRows(int index) {
+        return Math.min((index + 1) * 12 - hiddenOctaveRows(), visibleNoteRows());
+    }
+
+    int octaveLabelY(int index) {
+        int center = (pixelFromBottomRows(octaveLowerRows(index)) + pixelFromBottomRows(octaveUpperRows(index))) / 2 - 3;
+        return Math.clamp(center, noteImageY + NOTE_REGION_TOP + 4, noteImageY + NOTE_REGION_BOTTOM - 13);
+    }
+
     boolean isNoteVisible(int note) {
-        int lowestNote = IItemInstrument.MIN_NOTE + currentOctavePos * 12;
+        int lowestNote = lowestVisibleNote();
         return note >= lowestNote && note < lowestNote + visibleNoteRows();
     }
 
@@ -1085,32 +1124,29 @@ public class GuiMusicSheet extends Screen {
                 }
             }
             for (int i = 0; i < visibleOctaves(); i++) {
-                int lowerRows = i * 12;
-                int upperRows = Math.min((i + 1) * 12, visibleNoteRows());
-                int y1 = pixelFromBottomRows(upperRows);
-                int y2 = pixelFromBottomRows(lowerRows);
-                guiGraphics.fill(x1, y1, x2, y2, OCTAVE_COLORS_TRANS[i + currentOctavePos]);
+                int y1 = pixelFromBottomRows(octaveUpperRows(i));
+                int y2 = pixelFromBottomRows(octaveLowerRows(i));
+                guiGraphics.fill(x1, y1, x2, y2, OCTAVE_COLORS_TRANS[i + firstVisibleOctave()]);
             }
 
             // Draw octave lines
             for (int i = 0; i < visibleOctaves(); i++) {
                 for (int j = 0; j < 6; j++) {
-                    int row = i * 12 + j * 2;
+                    int row = i * 12 + j * 2 - hiddenOctaveRows();
                     if (row > visibleNoteRows()) break;
+                    if (row < 0) continue;
                     int y = pixelFromBottomRows(row);
-                    guiGraphics.fill(x1, y - 1, x2 + 1, y, OCTAVE_COLORS[i + currentOctavePos]);
+                    guiGraphics.fill(x1, y - 1, x2 + 1, y, OCTAVE_COLORS[i + firstVisibleOctave()]);
                 }
             }
 
             // Draw octave names
             for (int i = 0; i < visibleOctaves(); i++) {
                 final int x = x1 - 24;
-                int lowerRows = i * 12;
-                int upperRows = Math.min((i + 1) * 12, visibleNoteRows());
-                final int y = (pixelFromBottomRows(lowerRows) + pixelFromBottomRows(upperRows)) / 2 - 3;
-                if(currentOctave == i + currentOctavePos){
+                final int y = octaveLabelY(i);
+                if(currentOctave == i + firstVisibleOctave()){
                     // Prominent active octave indicator: 50% transparent border + filled background
-                    int color = OCTAVE_COLORS[i + currentOctavePos];
+                    int color = OCTAVE_COLORS[i + firstVisibleOctave()];
                     int halfAlpha = (color & 0x00FFFFFF) | 0x80000000; // 50% transparent
                     int bgColor = (color & 0x00FFFFFF) | 0x30000000;  // Light background fill
                     guiGraphics.fill(x-11, y-5, x+11, y+13, halfAlpha);        // Outer border
@@ -1123,7 +1159,7 @@ public class GuiMusicSheet extends Screen {
                     guiGraphics.fill(x+11, y+1, x+13, y+7, halfAlpha);
                     guiGraphics.fill(x+13, y+2, x+14, y+6, halfAlpha);
                 }
-                guiGraphics.drawCenteredString(font, OCTAVE_NAMES[i + currentOctavePos], x, y, OCTAVE_COLORS[i + currentOctavePos]);
+                guiGraphics.drawCenteredString(font, OCTAVE_NAMES[i + firstVisibleOctave()], x, y, OCTAVE_COLORS[i + firstVisibleOctave()]);
             }
 
             // Draw measure lines
@@ -1459,7 +1495,7 @@ public class GuiMusicSheet extends Screen {
             if (rectSelection) {
                 // Rectangular selection: only cover the selected note range
                 y1 = noteToPixelY(rectSelectNoteTop);
-                y2 = noteToPixelY(rectSelectNoteBottom) + pixelsPerBeat();
+                y2 = noteToPixelY(rectSelectNoteBottom) + notePixelHeight(rectSelectNoteBottom);
                 // Clamp to note region bounds
                 y1 = Math.max(y1, noteImageY + NOTE_REGION_TOP);
                 y2 = Math.min(y2, noteImageY + NOTE_REGION_BOTTOM);
@@ -1564,8 +1600,8 @@ public class GuiMusicSheet extends Screen {
         // Check if any part of the marker is visible in the current octave range
         // Check if marker is visible horizontally and vertically
         boolean verticallyVisible = isNoteVisible(marker.lowNote) || isNoteVisible(marker.highNote)
-                || (marker.lowNote < IItemInstrument.MIN_NOTE + currentOctavePos * 12
-                && marker.highNote >= IItemInstrument.MIN_NOTE + currentOctavePos * 12 + visibleNoteRows() - 1);
+                || (marker.lowNote < lowestVisibleNote()
+                && marker.highNote >= lowestVisibleNote() + visibleNoteRows() - 1);
         boolean horizontallyVisible = marker.startTime < sliderPosition + beatsInScreen()
                 && marker.endTime > sliderPosition;
 
@@ -1585,8 +1621,8 @@ public class GuiMusicSheet extends Screen {
         }
         
         // Calculate vertical bounds (clipped to visible octave range)
-        int visibleLowNote = Math.max(marker.lowNote, (byte)(IItemInstrument.MIN_NOTE + currentOctavePos * 12));
-        int visibleHighNote = Math.min(marker.highNote, (byte)(IItemInstrument.MIN_NOTE + currentOctavePos * 12 + visibleNoteRows() - 1));
+        int visibleLowNote = Math.max(marker.lowNote, (byte) lowestVisibleNote());
+        int visibleHighNote = Math.min(marker.highNote, (byte)(lowestVisibleNote() + visibleNoteRows() - 1));
         
         int yTop = noteToPixelY(visibleHighNote);
         int yBottom = noteToPixelY(visibleLowNote) + notePixelHeight(visibleLowNote);
@@ -1812,6 +1848,8 @@ public class GuiMusicSheet extends Screen {
         var sliderTime = requireWidget(this.sliderTime, "sliderTime");
         sliderTime.setSliderValue((float) time / (float) this.maxSliderPosition);
         sliderTime.applyValue();
+        // applyValue snaps to the slider's 0.001 step, which is coarser than a beat.
+        sliderPosition = time;
     }
 
     void stopPreview() {
