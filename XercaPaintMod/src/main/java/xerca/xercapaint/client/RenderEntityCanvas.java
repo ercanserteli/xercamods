@@ -226,11 +226,11 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
             float zOffset = facing.getStepZ();
 
             if (hasEntity && rotation > 0) {
-                ms.mulPose(Axis.XP.rotationDegrees(pitch));
-                ms.mulPose(Axis.YP.rotationDegrees(180.f - yaw));
-                ms.mulPose(Axis.ZP.rotationDegrees(90.f * rotation));
-                ms.mulPose(Axis.YP.rotationDegrees(-180.f + yaw));
-                ms.mulPose(Axis.XP.rotationDegrees(-pitch));
+                ms.rotate(Axis.XP.rotationDegrees(pitch));
+                ms.rotate(Axis.YP.rotationDegrees(180.f - yaw));
+                ms.rotate(Axis.ZP.rotationDegrees(90.f * rotation));
+                ms.rotate(Axis.YP.rotationDegrees(-180.f + yaw));
+                ms.rotate(Axis.XP.rotationDegrees(-pitch));
             }
 
             float f = 1.0f / 32.0f;
@@ -249,8 +249,8 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
                 }
             }
 
-            ms.mulPose(Axis.XP.rotationDegrees(pitch));
-            ms.mulPose(Axis.YP.rotationDegrees(180 - yaw));
+            ms.rotate(Axis.XP.rotationDegrees(pitch));
+            ms.rotate(Axis.YP.rotationDegrees(180 - yaw));
             ms.scale(f, f, f);
 
             final float w32 = 32.0F * wScale;
