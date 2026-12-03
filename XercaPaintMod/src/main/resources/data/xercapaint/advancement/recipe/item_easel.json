@@ -1,7 +1,7 @@
 {
   "parent": "xercapaint:recipe/root",
   "rewards": {
-    "recipe": [
+    "recipes": [
       "xercapaint:item_easel"
     ]
   },
@@ -21,7 +21,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercapaint:item_easel"
+        "recipes": "xercapaint:item_easel"
       }
     }
   },

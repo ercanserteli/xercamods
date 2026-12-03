@@ -59,7 +59,7 @@ public class CanvasItemRenderer {
             f /= 2.0f;
         }
 
-        ms.mulPose(Axis.YP.rotationDegrees(180));
+        ms.rotate(Axis.YP.rotationDegrees(180));
 
         ms.scale(f, f, f);
 

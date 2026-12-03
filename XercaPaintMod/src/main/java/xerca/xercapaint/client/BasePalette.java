@@ -1,4 +1,5 @@
 package xerca.xercapaint.client;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -206,7 +207,7 @@ public abstract class BasePalette extends Screen {
             boolean didSomething = false;
             for (int i = 0; i < BASIC_COLOR_CENTERS.length; i++) {
                 if (basicColorFlags[i] && sqrDist(clickVec, BASIC_COLOR_CENTERS[i]) <= sqrBasicRadius) {
-                    if (mouseButton == 0) {
+                    if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
                         currentColor = BASIC_COLORS[i];
                         carriedColor = currentColor;
                         setCarryingColor();
@@ -220,7 +221,7 @@ public abstract class BasePalette extends Screen {
             if (!didSomething) {
                 for (int i = 0; i < CUSTOM_COLOR_CENTERS.length; i++) {
                     if (sqrDist(clickVec, CUSTOM_COLOR_CENTERS[i]) <= sqrCustomRadius) {
-                        if (mouseButton == 0 && customColors[i].getNumberOfColors() > 0) {
+                        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && customColors[i].getNumberOfColors() > 0) {
                             currentColor = customColors[i].getColor();
                             carriedColor = currentColor;
                             carriedCustomColorId = i;
@@ -233,13 +234,13 @@ public abstract class BasePalette extends Screen {
                 }
             }
 
-            if (!didSomething && sqrDist(clickVec, WATER_CENTER) <= sqrCustomRadius && mouseButton == 0) {
+            if (!didSomething && sqrDist(clickVec, WATER_CENTER) <= sqrCustomRadius && mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
                 setCarryingWater();
                 playSound(SoundEvents.WATER);
                 didSomething = true;
             }
 
-            if (!didSomething && paletteComplete && !isCarryingWater && !isCarryingColor && inColorPicker(x, y) && mouseButton == 0) {
+            if (!didSomething && paletteComplete && !isCarryingWater && !isCarryingColor && inColorPicker(x, y) && mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
                 setPickingColor();
                 playSound(SoundEvents.COLOR_PICKER);
                 didSomething = true;

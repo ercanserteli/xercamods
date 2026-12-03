@@ -60,14 +60,14 @@ public class RenderEntityEasel extends EntityRenderer<EntityEasel, EaselRenderSt
     public void submit(EaselRenderState state, PoseStack matrixStackIn, SubmitNodeCollector collector, CameraRenderState cameraState) {
         matrixStackIn.pushPose();
 
-        matrixStackIn.mulPose(Axis.YP.rotationDegrees(-state.yRot));
+        matrixStackIn.rotate(Axis.YP.rotationDegrees(-state.yRot));
 
-        matrixStackIn.mulPose(new Quaternionf().rotationXYZ((float) Math.PI, 0, 0));
+        matrixStackIn.rotate(new Quaternionf().rotationXYZ((float) Math.PI, 0, 0));
         matrixStackIn.translate(0, -1.5, 0);
 
         RenderType rendertype = this.model.renderType(WOOD_TEXTURE);
         int i = OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(false));
-        collector.submitModel(this.model, state, matrixStackIn, rendertype, state.lightCoords, i, state.outlineColor, null);
+        collector.submitModel(this.model, state, matrixStackIn, rendertype, state.lightCoords, i, state.outlineColor);
 
         this.layers.forEach(renderLayer -> renderLayer.submit(matrixStackIn, collector, state.lightCoords, state, 0, 0));
 
