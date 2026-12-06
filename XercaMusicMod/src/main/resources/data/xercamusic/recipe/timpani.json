@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "lll",
+    "i i",
+    " i "
+  ],
+  "key": {
+    "l": "minecraft:leather",
+    "i": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "xercamusic:timpani"
+  }
+}

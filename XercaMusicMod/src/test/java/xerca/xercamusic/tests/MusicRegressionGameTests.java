@@ -1,14 +1,18 @@
 package xerca.xercamusic.tests;
 
+import com.google.gson.JsonParser;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,6 +37,7 @@ import xerca.xercamusic.common.block.BlockMetronome;
 import xerca.xercamusic.common.block.BlockMusicBox;
 import xerca.xercamusic.common.block.Blocks;
 import xerca.xercamusic.common.entity.EntityMusicSpirit;
+import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.common.item.RecipeNoteCloning;
@@ -43,10 +49,16 @@ import xerca.xercamusic.common.tile_entity.TileEntityMusicBox;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
+import java.io.Reader;
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static xerca.xercamusic.tests.TestAsserts.assertTrue;
 
@@ -59,6 +71,8 @@ public final class MusicRegressionGameTests {
     private static final Field MUSIC_BOX_WARNED_MISSING_SHEET_VERSION_FIELD;
     private static final Field METRONOME_AGE_FIELD;
     private static final Field METRONOME_OLD_POWERED_STATE_FIELD;
+    // The oboe's top note is the widest stretch shipped, so no instrument may exceed it.
+    private static final int MAX_SAMPLE_SHIFT_SEMITONES = 9;
     private static final Field METRONOME_COUNTDOWN_FIELD;
     private static final String PRE_GLISSANDO_CLIPBOARD_SAMPLE = "MgAAAD8AAAAEKAAAQBApABBAECgAIEAQKwAwQBA=";
     private static final String VERY_OLD_CLIPBOARD_SAMPLE = "JCAiGwAAGyIkIA==";
@@ -624,6 +638,38 @@ public final class MusicRegressionGameTests {
         assertTrue(helper, parsed.notes().size() == 2, "Expected current clipboard notes to be preserved");
         assertTrue(helper, parsed.notes().getFirst().hasGlissando(), "Expected current clipboard glissando data to be preserved");
         assertTrue(helper, parsed.volumeMarkers().size() == 1, "Expected current clipboard volume markers to be preserved");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void clipboardDecodePreservesVibratoNotes(GameTestHelper helper) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeByte(MusicClipboard.COPY_BEGIN_BYTE);
+        buf.writeInt(7);
+        buf.writeInt(2);
+
+        NoteEvent vibrato = new NoteEvent((byte) 64, (short) 0, (byte) 96, (byte) 4);
+        vibrato.setVibratoEnabled(true);
+        vibrato.setVibratoDepthCents(75);
+        vibrato.setVibratoRateTenthsHz(65);
+        vibrato.setVibratoDelayTicks(6);
+        vibrato.setVibratoFadeTicks(9);
+        vibrato.encodeToBuffer(buf);
+        new NoteEvent((byte) 67, (short) 5, (byte) 110, (byte) 2).encodeToBuffer(buf);
+
+        buf.writeInt(0);
+
+        MusicClipboard.ParsedMusic parsed = MusicClipboard.decode(Base64.getEncoder().encodeToString(copyWrittenBytes(buf)));
+        assertTrue(helper, parsed != null, "Expected clipboard payload with vibrato notes to parse");
+        assert parsed != null;
+        assertTrue(helper, parsed.notes().size() == 2, "Expected both notes to survive the vibrato clipboard round trip");
+        NoteEvent decoded = parsed.notes().getFirst();
+        assertTrue(helper, decoded.hasVibrato(), "Expected clipboard vibrato flag to be preserved");
+        assertTrue(helper, decoded.vibratoDepthCents() == 75, "Expected clipboard vibrato depth to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoRateHz() - 6.5f) < 0.001f, "Expected clipboard vibrato rate to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoDelaySeconds() - 0.3f) < 0.001f, "Expected clipboard vibrato delay to be preserved");
+        assertTrue(helper, Math.abs(decoded.vibratoFadeSeconds() - 0.45f) < 0.001f, "Expected clipboard vibrato fade to be preserved");
+        assertTrue(helper, !parsed.notes().get(1).hasVibrato(), "Expected the note after a vibrato note to stay aligned");
         helper.succeed();
     }
 
@@ -1196,5 +1242,115 @@ public final class MusicRegressionGameTests {
         assertTrue(helper, !result.consumesAction(), "Expected distant piano use to be ignored");
         assertTrue(helper, countSpiritsNear(helper, pianoPos) == 0, "Expected distant piano use to not start playback");
         helper.succeed();
+    }
+
+    @GameTest
+    public void woodenBlocksAreMineableWithAnAxe(GameTestHelper helper) {
+        for (Block block : new Block[]{Blocks.BLOCK_METRONOME, Blocks.MUSIC_BOX, Blocks.DRUM_KIT, Blocks.PIANO}) {
+            assertTrue(helper, block.defaultBlockState().is(BlockTags.MINEABLE_WITH_AXE),
+                    "Expected " + BuiltInRegistries.BLOCK.getKey(block) + " to be in minecraft:mineable/axe");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void steelpanIsMineableWithAPickaxeOnly(GameTestHelper helper) {
+        BlockState steelpan = Blocks.STEELPAN.defaultBlockState();
+        assertTrue(helper, steelpan.is(BlockTags.MINEABLE_WITH_PICKAXE),
+                "Expected steelpan to be in minecraft:mineable/pickaxe");
+        assertTrue(helper, !steelpan.is(BlockTags.MINEABLE_WITH_AXE),
+                "Expected steelpan to stay out of minecraft:mineable/axe");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void everyLocaleNamesEveryItemAndBlock(GameTestHelper helper) {
+        Set<String> nameKeys = new TreeSet<>();
+        BuiltInRegistries.ITEM.stream()
+                .filter(item -> Mod.MODID.equals(BuiltInRegistries.ITEM.getKey(item).getNamespace()))
+                .forEach(item -> nameKeys.add(item.getDescriptionId()));
+        BuiltInRegistries.BLOCK.stream()
+                .filter(block -> Mod.MODID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()))
+                .forEach(block -> nameKeys.add(block.getDescriptionId()));
+        // harp_mc backs the default note block preview sound and is never shown to a player.
+        nameKeys.remove(Items.HARP_MC.getDescriptionId());
+        assertTrue(helper, nameKeys.size() > 40, "Expected the mod registries to yield item and block name keys");
+
+        for (Path file : localeFiles(helper)) {
+            Set<String> present = readJsonKeys(file);
+            List<String> missing = nameKeys.stream().filter(key -> !present.contains(key)).toList();
+            assertTrue(helper, missing.isEmpty(),
+                    file.getFileName() + " is missing " + missing.size() + " name(s): " + missing);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void everyPlayableNoteIsWithinNineSemitonesOfASample(GameTestHelper helper) {
+        for (IItemInstrument instrument : Items.INSTRUMENTS) {
+            for (int note = firstPlayableNote(instrument); note <= lastPlayableNote(instrument); note++) {
+                IItemInstrument.InsSound sound = instrument.getSound(note);
+                assertTrue(helper, sound != null, instrumentName(instrument) + " is silent on playable note " + note);
+                double semitones = 12 * Math.log(Objects.requireNonNull(sound).pitch()) / Math.log(2);
+                assertTrue(helper, Math.abs(semitones) < MAX_SAMPLE_SHIFT_SEMITONES + 0.01,
+                        instrumentName(instrument) + " stretches a sample " + Math.round(semitones)
+                                + " semitones to reach note " + note);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void everyInstrumentSampleIsReachableFromItsRange(GameTestHelper helper) {
+        for (IItemInstrument instrument : Items.INSTRUMENTS) {
+            String name = instrumentName(instrument);
+            Pattern samplePath = Pattern.compile(Pattern.quote(name) + "\\d+");
+            Set<Identifier> registered = new TreeSet<>();
+            BuiltInRegistries.SOUND_EVENT.keySet().stream()
+                    .filter(id -> Mod.MODID.equals(id.getNamespace()) && samplePath.matcher(id.getPath()).matches())
+                    .forEach(registered::add);
+            assertTrue(helper, !registered.isEmpty(), "Expected registered samples for " + name);
+
+            Set<Identifier> reachable = new TreeSet<>();
+            for (int note = firstPlayableNote(instrument); note <= lastPlayableNote(instrument); note++) {
+                IItemInstrument.InsSound sound = instrument.getSound(note);
+                if (sound != null) {
+                    reachable.add(sound.sound().location());
+                }
+            }
+            registered.removeAll(reachable);
+            assertTrue(helper, registered.isEmpty(), name + " ships samples no playable note uses: " + registered);
+        }
+        helper.succeed();
+    }
+
+    private static int firstPlayableNote(IItemInstrument instrument) {
+        return IItemInstrument.MIN_NOTE + instrument.getMinOctave() * 12;
+    }
+
+    private static int lastPlayableNote(IItemInstrument instrument) {
+        return IItemInstrument.MIN_NOTE + (instrument.getMaxOctave() + 1) * 12 - 1;
+    }
+
+    private static String instrumentName(IItemInstrument instrument) {
+        return BuiltInRegistries.ITEM.getKey((Item) instrument).getPath();
+    }
+
+    private static List<Path> localeFiles(GameTestHelper helper) {
+        URL langUrl = MusicRegressionGameTests.class.getResource("/assets/" + Mod.MODID + "/lang/en_us.json");
+        assertTrue(helper, langUrl != null, "Expected en_us.json on the classpath");
+        try (Stream<Path> files = Files.list(Path.of(Objects.requireNonNull(langUrl).toURI()).getParent())) {
+            return files.filter(path -> path.getFileName().toString().endsWith(".json")).sorted().toList();
+        } catch (IOException | URISyntaxException e) {
+            throw new AssertionError("Could not list the lang directory", e);
+        }
+    }
+
+    private static Set<String> readJsonKeys(Path file) {
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject().keySet();
+        } catch (IOException e) {
+            throw new AssertionError("Could not read " + file, e);
+        }
     }
 }

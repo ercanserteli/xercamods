@@ -11,8 +11,8 @@ import java.util.List;
 
 public interface IItemInstrument {
     int MIN_NOTE = 21;
-    int MAX_NOTE = 117;
     int TOTAL_NOTES = 96;
+    int MAX_NOTE = MIN_NOTE + TOTAL_NOTES - 1;
 
     static int idToNote(int id) {
         return id + MIN_NOTE;

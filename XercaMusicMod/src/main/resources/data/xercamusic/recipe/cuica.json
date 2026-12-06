@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " i ",
+    "ili",
+    " i "
+  ],
+  "key": {
+    "i": "minecraft:iron_nugget",
+    "l": "minecraft:leather"
+  },
+  "result": {
+    "id": "xercamusic:cuica"
+  }
+}
