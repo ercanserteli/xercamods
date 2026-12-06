@@ -31,7 +31,7 @@ public class SoundEvents {
     public static final List<Pair<Integer, SoundEvent>> sansulas = new ArrayList<>(48);
     public static final List<Pair<Integer, SoundEvent>> tubular_bells = new ArrayList<>(48);
     public static final List<Pair<Integer, SoundEvent>> violins = new ArrayList<>(48);
-    public static final List<Pair<Integer, SoundEvent>> xylophones = new ArrayList<>(7);
+    public static final List<Pair<Integer, SoundEvent>> xylophones = new ArrayList<>(48);
     public static final List<Pair<Integer, SoundEvent>> cellos = new ArrayList<>(48);
     public static final List<Pair<Integer, SoundEvent>> pianos = new ArrayList<>(48);
     public static final List<Pair<Integer, SoundEvent>> oboes = new ArrayList<>(21);
@@ -56,7 +56,7 @@ public class SoundEvents {
     public static final List<Pair<Integer, SoundEvent>> tin_whistles = new ArrayList<>(5);
     public static final List<Pair<Integer, SoundEvent>> lutes = new ArrayList<>(7);
     public static final List<Pair<Integer, SoundEvent>> bongos = new ArrayList<>(36);
-    public static final List<Pair<Integer, SoundEvent>> timpanis = new ArrayList<>(48);
+    public static final List<Pair<Integer, SoundEvent>> timpanis = new ArrayList<>(25);
     public static final List<Pair<Integer, SoundEvent>> glockenspiels = new ArrayList<>(7);
     public static final List<Pair<Integer, SoundEvent>> marimbas = new ArrayList<>(10);
     public static final List<Pair<Integer, SoundEvent>> celestas = new ArrayList<>(11);
@@ -182,13 +182,12 @@ public class SoundEvents {
         addRange(drum_kits, NAME_DRUM_KIT, 21, 116);
         addRange(harp_mcs, NAME_HARP_MC, 27, 111, 6);
         addRange(bongos, NAME_BONGOS, 45, 80);
-        addRange(timpanis, NAME_TIMPANI, 45, 92);
 
         addFixed(guitars, NAME_GUITAR,
                 24, 28, 34, 40, 48, 54, 55, 59, 65, 72, 78, 84, 90, 96, 102);
 
         addFixed(lyres, NAME_LYRE,
-                40, 46, 52, 58, 64, 70, 76, 82, 88, 94, 100, 106);
+                33, 39, 45, 51, 57, 63, 69, 75, 81, 87, 93);
 
         addFixed(gods, NAME_VOICE_OF_GOD,
                 27, 33, 39, 45, 51, 57, 63, 69, 75, 81, 87);
@@ -202,7 +201,8 @@ public class SoundEvents {
         addFixed(cymbals, NAME_CYMBAL,
                 27, 33, 39, 45, 51, 57, 63, 69, 75, 81);
 
-        addFixed(xylophones, NAME_XYLOPHONE, 60, 66, 72, 78, 84, 90, 96);
+        addFixed(xylophones, NAME_XYLOPHONE,
+                27, 33, 39, 45, 51, 57, 63, 69, 75, 81, 87);
 
         addFixed(sansulas, NAME_SANSULA,
                 33, 39, 45, 51, 57, 63, 69, 75, 81, 87);
@@ -286,6 +286,10 @@ public class SoundEvents {
 
         addFixed(lutes, NAME_LUTE,
                 38, 44, 50, 56, 62, 68, 74);
+
+        addFixed(timpanis, NAME_TIMPANI,
+                45, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68,
+                69, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90);
 
         addFixed(glockenspiels, NAME_GLOCKENSPIEL,
                 48, 54, 60, 66, 72, 78, 84);

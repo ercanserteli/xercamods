@@ -27,12 +27,12 @@ public final class Items {
     public static final Item HARP_MC = new ItemInstrument(-1, 0, 7, properties("harp_mc"));
 
     public static final Item GUITAR = new ItemInstrument(0, 0, 6, properties("guitar"));
-    public static final Item LYRE = new ItemInstrument(1, 1, 7, properties("lyre"));
+    public static final Item LYRE = new ItemInstrument(1, 1, 5, properties("lyre"));
     public static final Item BANJO = new ItemInstrument(2, 0, 4, properties("banjo"));
     public static final Item DRUM = new ItemInstrument(3, 1, 4, properties("drum"));
     public static final Item CYMBAL = new ItemInstrument(4, 0, 4, properties("cymbal"));
     public static final Item DRUM_KIT = new ItemBlockInstrument(5, 0, 7, blockProperties("drum_kit"), Blocks.DRUM_KIT);
-    public static final Item XYLOPHONE = new ItemInstrument(6, 3, 6, properties("xylophone"));
+    public static final Item XYLOPHONE = new ItemInstrument(6, 0, 5, properties("xylophone"));
     public static final Item TUBULAR_BELL = new ItemInstrument(7, 1, 4, properties("tubular_bell"));
     public static final Item SANSULA = new ItemInstrument(8, 1, 5, properties("sansula"));
     public static final Item VIOLIN = new ItemInstrument(9, 1, 5, properties("violin"));
@@ -58,8 +58,8 @@ public final class Items {
     public static final Item KOTO = new ItemInstrument(29, 2, 5, properties("koto"));
     public static final Item TAIKO = new ItemInstrument(30, 0, 7, properties("taiko"));
     public static final Item HARP = new ItemInstrument(31, 1, 5, properties("harp"));
-    public static final Item SHAKUHACHI = new ItemInstrument(32, 2, 4, properties("shakuhachi"));
-    public static final Item SHAMISEN = new ItemInstrument(33, 2, 5, properties("shamisen"));
+    public static final Item SHAKUHACHI = new ItemInstrument(32, 3, 4, properties("shakuhachi"));
+    public static final Item SHAMISEN = new ItemInstrument(33, 3, 5, properties("shamisen"));
     public static final Item TIN_WHISTLE = new ItemInstrument(34, 3, 5, properties("tin_whistle"));
     public static final Item LUTE = new ItemInstrument(35, 1, 4, properties("lute"));
     public static final Item BONGOS = new ItemInstrument(36, 2, 4, properties("bongos"));

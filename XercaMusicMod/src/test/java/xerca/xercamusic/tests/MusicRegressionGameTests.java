@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -36,6 +37,7 @@ import xerca.xercamusic.common.block.BlockMetronome;
 import xerca.xercamusic.common.block.BlockMusicBox;
 import xerca.xercamusic.common.block.Blocks;
 import xerca.xercamusic.common.entity.EntityMusicSpirit;
+import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.common.item.RecipeNoteCloning;
@@ -55,6 +57,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static xerca.xercamusic.tests.TestAsserts.assertTrue;
@@ -68,6 +71,8 @@ public final class MusicRegressionGameTests {
     private static final Field MUSIC_BOX_WARNED_MISSING_SHEET_VERSION_FIELD;
     private static final Field METRONOME_AGE_FIELD;
     private static final Field METRONOME_OLD_POWERED_STATE_FIELD;
+    // The oboe's top note is the widest stretch shipped, so no instrument may exceed it.
+    private static final int MAX_SAMPLE_SHIFT_SEMITONES = 9;
     private static final Field METRONOME_COUNTDOWN_FIELD;
     private static final String PRE_GLISSANDO_CLIPBOARD_SAMPLE = "MgAAAD8AAAAEKAAAQBApABBAECgAIEAQKwAwQBA=";
     private static final String VERY_OLD_CLIPBOARD_SAMPLE = "JCAiGwAAGyIkIA==";
@@ -1278,6 +1283,57 @@ public final class MusicRegressionGameTests {
                     file.getFileName() + " is missing " + missing.size() + " name(s): " + missing);
         }
         helper.succeed();
+    }
+
+    @GameTest
+    public void everyPlayableNoteIsWithinNineSemitonesOfASample(GameTestHelper helper) {
+        for (IItemInstrument instrument : Items.INSTRUMENTS) {
+            for (int note = firstPlayableNote(instrument); note <= lastPlayableNote(instrument); note++) {
+                IItemInstrument.InsSound sound = instrument.getSound(note);
+                assertTrue(helper, sound != null, instrumentName(instrument) + " is silent on playable note " + note);
+                double semitones = 12 * Math.log(Objects.requireNonNull(sound).pitch()) / Math.log(2);
+                assertTrue(helper, Math.abs(semitones) < MAX_SAMPLE_SHIFT_SEMITONES + 0.01,
+                        instrumentName(instrument) + " stretches a sample " + Math.round(semitones)
+                                + " semitones to reach note " + note);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void everyInstrumentSampleIsReachableFromItsRange(GameTestHelper helper) {
+        for (IItemInstrument instrument : Items.INSTRUMENTS) {
+            String name = instrumentName(instrument);
+            Pattern samplePath = Pattern.compile(Pattern.quote(name) + "\\d+");
+            Set<Identifier> registered = new TreeSet<>();
+            BuiltInRegistries.SOUND_EVENT.keySet().stream()
+                    .filter(id -> Mod.MODID.equals(id.getNamespace()) && samplePath.matcher(id.getPath()).matches())
+                    .forEach(registered::add);
+            assertTrue(helper, !registered.isEmpty(), "Expected registered samples for " + name);
+
+            Set<Identifier> reachable = new TreeSet<>();
+            for (int note = firstPlayableNote(instrument); note <= lastPlayableNote(instrument); note++) {
+                IItemInstrument.InsSound sound = instrument.getSound(note);
+                if (sound != null) {
+                    reachable.add(sound.sound().location());
+                }
+            }
+            registered.removeAll(reachable);
+            assertTrue(helper, registered.isEmpty(), name + " ships samples no playable note uses: " + registered);
+        }
+        helper.succeed();
+    }
+
+    private static int firstPlayableNote(IItemInstrument instrument) {
+        return IItemInstrument.MIN_NOTE + instrument.getMinOctave() * 12;
+    }
+
+    private static int lastPlayableNote(IItemInstrument instrument) {
+        return IItemInstrument.MIN_NOTE + (instrument.getMaxOctave() + 1) * 12 - 1;
+    }
+
+    private static String instrumentName(IItemInstrument instrument) {
+        return BuiltInRegistries.ITEM.getKey((Item) instrument).getPath();
     }
 
     private static List<Path> localeFiles(GameTestHelper helper) {
