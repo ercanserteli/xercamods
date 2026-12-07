@@ -12,8 +12,13 @@
     "fabric-client-gametest": [
       "xerca.xercamusic.client.InstrumentGuiClientTest",
       "xerca.xercamusic.client.MusicSheetEditClientTest",
+      "xerca.xercamusic.client.MusicSheetSelectionClientTest",
+      "xerca.xercamusic.client.MusicSheetGlissandoClientTest",
       "xerca.xercamusic.client.MusicSheetPlaybackClientTest",
-      "xerca.xercamusic.client.MusicCommandsClientTest"
+      "xerca.xercamusic.client.MusicCommandsClientTest",
+      "xerca.xercamusic.client.NoteSoundVibratoClientTest",
+      "xerca.xercamusic.client.MusicBoxRenderClientTest",
+      "xerca.xercamusic.client.MusicRegressionClientTest"
     ]
   },
   "depends": {

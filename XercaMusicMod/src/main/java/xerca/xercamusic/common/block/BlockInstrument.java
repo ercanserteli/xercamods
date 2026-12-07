@@ -34,7 +34,7 @@ public abstract class BlockInstrument extends Block {
         }
         ItemStack handStack = player.getItemInHand(hand);
         if (handStack.getItem() instanceof ItemMusicSheet) {
-            playMusic(level, player, pos);
+            playMusic(level, player, pos, true);
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.TRY_WITH_EMPTY_HAND;
@@ -51,11 +51,11 @@ public abstract class BlockInstrument extends Block {
         return InteractionResult.SUCCESS;
     }
 
-    private void playMusic(Level worldIn, Player playerIn, BlockPos pos) {
+    public void playMusic(Level worldIn, Player playerIn, BlockPos pos, boolean canStop) {
         List<EntityMusicSpirit> musicSpirits = worldIn.getEntitiesOfClass(EntityMusicSpirit.class, playerIn.getBoundingBox().inflate(3.0), entity -> playerIn.equals(entity.getBody()));
         if (musicSpirits.isEmpty()) {
             worldIn.addFreshEntity(new EntityMusicSpirit(worldIn, playerIn, pos, getItemInstrument()));
-        } else {
+        } else if (canStop) {
             musicSpirits.forEach(spirit -> spirit.setPlaying(false));
         }
     }

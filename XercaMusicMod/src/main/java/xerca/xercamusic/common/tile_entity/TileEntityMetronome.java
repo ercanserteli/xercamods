@@ -5,13 +5,16 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import xerca.xercamusic.client.ModClient;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.SoundEvents;
+import xerca.xercamusic.common.block.BlockInstrument;
 import xerca.xercamusic.common.block.BlockMetronome;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
@@ -23,6 +26,7 @@ import static xerca.xercamusic.common.Mod.onlyCallOnClient;
 
 public class TileEntityMetronome extends BlockEntity {
     private static final Vec3i HALF_RANGE = new Vec3i(8, 2, 8);
+    private static final int BLOCK_INSTRUMENT_RANGE = 2;
 
     private int age;
     private boolean oldPoweredState;
@@ -42,8 +46,8 @@ public class TileEntityMetronome extends BlockEntity {
             }
 
             final int bps = Math.max(state.getValue(BlockMetronome.BPS), 1);
-            int pause = Math.max(40 / bps, 1);
-            if (metronome.age % pause == 0) {
+            // Clicks on the first tick of every other beat, so tempos that do not divide 40 ticks do not drift
+            if ((long) metronome.age * bps % 40 < bps) {
                 if (level.isClientSide()) {// note: doesn't work if this function is only called in server
                     try {
                         onlyCallOnClient(() -> () ->
@@ -56,12 +60,15 @@ public class TileEntityMetronome extends BlockEntity {
                 } else {
                     // Server side
                     if (metronome.countDown == 3) {
-                        List<Player> players = level.getEntitiesOfClass(Player.class, new AABB(metronome.worldPosition.subtract(HALF_RANGE).getCenter(), metronome.worldPosition.offset(HALF_RANGE).getCenter()),
-                                player -> player.getMainHandItem().getItem() instanceof IItemInstrument &&
-                                        player.getOffhandItem().getItem() instanceof ItemMusicSheet && (int) player.getOffhandItem().getOrDefault(Items.SHEET_BPS, (byte) 0) == bps);
-                        Mod.LOGGER.info("Metronome found {} players", players.size());
+                        List<Player> players = level.getEntitiesOfClass(Player.class, new AABB(metronome.worldPosition.subtract(HALF_RANGE).getCenter(), metronome.worldPosition.offset(HALF_RANGE).getCenter()));
                         for (Player player : players) {
-                            IItemInstrument.playMusic(level, player, false);
+                            ItemStack mainStack = player.getMainHandItem();
+                            ItemStack offStack = player.getOffhandItem();
+                            if (mainStack.getItem() instanceof IItemInstrument && isSheetWithBps(offStack, bps)) {
+                                IItemInstrument.playMusic(level, player, false);
+                            } else if (isSheetWithBps(mainStack, bps) && !(offStack.getItem() instanceof IItemInstrument)) {
+                                playClosestBlockInstrument(level, player);
+                            }
                         }
                     }
                 }
@@ -76,4 +83,26 @@ public class TileEntityMetronome extends BlockEntity {
         }
     }
 
+    private static boolean isSheetWithBps(ItemStack stack, int bps) {
+        return stack.getItem() instanceof ItemMusicSheet && stack.getOrDefault(Items.SHEET_BPS, (byte) 0) == bps;
+    }
+
+    private static void playClosestBlockInstrument(Level level, Player player) {
+        BlockPos origin = player.blockPosition();
+        double closestDistSqr = BLOCK_INSTRUMENT_RANGE * BLOCK_INSTRUMENT_RANGE;
+        BlockPos closestPos = null;
+        BlockInstrument closest = null;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-BLOCK_INSTRUMENT_RANGE, -BLOCK_INSTRUMENT_RANGE, -BLOCK_INSTRUMENT_RANGE),
+                origin.offset(BLOCK_INSTRUMENT_RANGE, BLOCK_INSTRUMENT_RANGE, BLOCK_INSTRUMENT_RANGE))) {
+            double distSqr = Vec3.atBottomCenterOf(pos).distanceToSqr(player.position());
+            if (distSqr <= closestDistSqr && level.getBlockState(pos).getBlock() instanceof BlockInstrument instrument) {
+                closestDistSqr = distSqr;
+                closestPos = pos.immutable();
+                closest = instrument;
+            }
+        }
+        if (closest != null && closestPos != null) {
+            closest.playMusic(level, player, closestPos, false);
+        }
+    }
 }

@@ -8,17 +8,18 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.item.Items;
 
-import javax.annotation.Nullable;
 import java.util.Objects;
 import java.util.UUID;
 
 
 public record MusicBoxUpdatePacket(BlockPos pos, String instrumentId, boolean sheetSent, boolean noSheet,
                                    @Nullable UUID sheetId,
-                                   int version, byte bps, int length, float volume) implements CustomPacketPayload {
+                                   int version, byte bps, int length, float volume,
+                                   @Nullable String title) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<MusicBoxUpdatePacket> PACKET_ID = new CustomPacketPayload.Type<>(Mod.id("music_box_update"));
     public static final StreamCodec<FriendlyByteBuf, MusicBoxUpdatePacket> PACKET_CODEC = StreamCodec.ofMember(MusicBoxUpdatePacket::encode, MusicBoxUpdatePacket::decode);
 
@@ -35,13 +36,14 @@ public record MusicBoxUpdatePacket(BlockPos pos, String instrumentId, boolean sh
             byte bps = sheetStack.getOrDefault(Items.SHEET_BPS, (byte) 0);
             int length = sheetStack.getOrDefault(Items.SHEET_LENGTH, 0);
             float volume = sheetStack.getOrDefault(Items.SHEET_VOLUME, 1.f);
+            String title = sheetStack.get(Items.SHEET_TITLE);
             if (sheetId != null && version >= 0 && bps > 0 && length > 0) {
-                return new MusicBoxUpdatePacket(pos, instrumentId, true, false, sheetId, version, bps, length, volume);
+                return new MusicBoxUpdatePacket(pos, instrumentId, true, false, sheetId, version, bps, length, volume, title);
             } else {
-                return new MusicBoxUpdatePacket(pos, instrumentId, true, true, sheetId, version, bps, length, volume);
+                return new MusicBoxUpdatePacket(pos, instrumentId, true, true, sheetId, version, bps, length, volume, title);
             }
         }
-        return new MusicBoxUpdatePacket(pos, instrumentId, false, false, null, 0, (byte) 0, 0, 0);
+        return new MusicBoxUpdatePacket(pos, instrumentId, false, false, null, 0, (byte) 0, 0, 0, null);
     }
 
     public static MusicBoxUpdatePacket decode(FriendlyByteBuf buf) {
@@ -56,12 +58,13 @@ public record MusicBoxUpdatePacket(BlockPos pos, String instrumentId, boolean sh
                 byte bps = buf.readByte();
                 int length = buf.readInt();
                 float volume = buf.readFloat();
-                return new MusicBoxUpdatePacket(pos, instrumentId, true, false, sheetId, version, bps, length, volume);
+                String title = buf.readNullable(FriendlyByteBuf::readUtf);
+                return new MusicBoxUpdatePacket(pos, instrumentId, true, false, sheetId, version, bps, length, volume, title);
             } else {
-                return new MusicBoxUpdatePacket(pos, instrumentId, true, true, null, 0, (byte) 0, 0, 0);
+                return new MusicBoxUpdatePacket(pos, instrumentId, true, true, null, 0, (byte) 0, 0, 0, null);
             }
         } else {
-            return new MusicBoxUpdatePacket(pos, instrumentId, false, noSheet, null, 0, (byte) 0, 0, 0);
+            return new MusicBoxUpdatePacket(pos, instrumentId, false, noSheet, null, 0, (byte) 0, 0, 0, null);
         }
     }
 
@@ -76,6 +79,7 @@ public record MusicBoxUpdatePacket(BlockPos pos, String instrumentId, boolean sh
             buf.writeByte(bps);
             buf.writeInt(length);
             buf.writeFloat(volume);
+            buf.writeNullable(title, FriendlyByteBuf::writeUtf);
         }
     }
 

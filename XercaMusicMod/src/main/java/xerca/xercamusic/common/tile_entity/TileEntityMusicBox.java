@@ -46,7 +46,7 @@ public class TileEntityMusicBox extends BlockEntity {
     private boolean isPowering;
     private boolean firstBlockUpdate = true;
     private ItemStack sheetStack = ItemStack.EMPTY;
-    private @Nullable IItemInstrument instrument;
+    private ItemStack instrumentStack = ItemStack.EMPTY;
     private byte bps;
     private float volume;
     private int poweringAge;
@@ -55,6 +55,7 @@ public class TileEntityMusicBox extends BlockEntity {
     private @Nullable SoundController soundController;
     private static final String KEY_NOTE = "note";
     private static final String KEY_INS_ID = "instrument_id";
+    private static final String KEY_INSTRUMENT = "instrument";
 
     private static byte sanitizeBps(int bps) {
         return (byte) Math.clamp(bps, 1, 50);
@@ -128,6 +129,10 @@ public class TileEntityMusicBox extends BlockEntity {
         if (data.volumeMarkers() != null) {
             volumeMarkers.addAll(data.volumeMarkers());
         }
+        // A client that was still fetching the song when the box got powered starts playing once it arrives
+        if (isPlaying && !isRemoved()) {
+            musicStart(this, worldPosition);
+        }
     }
 
     private boolean finishPoweringPulseIfExpired() {
@@ -143,7 +148,7 @@ public class TileEntityMusicBox extends BlockEntity {
     }
 
     private boolean hasPlaybackItems() {
-        return !sheetStack.isEmpty() && instrument != null;
+        return !sheetStack.isEmpty() && getInstrument() != null;
     }
 
     private void stopPlayback() {
@@ -204,7 +209,7 @@ public class TileEntityMusicBox extends BlockEntity {
     }
 
     public static void musicStart(TileEntityMusicBox t, BlockPos blockPos) {
-        IItemInstrument instrument = t.instrument;
+        IItemInstrument instrument = t.getInstrument();
         if (t.level != null && t.level.isClientSide() && instrument != null) {
             if (t.soundController != null) {
                 t.soundController.setStop();
@@ -221,9 +226,8 @@ public class TileEntityMusicBox extends BlockEntity {
         if (!this.sheetStack.isEmpty()) {
             output.store(KEY_NOTE, ItemStack.CODEC, sheetStack);
         }
-        if (this.instrument != null) {
-            Identifier resourcelocation = BuiltInRegistries.ITEM.getKey((Item) this.instrument);
-            output.putString(KEY_INS_ID, resourcelocation.toString());
+        if (!this.instrumentStack.isEmpty()) {
+            output.store(KEY_INSTRUMENT, ItemStack.CODEC, instrumentStack);
         }
     }
 
@@ -239,8 +243,9 @@ public class TileEntityMusicBox extends BlockEntity {
     public void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         input.read(KEY_NOTE, ItemStack.CODEC).ifPresent(sheet -> setSheetStack(sheet, false));
-        input.getString(KEY_INS_ID).ifPresent(insId ->
-                this.setInstrument(BuiltInRegistries.ITEM.getValue(Identifier.parse(insId))));
+        input.read(KEY_INSTRUMENT, ItemStack.CODEC).ifPresentOrElse(this::setInstrument, () ->
+                input.getString(KEY_INS_ID).ifPresent(insId ->
+                        this.setInstrument(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(insId))))));
     }
 
     @Override
@@ -281,7 +286,7 @@ public class TileEntityMusicBox extends BlockEntity {
     public void setSheetStack(ItemStack sheetStack, boolean updateClient) {
         if (sheetStack.getItem() instanceof ItemMusicSheet) {
             if (updateClient && level != null && !level.isClientSide()) {
-                updateClient(sheetStack, (Item) instrument);
+                updateClient(sheetStack, instrumentItem());
             }
 
             this.sheetStack = sheetStack;
@@ -300,7 +305,7 @@ public class TileEntityMusicBox extends BlockEntity {
     public void removeSheetStack() {
         if (!this.sheetStack.isEmpty()) {
             if (level != null && !level.isClientSide()) {
-                updateClient(ItemStack.EMPTY, (Item) instrument);
+                updateClient(ItemStack.EMPTY, instrumentItem());
             }
 
             this.sheetStack = ItemStack.EMPTY;
@@ -313,27 +318,35 @@ public class TileEntityMusicBox extends BlockEntity {
 
     @Nullable
     public IItemInstrument getInstrument() {
-        return instrument;
+        return instrumentStack.getItem() instanceof IItemInstrument instrument ? instrument : null;
     }
 
-    public void setInstrument(Item instrument) {
-        if (instrument instanceof IItemInstrument itemInstrument) {
+    public ItemStack getInstrumentStack() {
+        return instrumentStack;
+    }
+
+    private @Nullable Item instrumentItem() {
+        return instrumentStack.isEmpty() ? null : instrumentStack.getItem();
+    }
+
+    public void setInstrument(ItemStack instrument) {
+        if (instrument.getItem() instanceof IItemInstrument) {
             if (level != null && !level.isClientSide()) {
-                updateClient(null, instrument);
+                updateClient(null, instrument.getItem());
             }
 
-            this.instrument = itemInstrument;
+            this.instrumentStack = instrument.copyWithCount(1);
             setChanged();
         }
     }
 
     public void removeInstrument() {
-        if (this.instrument != null) {
+        if (!this.instrumentStack.isEmpty()) {
             if (level != null && !level.isClientSide()) {
                 updateClient(null, null);
             }
 
-            this.instrument = null;
+            this.instrumentStack = ItemStack.EMPTY;
             setChanged();
         }
     }

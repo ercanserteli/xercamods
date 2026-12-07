@@ -11,20 +11,37 @@ import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.tests.SsimComparisonAlgorithm;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
 import static xerca.xercamusic.client.MusicClientTests.check;
 
 /**
  * Client gametest for the instrument keyboard GUI ({@link GuiInstrument}), porting the instrument
- * half of {@code testItemsInCreative}: opening the GUI, playing notes from the keyboard, and moving
- * the octave with the on-screen buttons (with clamping).
+ * half of {@code testItemsInCreative}: opening the GUI, playing notes from the keyboard, moving
+ * the octave with the on-screen buttons (with clamping), and the Keys and Notes label toggles.
  */
 public final class InstrumentGuiClientTest implements FabricClientGameTest {
     private static final double SSIM_THRESHOLD = 0.95;
     private static final String GOLDEN = "instrument_gui_guitar";
-    // GuiInstrument hardcodes note-key scancodes 16..27 (the QWERTY row), independent of glfw layout.
-    private static final int FIRST_NOTE_SCANCODE = 16;
+    private static final String GOLDEN_NOTES = "instrument_gui_guitar_notes";
+    private static final String GOLDEN_PLAIN = "instrument_gui_guitar_plain";
+    // The number row from 1 plays the keyboard octave and the letter row from Q the octave above it, and Shift or
+    // Caps Lock moves both up two octaves; keys are matched by scancode, so the layout does not matter.
+    private static final int NOTE_KEYS_PER_ROW = 12;
     // GuiInstrument.decreaseOctave allows the keyboard octave down to -3 regardless of the instrument.
     private static final int MIN_KEYBOARD_OCTAVE = -3;
+    // GUI-space strips relative to the GUI origin: key labels over the four keyboard octaves, note labels over the first,
+    // and the rows under the key labels where the Shift markers of the upper two keyboard octaves go.
+    private static final int[] KEY_LABEL_STRIP = {7, 12, 387, 20};
+    private static final int[] NOTE_LABEL_STRIP = {7, 81, 95, 10};
+    private static final int[] UNSHIFTED_MARKER_STRIP = {7, 25, 193, 7};
+    private static final int[] SHIFTED_MARKER_STRIP = {201, 25, 193, 7};
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -39,21 +56,41 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
             context.waitForScreen(GuiInstrument.class);
             context.waitTicks(2);
 
-            int maxOctave = instrument.getMaxOctave();
+            check(labelsShown(context, "showKeys") && !labelsShown(context, "showNotes"),
+                    "Expected keyboard key labels on and note labels off by default");
+            check(lockKeyMods(context) == GLFW.GLFW_TRUE, "Expected Caps Lock to be reported while the GUI is open");
 
-            // Octave up clamps at the instrument's max octave.
+            int maxOctave = instrument.getMaxOctave();
+            int firstNumberRowScancode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_1));
+            int lastLetterRowScancode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_Q))
+                    + NOTE_KEYS_PER_ROW - 1;
+
+            // Octave up clamps at the instrument's max octave, which MIDI input is transposed by.
             for (int i = 0; i < maxOctave + MIN_KEYBOARD_OCTAVE * -1 + 5; i++) {
                 context.clickScreenButton("note.upButton");
             }
             check(keyboardOctave(context) == maxOctave,
-                    "Expected keyboard octave to clamp up at the instrument max " + maxOctave
-                            + " but was " + keyboardOctave(context));
+                    "Expected keyboard octave to clamp up at " + maxOctave + " but was " + keyboardOctave(context));
+            check(midiOctave(context) == maxOctave,
+                    "Expected MIDI octave " + maxOctave + " but was " + midiOctave(context));
 
-            // A note key presses the corresponding key on the keyboard, then releasing it lets go.
-            MusicClientTests.pressKey(context, GLFW.GLFW_KEY_UNKNOWN, FIRST_NOTE_SCANCODE, 0);
-            check(pushedNoteCount(context) == 1, "Expected exactly one note to be held after a key press");
-            MusicClientTests.releaseKey(context, GLFW.GLFW_KEY_UNKNOWN, FIRST_NOTE_SCANCODE, 0);
-            check(pushedNoteCount(context) == 0, "Expected the note to be released after the key is released");
+            // The number row plays the top octave, and keys past it do nothing.
+            assertKeyPlays(context, firstNumberRowScancode, 0, List.of(12 * maxOctave));
+            assertKeyPlays(context, lastLetterRowScancode, 0, List.of());
+            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_SHIFT, List.of());
+
+            // Shift plays the two octaves above the unshifted rows, up to the top note three octaves higher.
+            for (int i = 0; i < 3; i++) {
+                context.clickScreenButton("note.downButton");
+            }
+            int firstNoteId = 12 * (maxOctave - 3);
+            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 24));
+            assertKeyPlays(context, lastLetterRowScancode, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 47));
+
+            // Caps Lock acts as a toggled Shift, and holding Shift with it on plays the unshifted octaves.
+            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_CAPS_LOCK, List.of(firstNoteId + 24));
+            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_CAPS_LOCK | GLFW.GLFW_MOD_SHIFT,
+                    List.of(firstNoteId));
 
             // Octave down clamps at -3.
             for (int i = 0; i < maxOctave - MIN_KEYBOARD_OCTAVE + 5; i++) {
@@ -67,12 +104,45 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
             singleplayer.getServer().runCommand("time set 1000");
             singleplayer.getServer().runCommand("tp @p 0.0 200.0 0.0 0.0 90.0");
             context.waitTicks(5);
-            context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(GOLDEN)
-                    .withAlgorithm(SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD))
-                    .save());
+            BufferedImage keysFrame = captureScreenshot(context, GOLDEN);
+
+            context.clickScreenButton("ins.notesToggle");
+            context.clickScreenButton("ins.keysToggle");
+            check(!labelsShown(context, "showKeys") && labelsShown(context, "showNotes"),
+                    "Expected the toggles to turn key labels off and note labels on");
+            context.waitTicks(2);
+            BufferedImage notesFrame = captureScreenshot(context, GOLDEN_NOTES);
+
+            context.clickScreenButton("ins.notesToggle");
+            check(!labelsShown(context, "showNotes"), "Expected the toggle to turn note labels back off");
+            context.waitTicks(2);
+            BufferedImage plainFrame = captureScreenshot(context, GOLDEN_PLAIN);
+
+            // Labels are too small to sway a whole-frame SSIM, so compare only the strips they are drawn in.
+            int[] keyStrip = screenRegion(context, KEY_LABEL_STRIP);
+            int[] noteStrip = screenRegion(context, NOTE_LABEL_STRIP);
+            check(!regionsMatch(keysFrame, plainFrame, keyStrip), "Expected key labels on the keyboard octave");
+            check(regionsMatch(notesFrame, plainFrame, keyStrip), "Expected no key labels with the Keys toggle off");
+            check(!regionsMatch(notesFrame, plainFrame, noteStrip), "Expected note labels with the Notes toggle on");
+            check(regionsMatch(keysFrame, plainFrame, noteStrip), "Expected no note labels with the Notes toggle off");
+            check(!regionsMatch(keysFrame, plainFrame, screenRegion(context, SHIFTED_MARKER_STRIP)),
+                    "Expected Shift markers on the shifted keyboard octaves");
+            check(regionsMatch(keysFrame, plainFrame, screenRegion(context, UNSHIFTED_MARKER_STRIP)),
+                    "Expected no Shift markers on the unshifted keyboard octaves");
 
             context.setScreen(() -> null);
+            check(lockKeyMods(context) == GLFW.GLFW_FALSE, "Expected the GUI to restore Caps Lock reporting when closed");
         }
+    }
+
+    private static int lockKeyMods(ClientGameTestContext context) {
+        return context.computeOnClient(client ->
+                GLFW.glfwGetInputMode(client.getWindow().handle(), GLFW.GLFW_LOCK_KEY_MODS));
+    }
+
+    private static boolean labelsShown(ClientGameTestContext context, String toggleField) {
+        return context.computeOnClient(client ->
+                MusicClientTests.<Boolean>readField(null, GuiInstrument.class, toggleField));
     }
 
     private static int keyboardOctave(ClientGameTestContext context) {
@@ -80,16 +150,61 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
                 MusicClientTests.<Integer>readField(null, GuiInstrument.class, "currentKeyboardOctave"));
     }
 
-    private static int pushedNoteCount(ClientGameTestContext context) {
+    private static int midiOctave(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            MidiHandler handler = MusicClientTests.readField(client.screen, GuiInstrument.class, "midiHandler");
+            return MusicClientTests.<Integer>readField(handler, MidiHandler.class, "currentOctave");
+        });
+    }
+
+    // Pressing the key holds exactly the given notes, and releasing it lets go even after Shift is let go first.
+    private static void assertKeyPlays(ClientGameTestContext context, int scanCode, int modifiers, List<Integer> notes) {
+        MusicClientTests.pressKey(context, GLFW.GLFW_KEY_UNKNOWN, scanCode, modifiers);
+        List<Integer> held = pushedNotes(context);
+        check(held.equals(notes), "Expected scancode " + scanCode + " with modifiers " + modifiers
+                + " to hold " + notes + " but held " + held);
+        MusicClientTests.releaseKey(context, GLFW.GLFW_KEY_UNKNOWN, scanCode, 0);
+        check(pushedNotes(context).isEmpty(), "Expected the note to be released after scancode " + scanCode + " is released");
+    }
+
+    private static List<Integer> pushedNotes(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
             boolean[] states = MusicClientTests.readField(client.screen, GuiInstrument.class, "buttonPushStates");
-            int count = 0;
-            for (boolean pushed : states) {
-                if (pushed) {
-                    count++;
+            List<Integer> pushed = new ArrayList<>();
+            for (int noteId = 0; noteId < states.length; noteId++) {
+                if (states[noteId]) {
+                    pushed.add(noteId);
                 }
             }
-            return count;
+            return pushed;
         });
+    }
+
+    private static BufferedImage captureScreenshot(ClientGameTestContext context, String golden) {
+        context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(golden)
+                .withAlgorithm(SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD))
+                .saveWithFileName(golden + "_live")
+                .disableCounterPrefix());
+        try {
+            return ImageIO.read(Path.of("screenshots", golden + "_live.png").toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // Converts a GUI-space strip relative to the GUI origin into a screen-pixel {x, y, width, height}.
+    private static int[] screenRegion(ClientGameTestContext context, int[] strip) {
+        return context.computeOnClient(client -> {
+            int scale = client.getWindow().getGuiScale();
+            int baseX = MusicClientTests.readField(client.screen, GuiInstrument.class, "guiBaseX");
+            int baseY = MusicClientTests.readField(client.screen, GuiInstrument.class, "guiBaseY");
+            return new int[]{(baseX + strip[0]) * scale, (baseY + strip[1]) * scale, strip[2] * scale, strip[3] * scale};
+        });
+    }
+
+    private static boolean regionsMatch(BufferedImage a, BufferedImage b, int[] region) {
+        int[] pixelsA = a.getRGB(region[0], region[1], region[2], region[3], null, 0, region[2]);
+        int[] pixelsB = b.getRGB(region[0], region[1], region[2], region[3], null, 0, region[2]);
+        return SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD).matchesEqualSize(pixelsA, pixelsB, region[2], region[3]);
     }
 }

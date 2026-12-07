@@ -211,19 +211,16 @@ public final class MusicClipboard {
         if ((event.flags & NoteEvent.FLAG_GLISSANDO) == 0) {
             return false;
         }
-        if (positions != null && positions.length != waypoints.length) {
+        if (positions == null) {
+            return true;
+        }
+        if (positions.length != waypoints.length) {
             return false;
         }
-        for (int i = 0; i < waypoints.length; i++) {
-            int targetNote = event.note + waypoints[i];
-            if (targetNote < IItemInstrument.MIN_NOTE || targetNote > IItemInstrument.MAX_NOTE) {
+        // Glissando targets are not range-checked, since the editor lets them leave the note range
+        for (byte position : positions) {
+            if ((position & 0xFF) < 1 || (position & 0xFF) > 100) {
                 return false;
-            }
-            if (positions != null) {
-                int position = positions[i] & 0xFF;
-                if (position < 1 || position > 100) {
-                    return false;
-                }
             }
         }
         return true;

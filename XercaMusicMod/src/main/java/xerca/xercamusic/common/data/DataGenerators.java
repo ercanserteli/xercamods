@@ -29,7 +29,10 @@ public class DataGenerators implements DataGeneratorEntrypoint {
                     Blocks.BLOCK_METRONOME,
                     Blocks.MUSIC_BOX,
                     Blocks.DRUM_KIT,
-                    Blocks.PIANO
+                    Blocks.PIANO,
+                    Blocks.ORGAN,
+                    Blocks.HARPSICHORD,
+                    Blocks.CELESTA
             );
             valueLookupBuilder(BlockTags.MINEABLE_WITH_PICKAXE).add(
                     Blocks.STEELPAN

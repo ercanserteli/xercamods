@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "xercamusic:block/harpsichord" },
+    "facing=west": { "model": "xercamusic:block/harpsichord", "y": 90 },
+    "facing=north": { "model": "xercamusic:block/harpsichord", "y": 180 },
+    "facing=east": { "model": "xercamusic:block/harpsichord", "y": 270 }
+  }
+}

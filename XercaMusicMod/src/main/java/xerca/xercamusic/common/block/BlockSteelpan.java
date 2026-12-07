@@ -1,5 +1,6 @@
 package xerca.xercamusic.common.block;
 
+import com.mojang.math.OctahedralGroup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -16,43 +17,22 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 
+import java.util.Map;
+
 public class BlockSteelpan extends BlockInstrument {
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 
-    private static final VoxelShape BASE = Shapes.or(
-            Block.box(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 16.0D),
-            Block.box(15.0D, 0.0D, 0.0D, 16.0D, 1.0D, 16.0D),
-            Block.box(1.0D, 0.0D, 0.0D, 15.0D, 1.0D, 1.0D),
-            Block.box(1.0D, 0.0D, 15.0D, 15.0D, 1.0D, 16.0D)
-    );
-
-    // Indexed by Direction.get3DDataValue() - 2, i.e. north, south, west, east
-    private static final VoxelShape[] SHAPES = {
-            Shapes.or(
-                    BASE,
-                    Block.box(0.0D, 1.0D, 7.0D, 1.0D, 12.0D, 9.0D),
-                    Block.box(15.0D, 1.0D, 7.0D, 16.0D, 12.0D, 9.0D),
-                    Block.box(1.0D, 10.0D, 2.0D, 15.0D, 16.0D, 16.0D)
-            ),
-            Shapes.or(
-                    BASE,
-                    Block.box(0.0D, 1.0D, 7.0D, 1.0D, 12.0D, 9.0D),
-                    Block.box(15.0D, 1.0D, 7.0D, 16.0D, 12.0D, 9.0D),
-                    Block.box(1.0D, 10.0D, 0.0D, 15.0D, 16.0D, 14.0D)
-            ),
-            Shapes.or(
-                    BASE,
-                    Block.box(7.0D, 1.0D, 0.0D, 9.0D, 12.0D, 1.0D),
-                    Block.box(7.0D, 1.0D, 15.0D, 9.0D, 12.0D, 16.0D),
-                    Block.box(2.0D, 10.0D, 1.0D, 16.0D, 16.0D, 15.0D)
-            ),
-            Shapes.or(
-                    BASE,
-                    Block.box(7.0D, 1.0D, 0.0D, 9.0D, 12.0D, 1.0D),
-                    Block.box(7.0D, 1.0D, 15.0D, 9.0D, 12.0D, 16.0D),
-                    Block.box(0.0D, 10.0D, 1.0D, 14.0D, 16.0D, 15.0D)
-            )
-    };
+    // The stand and a stepped pan as the model draws them facing south, rotated per facing like the blockstate.
+    private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
+            Block.box(0.0D, 0.0D, 2.0D, 2.0D, 2.0D, 14.0D),
+            Block.box(14.0D, 0.0D, 2.0D, 16.0D, 2.0D, 14.0D),
+            Block.box(0.0D, 2.0D, 7.0D, 2.0D, 14.0D, 9.0D),
+            Block.box(14.0D, 2.0D, 7.0D, 16.0D, 14.0D, 9.0D),
+            Block.box(2.0D, 3.0D, 7.0D, 14.0D, 5.0D, 9.0D),
+            Block.box(2.0D, 12.0D, 2.0D, 14.0D, 17.5D, 6.0D),
+            Block.box(2.0D, 10.5D, 6.0D, 14.0D, 16.5D, 10.0D),
+            Block.box(2.0D, 9.0D, 10.0D, 14.0D, 15.0D, 15.0D)
+    ), OctahedralGroup.BLOCK_ROT_Y_180);
 
     public BlockSteelpan(Properties properties) {
         super(properties
@@ -67,7 +47,7 @@ public class BlockSteelpan extends BlockInstrument {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return SHAPES[state.getValue(FACING).get3DDataValue() - 2];
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Override

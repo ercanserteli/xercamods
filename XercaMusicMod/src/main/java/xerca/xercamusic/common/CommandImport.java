@@ -189,12 +189,12 @@ public final class CommandImport {
 
     private static boolean validateNotes(List<NoteEvent> notes, Player player) {
         for (NoteEvent note : notes) {
-            int noteLength = note.length & 0xFF;
+            // Shortening a note in the editor keeps its waypoints, so only the format limits their count
             byte[] glissandoWaypoints = note.getEffectiveWaypoints();
-            if (glissandoWaypoints != null && glissandoWaypoints.length > noteLength) {
+            if (glissandoWaypoints != null && glissandoWaypoints.length > NoteEvent.MAX_GLISSANDO_WAYPOINTS) {
                 player.displayClientMessage(translatable("xercamusic.import.fail.5").withStyle(ChatFormatting.RED), false);
-                Mod.LOGGER.warn("Broken sheet file: note at time {} has {} glissando points for note length {}",
-                        note.time, glissandoWaypoints.length, noteLength);
+                Mod.LOGGER.warn("Broken sheet file: note at time {} has {} glissando points, more than {}",
+                        note.time, glissandoWaypoints.length, NoteEvent.MAX_GLISSANDO_WAYPOINTS);
                 return false;
             }
         }

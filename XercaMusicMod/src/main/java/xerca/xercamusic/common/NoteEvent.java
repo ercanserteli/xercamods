@@ -22,14 +22,16 @@ public class NoteEvent implements Serializable {
     public static final byte FLAG_VIBRATO = 1 << 1; // Periodic pitch modulation around the note
     public static final byte DEFAULT_VIBRATO_DEPTH_CENTS = 25;
     public static final byte DEFAULT_VIBRATO_RATE_TENTHS_HZ = 50;
-    public static final byte DEFAULT_VIBRATO_DELAY_TICKS = 2;
-    public static final byte DEFAULT_VIBRATO_FADE_TICKS = 4;
+    public static final byte DEFAULT_VIBRATO_DELAY_PERCENT = 20;
+    public static final byte DEFAULT_VIBRATO_FADE_PERCENT = 40;
     public static final int MIN_VIBRATO_DEPTH_CENTS = 5;
     public static final int MAX_VIBRATO_DEPTH_CENTS = 100;
     public static final int MIN_VIBRATO_RATE_TENTHS_HZ = 20;
     public static final int MAX_VIBRATO_RATE_TENTHS_HZ = 80;
-    public static final int MAX_VIBRATO_ENVELOPE_TICKS = 40;
+    public static final int MAX_VIBRATO_ENVELOPE_PERCENT = 100;
     public static final int VIBRATO_BUFFER_BYTES = 4;
+    // The buffer encoding stores the waypoint count in 7 bits
+    public static final int MAX_GLISSANDO_WAYPOINTS = 0x7F;
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -43,8 +45,8 @@ public class NoteEvent implements Serializable {
     public @Nullable byte[] glissandoWaypointPositions; // Parallel to glissandoWaypoints: beat position as % of note length (1-100). null = evenly spaced.
     private byte vibratoDepthCents;
     private byte vibratoRateTenthsHz;
-    private byte vibratoDelayTicks;
-    private byte vibratoFadeTicks;
+    private byte vibratoDelayPercent;
+    private byte vibratoFadePercent;
 
     public NoteEvent(byte note, short time, byte volume, byte length) {
         this(note, time, volume, length, FLAG_NONE, (byte) 0);
@@ -81,8 +83,8 @@ public class NoteEvent implements Serializable {
                 : null;
         this.vibratoDepthCents = noteEvent.vibratoDepthCents;
         this.vibratoRateTenthsHz = noteEvent.vibratoRateTenthsHz;
-        this.vibratoDelayTicks = noteEvent.vibratoDelayTicks;
-        this.vibratoFadeTicks = noteEvent.vibratoFadeTicks;
+        this.vibratoDelayPercent = noteEvent.vibratoDelayPercent;
+        this.vibratoFadePercent = noteEvent.vibratoFadePercent;
     }
 
     public static NoteEvent fromNBT(CompoundTag tag) {
@@ -207,6 +209,15 @@ public class NoteEvent implements Serializable {
         }
     }
 
+    // Gives this note the vibrato of source, on or off, along with all its settings
+    public void copyVibratoFrom(NoteEvent source) {
+        flags = (byte) ((flags & ~FLAG_VIBRATO) | (source.flags & FLAG_VIBRATO));
+        vibratoDepthCents = source.vibratoDepthCents;
+        vibratoRateTenthsHz = source.vibratoRateTenthsHz;
+        vibratoDelayPercent = source.vibratoDelayPercent;
+        vibratoFadePercent = source.vibratoFadePercent;
+    }
+
     public void setVibratoDepthCents(int cents) {
         vibratoDepthCents = (byte) Math.max(MIN_VIBRATO_DEPTH_CENTS, Math.min(MAX_VIBRATO_DEPTH_CENTS, cents));
     }
@@ -215,12 +226,12 @@ public class NoteEvent implements Serializable {
         vibratoRateTenthsHz = (byte) Math.max(MIN_VIBRATO_RATE_TENTHS_HZ, Math.min(MAX_VIBRATO_RATE_TENTHS_HZ, tenthsHz));
     }
 
-    public void setVibratoDelayTicks(int ticks) {
-        vibratoDelayTicks = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_TICKS, ticks));
+    public void setVibratoDelayPercent(int percent) {
+        vibratoDelayPercent = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_PERCENT, percent));
     }
 
-    public void setVibratoFadeTicks(int ticks) {
-        vibratoFadeTicks = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_TICKS, ticks));
+    public void setVibratoFadePercent(int percent) {
+        vibratoFadePercent = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_PERCENT, percent));
     }
 
     public float vibratoDepthSemitones() {
@@ -235,30 +246,32 @@ public class NoteEvent implements Serializable {
         return (vibratoRateTenthsHz & 0xFF) / 10.0f;
     }
 
-    public float vibratoDelaySeconds() {
-        return (vibratoDelayTicks & 0xFF) / 20.0f;
+    // Share of the note's length that stays steady before the vibrato starts
+    public int vibratoDelayPercent() {
+        return vibratoDelayPercent & 0xFF;
     }
 
-    public float vibratoFadeSeconds() {
-        return (vibratoFadeTicks & 0xFF) / 20.0f;
+    // Share of the note's length the vibrato takes to grow to full depth after the delay
+    public int vibratoFadePercent() {
+        return vibratoFadePercent & 0xFF;
     }
 
     private void resetVibratoSettings() {
         vibratoDepthCents = DEFAULT_VIBRATO_DEPTH_CENTS;
         vibratoRateTenthsHz = DEFAULT_VIBRATO_RATE_TENTHS_HZ;
-        vibratoDelayTicks = DEFAULT_VIBRATO_DELAY_TICKS;
-        vibratoFadeTicks = DEFAULT_VIBRATO_FADE_TICKS;
+        vibratoDelayPercent = DEFAULT_VIBRATO_DELAY_PERCENT;
+        vibratoFadePercent = DEFAULT_VIBRATO_FADE_PERCENT;
     }
 
     private void sanitizeVibratoSettings() {
         int depth = vibratoDepthCents & 0xFF;
         int rate = vibratoRateTenthsHz & 0xFF;
-        int delay = vibratoDelayTicks & 0xFF;
-        int fade = vibratoFadeTicks & 0xFF;
+        int delay = vibratoDelayPercent & 0xFF;
+        int fade = vibratoFadePercent & 0xFF;
         setVibratoDepthCents(depth == 0 ? DEFAULT_VIBRATO_DEPTH_CENTS : depth);
         setVibratoRateTenthsHz(rate == 0 ? DEFAULT_VIBRATO_RATE_TENTHS_HZ : rate);
-        setVibratoDelayTicks(delay);
-        setVibratoFadeTicks(fade);
+        setVibratoDelayPercent(delay);
+        setVibratoFadePercent(fade);
     }
 
     public void setGlissando(boolean enabled, byte interval) {
@@ -340,8 +353,8 @@ public class NoteEvent implements Serializable {
         if (hasVibrato()) {
             tag.putByte("vd", vibratoDepthCents);
             tag.putByte("vr", vibratoRateTenthsHz);
-            tag.putByte("vy", vibratoDelayTicks);
-            tag.putByte("vf", vibratoFadeTicks);
+            tag.putByte("vy", vibratoDelayPercent);
+            tag.putByte("vf", vibratoFadePercent);
         }
         return tag;
     }
@@ -368,8 +381,8 @@ public class NoteEvent implements Serializable {
         if (hasVibrato()) {
             this.vibratoDepthCents = tag.getByteOr("vd", this.vibratoDepthCents);
             this.vibratoRateTenthsHz = tag.getByteOr("vr", this.vibratoRateTenthsHz);
-            this.vibratoDelayTicks = tag.getByteOr("vy", this.vibratoDelayTicks);
-            this.vibratoFadeTicks = tag.getByteOr("vf", this.vibratoFadeTicks);
+            this.vibratoDelayPercent = tag.getByteOr("vy", this.vibratoDelayPercent);
+            this.vibratoFadePercent = tag.getByteOr("vf", this.vibratoFadePercent);
             sanitizeVibratoSettings();
         }
     }
@@ -400,8 +413,8 @@ public class NoteEvent implements Serializable {
         if (hasVibrato()) {
             buf.writeByte(vibratoDepthCents);
             buf.writeByte(vibratoRateTenthsHz);
-            buf.writeByte(vibratoDelayTicks);
-            buf.writeByte(vibratoFadeTicks);
+            buf.writeByte(vibratoDelayPercent);
+            buf.writeByte(vibratoFadePercent);
         }
     }
 
@@ -443,8 +456,8 @@ public class NoteEvent implements Serializable {
     void decodeVibratoFromBuffer(FriendlyByteBuf buf) {
         this.vibratoDepthCents = buf.readByte();
         this.vibratoRateTenthsHz = buf.readByte();
-        this.vibratoDelayTicks = buf.readByte();
-        this.vibratoFadeTicks = buf.readByte();
+        this.vibratoDelayPercent = buf.readByte();
+        this.vibratoFadePercent = buf.readByte();
         sanitizeVibratoSettings();
     }
 

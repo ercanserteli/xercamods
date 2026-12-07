@@ -40,12 +40,13 @@ public class MusicBoxUpdatePacketHandler implements ClientPlayNetworking.PlayPay
                     sheetStack.set(Items.SHEET_BPS, msg.bps());
                     sheetStack.set(Items.SHEET_LENGTH, msg.length());
                     sheetStack.set(Items.SHEET_VOLUME, msg.volume());
+                    sheetStack.set(Items.SHEET_TITLE, msg.title());
                     tileEntityMusicBox.setSheetStack(sheetStack, false);
                 }
             }
 
             if (!msg.instrumentId().isEmpty()) {
-                tileEntityMusicBox.setInstrument(BuiltInRegistries.ITEM.getValue(Identifier.parse(msg.instrumentId())));
+                tileEntityMusicBox.setInstrument(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(msg.instrumentId()))));
             } else {
                 tileEntityMusicBox.removeInstrument();
             }

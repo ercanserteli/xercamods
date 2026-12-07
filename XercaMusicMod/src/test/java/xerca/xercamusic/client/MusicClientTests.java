@@ -128,4 +128,15 @@ final class MusicClientTests {
             throw new AssertionError("Failed to read field " + owner.getSimpleName() + "." + name, e);
         }
     }
+
+    @SuppressWarnings("RethrowReflectiveOperationExceptionAsLinkageError")
+    static void writeField(Object target, Class<?> owner, String name, Object value) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Failed to write field " + owner.getSimpleName() + "." + name, e);
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -15,6 +16,7 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringUtil;
@@ -39,7 +41,8 @@ import static xerca.xercamusic.common.Mod.MAX_NOTES_IN_PACKET;
 import static xerca.xercamusic.common.Mod.onlyCallOnClient;
 
 public class GuiMusicSheet extends Screen {
-    private static final int MAX_ZOOM_LEVEL = 6;
+    private static final int[] ZOOM_CELL_SIZES = {3, 4, 6, 8, 12};
+    static final int MAX_ZOOM_LEVEL = ZOOM_CELL_SIZES.length - 1;
     private static final String[] OCTAVE_NAMES = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
     private static final Identifier NOTE_GUI_LEFT_TEXTURE = Mod.id("textures/gui/music_sheet_left.png");
     private static final Identifier NOTE_GUI_TEXTURES = Mod.id("textures/gui/music_sheet.png");
@@ -57,6 +60,9 @@ public class GuiMusicSheet extends Screen {
     static final int NOTE_REGION_TOP = 39;
     static final int NOTE_REGION_RIGHT = 316;
     static final int NOTE_REGION_BOTTOM = 182;
+    static final int GRID_TICKS_BOTTOM = NOTE_REGION_BOTTOM + 3;
+    static final int GRID_CENTER_X = (NOTE_REGION_RIGHT - NOTE_REGION_LEFT) / 2;
+    static final int GRID_CENTER_Y = 72;
     private static final int BPM_BUT_W = 10;
     private static final int BPM_BUT_H = 10;
     private static final int BPM_BUT_X = 245;
@@ -66,13 +72,18 @@ public class GuiMusicSheet extends Screen {
     private static final int[] OCTAVE_COLORS = {0xFF5B3200, 0xFFFF0000, 0xFF0AEE00, 0xFF0059FF, 0xFF7B00FF, 0xFFEF00B7, 0xFF00E2DF, 0XFFF4E800};
     private static final int[] OCTAVE_COLORS_TRANS = {0x165B3200, 0x16FF0000, 0x160AEE00, 0x160059FF, 0x167B00FF, 0x16EF00B7, 0x1600E2DF, 0X16F4E800};
     private static final int[] VIBRATO_WAVE = {0, -1, 0, 1};
+    static final int VIBRATO_WAVE_COLOR = 0xFFE65CFF;
+    static final int SELECTED_OUTLINE_RGB = 0x00AA00;
     static final int MAX_LENGTH_BEATS = 32000;
     static final int MAX_NOTE_LENGTH = 120;  // Max note length in beats (byte max is 127)
     static final int MAX_UNDO_LENGTH = 16;
+    static final int SELECTION_BUTTON_SIZE = 11;
     private static final String NOTE_LEFT_STR_KEY = "note.leftButton";
     private static final String NOTE_RIGHT_STR_KEY = "note.rightButton";
     private static int currentOctave = 1;
     static float brushVolume = 0.5f;
+    // Holds the vibrato that every note placed with the brush is given
+    static final NoteEvent brushEffect = new NoteEvent();
     private final Player editingPlayer;
     private final NoteSound[] notePlaySounds;
     final ArrayList<NoteEvent> recordingNotes = new ArrayList<>();
@@ -117,11 +128,18 @@ public class GuiMusicSheet extends Screen {
     private @Nullable Button buttonFinalize;
     private @Nullable Button buttonHelp;
     private @Nullable Button buttonResetZoom;
+    private @Nullable Button buttonZoomIn;
+    private @Nullable Button buttonZoomOut;
     private @Nullable BetterSlider sliderTime;
     private @Nullable BetterSlider sliderSheetVolume;
     private @Nullable BetterSlider sliderNoteVolume;
+    private @Nullable Button buttonBrushEffect;
     @Nullable NoteEditBox noteEditBox;
     @Nullable MarkerEditBox markerEditBox;
+    @Nullable BrushEffectBox brushEffectBox;
+    @Nullable SelectionEditBox selectionEditBox;
+    @Nullable SelectionEditButton buttonEditSelection;
+    @Nullable SelectionMoveHandle buttonMoveSelection;
     private @Nullable ChangeableImageButton buttonPreview;
     private @Nullable ChangeableImageButton buttonRecord;
     private @Nullable ChangeableImageButton buttonHideNeighbors;
@@ -152,7 +170,8 @@ public class GuiMusicSheet extends Screen {
     private int renderMouseY = -1;
     int sliderPosition;
     private int maxSliderPosition = 500;
-    int currentOctavePos = 1;
+    // Note rows scrolled past at the bottom of the grid; kept within [0, maxNoteRowOffset()].
+    private int noteRowOffset = 12;
     private int zoomLevel;
     private float volume = 1.f;
     boolean helpOn;
@@ -177,14 +196,17 @@ public class GuiMusicSheet extends Screen {
          "note.helpMouse1a", "note.helpMouse1b",
          "note.helpMouse2a", "note.helpMouse2b",
          "note.helpMouse3a", "note.helpMouse3b",
-         "note.helpMouse4a", "note.helpMouse4b"},
+         "note.helpMouse4a", "note.helpMouse4b",
+         "note.helpMouse5a", "note.helpMouse5b",
+         "note.helpMouse6a", "note.helpMouse6b"},
         {"note.helpSection.navigation",
          "note.helpNav1a", "note.helpNav1b",
          "note.helpNav2a", "note.helpNav2b",
          "note.helpNav3a", "note.helpNav3b",
          "note.helpNav4a", "note.helpNav4b",
          "note.helpNav5a", "note.helpNav5b",
-         "note.helpNav6a", "note.helpNav6b"},
+         "note.helpNav6a", "note.helpNav6b",
+         "note.helpNav7a", "note.helpNav7b"},
         {"note.helpSection.playback",
          "note.helpPlay1a", "note.helpPlay1b",
          "note.helpPlay2a", "note.helpPlay2b",
@@ -194,6 +216,7 @@ public class GuiMusicSheet extends Screen {
          "note.helpEdit2a", "note.helpEdit2b",
          "note.helpEdit3a", "note.helpEdit3b",
          "note.helpEdit4a", "note.helpEdit4b",
+         "note.helpEdit10a", "note.helpEdit10b",
          "note.helpEdit5a", "note.helpEdit5b",
          "note.helpEdit6a", "note.helpEdit6b",
          "note.helpEdit7a", "note.helpEdit7b",
@@ -299,7 +322,7 @@ public class GuiMusicSheet extends Screen {
         this.inputHandler = new SheetInputHandler(this);
     }
 
-    private static byte clampNoteToEditableRange(byte note) {
+    static byte clampNoteToEditableRange(int note) {
         return (byte) Math.max(IItemInstrument.MIN_NOTE, Math.min(IItemInstrument.MAX_NOTE, note));
     }
 
@@ -534,6 +557,8 @@ public class GuiMusicSheet extends Screen {
 
                         bps *= (byte) mult;
                         dirtyFlag.hasBps = true;
+                        dirtyFlag.hasNotes = true;
+                        dirtyFlag.hasLength = true;
                         previewing = false;
                         previewCursor = previewCursorStart;
                         for (NoteEvent note : notes) {
@@ -561,6 +586,8 @@ public class GuiMusicSheet extends Screen {
 
                         bps = (byte) Math.round(bps * mult);
                         dirtyFlag.hasBps = true;
+                        dirtyFlag.hasNotes = true;
+                        dirtyFlag.hasLength = true;
                         previewing = false;
                         previewCursor = previewCursorStart;
                         for (NoteEvent note : notes) {
@@ -581,17 +608,14 @@ public class GuiMusicSheet extends Screen {
             }
         }).bounds(noteImageLeftX + BPM_BUT_X, noteImageY + BPM_BUT_Y + 1 + BPM_BUT_H, BPM_BUT_W, BPM_BUT_H).build());
 
-        this.octaveUp = this.addRenderableWidget(Button.builder(Component.translatable("note.upButton"), button -> {
-            if (currentOctavePos < maxOctavePos()) {
-                currentOctavePos++;
-            }
-        }).bounds(noteImageLeftX + 15, noteImageY + 30, BPM_BUT_W, BPM_BUT_H).build());
+        // Octave paging snaps to the next octave boundary, since panning can leave the view between them.
+        this.octaveUp = this.addRenderableWidget(Button.builder(Component.translatable("note.upButton"),
+                button -> setNoteRowOffset((Math.floorDiv(noteRowOffset, 12) + 1) * 12))
+                .bounds(noteImageLeftX + 15, noteImageY + 30, BPM_BUT_W, BPM_BUT_H).build());
 
-        this.octaveDown = this.addRenderableWidget(Button.builder(Component.translatable("note.downButton"), button -> {
-            if (currentOctavePos > 0) {
-                currentOctavePos--;
-            }
-        }).bounds(noteImageLeftX + 15, noteImageY + NOTE_REGION_BOTTOM, BPM_BUT_W, BPM_BUT_H).build());
+        this.octaveDown = this.addRenderableWidget(Button.builder(Component.translatable("note.downButton"),
+                button -> setNoteRowOffset(Math.floorDiv(noteRowOffset - 1, 12) * 12))
+                .bounds(noteImageLeftX + 15, noteImageY + NOTE_REGION_BOTTOM, BPM_BUT_W, BPM_BUT_H).build());
 
         this.sliderTime = this.addRenderableWidget(new BetterSlider(noteImageLeftX + NOTE_REGION_LEFT, noteImageY + NOTE_REGION_BOTTOM + 4, NOTE_REGION_RIGHT - NOTE_REGION_LEFT, 10,
                 Component.empty(), Component.empty(), 0, 1, 0, 0.001, false) {
@@ -622,6 +646,10 @@ public class GuiMusicSheet extends Screen {
             }
         });
 
+        this.buttonBrushEffect = this.addRenderableWidget(Button.builder(brushEffectLabel(), button ->
+                requireWidget(brushEffectBox, "brushEffectBox").appear(button.getX(), button.getY() + button.getHeight() + 1))
+                .bounds(noteImageLeftX + 130, noteImageY + 23, 54, 10).build());
+
         this.hlDown = this.addRenderableWidget(Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> {
             if ((!isSigned || selfSigned || generation > 1) && highlightInterval > 1) {
                 highlightInterval--;
@@ -635,13 +663,24 @@ public class GuiMusicSheet extends Screen {
             }
         }).bounds(noteImageLeftX + HL_BUT_X + 44, noteImageY + HL_BUT_Y, BPM_BUT_W, BPM_BUT_H).build());
 
-        this.noteEditBox = this.addRenderableWidget(new NoteEditBox(0, 0, 104, 67, Component.empty()));
-        this.markerEditBox = this.addRenderableWidget(new MarkerEditBox(0, 0, 90, 75, Component.empty()));
+        // Rendered by render() after every other widget, so the edit boxes stay on top.
+        this.noteEditBox = this.addWidget(new NoteEditBox(0, 0, 104, 67, Component.empty()));
+        this.markerEditBox = this.addWidget(new MarkerEditBox(0, 0, 90, 75, Component.empty()));
+        this.brushEffectBox = this.addWidget(new BrushEffectBox());
+        this.selectionEditBox = this.addWidget(new SelectionEditBox());
+        this.buttonEditSelection = this.addRenderableWidget(new SelectionEditButton(button ->
+                requireWidget(selectionEditBox, "selectionEditBox").appear(button.getX(), button.getY() + button.getHeight() + 1)));
+        // Not a child, since SheetInputHandler handles the presses that drag the selection from it
+        this.buttonMoveSelection = this.addRenderableOnly(new SelectionMoveHandle());
 
         this.buttonHelp = this.addRenderableWidget(Button.builder(Component.literal("?"), button -> toggleHelp()).
                 bounds(noteImageLeftX + NOTE_REGION_RIGHT + 30, noteImageY + BPM_BUT_Y, 20, 20).build());
         this.buttonResetZoom = this.addRenderableWidget(new ZoomResetButton(
                 noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 22, button -> resetZoom()));
+        this.buttonZoomIn = this.addRenderableWidget(new ZoomStepButton(
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 40, true, button -> changeZoom(1)));
+        this.buttonZoomOut = this.addRenderableWidget(new ZoomStepButton(
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 58, false, button -> changeZoom(-1)));
 
         updateButtons();
 
@@ -683,8 +722,13 @@ public class GuiMusicSheet extends Screen {
         var hlUp = requireWidget(this.hlUp, "hlUp");
         var hlDown = requireWidget(this.hlDown, "hlDown");
         var sliderNoteVolume = requireWidget(this.sliderNoteVolume, "sliderNoteVolume");
+        var buttonBrushEffect = requireWidget(this.buttonBrushEffect, "buttonBrushEffect");
+        var brushEffectBox = requireWidget(this.brushEffectBox, "brushEffectBox");
+        var selectionEditBox = requireWidget(this.selectionEditBox, "selectionEditBox");
         var buttonHelp = requireWidget(this.buttonHelp, "buttonHelp");
         var buttonResetZoom = requireWidget(this.buttonResetZoom, "buttonResetZoom");
+        var buttonZoomIn = requireWidget(this.buttonZoomIn, "buttonZoomIn");
+        var buttonZoomOut = requireWidget(this.buttonZoomOut, "buttonZoomOut");
         var buttonHideNeighbors = requireWidget(this.buttonHideNeighbors, "buttonHideNeighbors");
         var buttonRecord = requireWidget(this.buttonRecord, "buttonRecord");
 
@@ -710,6 +754,10 @@ public class GuiMusicSheet extends Screen {
         noteEditBox.active = false;
         markerEditBox.visible = false;
         markerEditBox.active = false;
+        brushEffectBox.visible = false;
+        brushEffectBox.active = false;
+        selectionEditBox.visible = false;
+        selectionEditBox.active = false;
         octaveDown.visible = showNormal;
         octaveUp.visible = showNormal;
         sliderTime.visible = showNormal;
@@ -720,14 +768,104 @@ public class GuiMusicSheet extends Screen {
         hlDown.active = editable && notRecording;
         sliderNoteVolume.visible = !hideForHelp && !hideForGlissando && !this.isSigned && !this.gettingSigned;
         sliderNoteVolume.active = sliderNoteVolume.visible && notRecording;
+        buttonBrushEffect.visible = sliderNoteVolume.visible;
+        buttonBrushEffect.active = sliderNoteVolume.active;
         buttonHelp.visible = !this.isSigned && !this.gettingSigned && !helpOn;
         buttonHelp.active = buttonHelp.visible && notRecording;
         buttonResetZoom.visible = buttonHelp.visible;
         buttonResetZoom.active = buttonResetZoom.visible && notRecording && zoomLevel != 0;
+        buttonZoomIn.visible = buttonZoomOut.visible = buttonResetZoom.visible;
+        buttonZoomIn.active = buttonZoomIn.visible && notRecording && zoomLevel < MAX_ZOOM_LEVEL;
+        buttonZoomOut.active = buttonZoomOut.visible && notRecording && zoomLevel > 0;
         buttonHideNeighbors.visible = showNormal && !this.neighborNotes.isEmpty();
         buttonHideNeighbors.active = notRecording;
         buttonRecord.visible = showNormal && !this.isSigned;
         buttonRecord.active = this.recording || this.preRecording || !this.previewing;
+    }
+
+    boolean isEditBoxUnderMouse(double mouseX, double mouseY) {
+        return (noteEditBox != null && noteEditBox.visible && noteEditBox.isMouseOver(mouseX, mouseY))
+                || (markerEditBox != null && markerEditBox.visible && markerEditBox.isMouseOver(mouseX, mouseY))
+                || (brushEffectBox != null && brushEffectBox.visible && brushEffectBox.isMouseOver(mouseX, mouseY))
+                || (selectionEditBox != null && selectionEditBox.visible && selectionEditBox.isMouseOver(mouseX, mouseY));
+    }
+
+    // A note is selected when it lies wholly inside the selection's beats, and for a rectangle also inside its pitch range
+    boolean isSelected(NoteEvent event) {
+        return editCursor != editCursorEnd && event.time >= editCursor && event.endTime() <= editCursorEnd
+                && (!rectSelection || (event.note >= rectSelectNoteBottom && event.note <= rectSelectNoteTop));
+    }
+
+    // Selected by the same rule as notes; a marker's end is exclusive
+    boolean isSelected(VolumeMarker marker) {
+        return editCursor != editCursorEnd && marker.startTime >= editCursor && marker.endTime <= editCursorEnd + 1
+                && (!rectSelection || (marker.lowNote >= rectSelectNoteBottom && marker.highNote <= rectSelectNoteTop));
+    }
+
+    List<NoteEvent> selectedNotes() {
+        List<NoteEvent> selected = new ArrayList<>();
+        for (NoteEvent event : notes) {
+            if (isSelected(event)) {
+                selected.add(event);
+            }
+        }
+        return selected;
+    }
+
+    // Where notes now share a beat and pitch only one stays, and a shifted note wins over one that was already there
+    void removeStackedNotes(List<NoteEvent> shifted) {
+        Set<NoteEvent> shiftedSet = Collections.newSetFromMap(new IdentityHashMap<>());
+        shiftedSet.addAll(shifted);
+        notes.sort(Comparator.comparingInt(NoteEvent::startTime).thenComparing(event -> !shiftedSet.contains(event)));
+        NoteEvent.removeDuplicates(notes);
+    }
+
+    // Where markers now overlap only one stays, and a shifted marker wins over one that was already there
+    void removeOverlappedMarkers(List<VolumeMarker> shifted) {
+        List<VolumeMarker> kept = new ArrayList<>();
+        for (VolumeMarker marker : shifted) {
+            if (kept.stream().noneMatch(marker::overlaps)) {
+                kept.add(marker);
+            }
+        }
+        volumeMarkers.removeIf(marker -> !kept.contains(marker) && kept.stream().anyMatch(marker::overlaps));
+    }
+
+    // Puts the edit button above the selection's top right corner, and a rectangle's move handle above its top centre, inside the grid
+    void layoutSelectionButtons() {
+        var edit = requireWidget(buttonEditSelection, "buttonEditSelection");
+        var move = requireWidget(buttonMoveSelection, "buttonMoveSelection");
+        boolean show = !isSigned && !gettingSigned && !helpOn && !glissandoMode && editCursor != editCursorEnd;
+        edit.visible = show;
+        edit.active = show;
+        move.visible = show && rectSelection;
+        move.active = move.visible;
+        if (!show) {
+            return;
+        }
+        int size = SELECTION_BUTTON_SIZE;
+        int gridLeft = noteImageLeftX + NOTE_REGION_LEFT;
+        int gridRight = noteImageLeftX + NOTE_REGION_RIGHT;
+        int gridTop = noteImageY + NOTE_REGION_TOP;
+        // The same edges drawSelectionRect fills between
+        int left = noteToPixelX(editCursor - sliderPosition) + 1;
+        int right = noteToPixelX(editCursorEnd - sliderPosition) + 2;
+        int top = rectSelection ? noteToPixelY(rectSelectNoteTop) : gridTop;
+        int y = Math.clamp(top - size, gridTop, noteImageY + NOTE_REGION_BOTTOM - size);
+        int editX = right - size;
+        if (move.visible) {
+            // Leaves room right of the handle for the edit button, so the two never overlap
+            int moveX = Math.clamp((left + right - size) / 2, gridLeft, gridRight - 2 * size - 1);
+            move.setPosition(moveX, y);
+            editX = Math.clamp(editX, moveX + size + 1, gridRight - size);
+        } else {
+            editX = Math.clamp(editX, gridLeft, gridRight - size);
+        }
+        edit.setPosition(editX, y);
+    }
+
+    boolean isOverSelectionMoveHandle(double mouseX, double mouseY) {
+        return requireWidget(buttonMoveSelection, "buttonMoveSelection").isMouseOver(mouseX, mouseY);
     }
 
     void toggleHelp() {
@@ -741,8 +879,12 @@ public class GuiMusicSheet extends Screen {
         applyZoom(Math.clamp(zoomLevel + direction, 0, MAX_ZOOM_LEVEL), anchorX, anchorY);
     }
 
+    void changeZoom(int direction) {
+        changeZoom(direction, GRID_CENTER_X, GRID_CENTER_Y);
+    }
+
     void resetZoom() {
-        applyZoom(0, (NOTE_REGION_RIGHT - NOTE_REGION_LEFT) / 2, 72);
+        applyZoom(0, GRID_CENTER_X, GRID_CENTER_Y);
     }
 
     // Zooms around the grid position (anchorX, anchorY), keeping the beat and note under it in place.
@@ -755,29 +897,31 @@ public class GuiMusicSheet extends Screen {
         int anchorNote = noteFromPixelY(y);
 
         zoomLevel = newZoomLevel;
-        // Vertical paging moves in octaves, so the note can only be held to the nearest one.
-        int anchorRowOffset = anchorNote - IItemInstrument.MIN_NOTE - visibleNoteRows() + 1
-                + Math.floorDiv(y * visibleNoteRows(), 144);
-        currentOctavePos = Math.clamp(Math.floorDiv(anchorRowOffset + 6, 12), 0, maxOctavePos());
+        setNoteRowOffset(anchorNote - IItemInstrument.MIN_NOTE - visibleNoteRows() + 1
+                + Math.floorDiv(y * visibleNoteRows(), 144));
         updateLength(true);
         setSliderPos(anchorBeat - x / pixelsPerBeat());
         updateButtons();
     }
 
     int visibleNoteRows() {
-        return 48 - zoomLevel * 3;
+        return 144 / pixelsPerBeat();
     }
 
     int visibleOctaves() {
         return Math.ceilDiv(hiddenOctaveRows() + visibleNoteRows(), 12);
     }
 
-    int maxOctavePos() {
-        return Math.ceilDiv(IItemInstrument.TOTAL_NOTES - visibleNoteRows(), 12);
+    int maxNoteRowOffset() {
+        return IItemInstrument.TOTAL_NOTES - visibleNoteRows();
     }
 
     int noteRowOffset() {
-        return Math.min(currentOctavePos * 12, IItemInstrument.TOTAL_NOTES - visibleNoteRows());
+        return noteRowOffset;
+    }
+
+    void setNoteRowOffset(int rows) {
+        noteRowOffset = Math.clamp(rows, 0, maxNoteRowOffset());
     }
 
     int lowestVisibleNote() {
@@ -793,7 +937,7 @@ public class GuiMusicSheet extends Screen {
     }
 
     int pixelsPerBeat() {
-        return 3 + zoomLevel;
+        return ZOOM_CELL_SIZES[zoomLevel];
     }
 
     int beatsInScreen() {
@@ -811,6 +955,10 @@ public class GuiMusicSheet extends Screen {
 
     int notePixelHeight(int note) {
         return noteToPixelY(note - 1) - noteToPixelY(note);
+    }
+
+    int noteCenterY(int note) {
+        return noteToPixelY(note) + (notePixelHeight(note) - 1) / 2;
     }
 
     int noteFromPixelY(int relativeY) {
@@ -921,7 +1069,7 @@ public class GuiMusicSheet extends Screen {
         try {
             sound = onlyCallOnClient(() -> () ->
                     ModClient.playNote(insSound.sound(), editingPlayer.getX(), editingPlayer.getY(), editingPlayer.getZ(),
-                            sheetVolume*effectiveVolume, insSound.pitch(), (byte)beatsToTicks(event.length)));
+                            sheetVolume*effectiveVolume, insSound.pitch(), beatsToTicks(event.length)));
         } catch (Exception e) {
             Mod.LOGGER.error("Error playing preview sound", e);
             return null;
@@ -1116,10 +1264,7 @@ public class GuiMusicSheet extends Screen {
                     if (recording) {
                         for (NoteEvent note : recordingNotes) {
                             if (previewCursor - note.time > 1) {
-                                note.length += (byte) (previewCursor - oldPreviewCursor);
-                                if (note.length > MAX_NOTE_LENGTH) {
-                                    note.length = MAX_NOTE_LENGTH;
-                                }
+                                note.length = (byte) Math.min(note.length + previewCursor - oldPreviewCursor, MAX_NOTE_LENGTH);
                             }
                         }
                     }
@@ -1136,11 +1281,10 @@ public class GuiMusicSheet extends Screen {
             int x1 = noteImageLeftX + NOTE_REGION_LEFT;
             int x2 = noteImageLeftX + NOTE_REGION_RIGHT;
             if (zoomLevel > 0) {
-                // The sheet texture contains its normal-sized grid. Cover just the
-                // editable region so the zoomed grid does not have small lines showing through.
-                guiGraphics.fill(x1, noteImageY + NOTE_REGION_TOP, x2, noteImageY + NOTE_REGION_BOTTOM, 0xFFFFF3DE);
+                // Cover the texture's normal-zoom grid, including its ticks below the region, with the zoomed grid.
+                guiGraphics.fill(x1, noteImageY + NOTE_REGION_TOP, x2, noteImageY + GRID_TICKS_BOTTOM, 0xFFFFF3DE);
                 for (int x = x1; x < x2; x += pixelsPerBeat()) {
-                    guiGraphics.fill(x, noteImageY + NOTE_REGION_TOP, x + 1, noteImageY + NOTE_REGION_BOTTOM, 0xFFCCBFA8);
+                    guiGraphics.fill(x, noteImageY + NOTE_REGION_TOP, x + 1, noteImageY + GRID_TICKS_BOTTOM, 0xFFCCBFA8);
                 }
             }
             for (int i = 0; i < visibleOctaves(); i++) {
@@ -1153,10 +1297,10 @@ public class GuiMusicSheet extends Screen {
             for (int i = 0; i < visibleOctaves(); i++) {
                 for (int j = 0; j < 6; j++) {
                     int row = i * 12 + j * 2 - hiddenOctaveRows();
-                    if (row > visibleNoteRows()) break;
+                    if (row >= visibleNoteRows()) break;
                     if (row < 0) continue;
-                    int y = pixelFromBottomRows(row);
-                    guiGraphics.fill(x1, y - 1, x2 + 1, y, OCTAVE_COLORS[i + firstVisibleOctave()]);
+                    int y = noteCenterY(lowestVisibleNote() + row);
+                    guiGraphics.fill(x1, y, x2 + 1, y + 1, OCTAVE_COLORS[i + firstVisibleOctave()]);
                 }
             }
 
@@ -1206,14 +1350,6 @@ public class GuiMusicSheet extends Screen {
                 stack.popMatrix();
             }
 
-            // Draw volume markers (crescendo/decrescendo)
-            for(VolumeMarker marker : volumeMarkers) {
-                drawVolumeMarker(guiGraphics, marker, false);
-            }
-            if(currentlyAddedMarker != null) {
-                drawVolumeMarker(guiGraphics, currentlyAddedMarker, true);
-            }
-
             guiGraphics.drawString(font, "M:", noteImageLeftX + HL_BUT_X + 14, noteImageY + HL_BUT_Y + 2, 0xFF000000, false);
             guiGraphics.drawString(font, "" + (highlightInterval > 1 ? highlightInterval : "-"), noteImageLeftX + HL_BUT_X + 22, noteImageY + HL_BUT_Y + 2, 0xFF000000, false);
 
@@ -1239,6 +1375,14 @@ public class GuiMusicSheet extends Screen {
                 }
             }
 
+            // Drawn over the selection's tint, like the notes, so a selected marker's outline keeps its colour
+            for(VolumeMarker marker : volumeMarkers) {
+                drawVolumeMarker(guiGraphics, marker, false);
+            }
+            if(currentlyAddedMarker != null) {
+                drawVolumeMarker(guiGraphics, currentlyAddedMarker, true);
+            }
+
             // Neighbor notes
             if (!neighborsHidden) {
                 for (ArrayList<NoteEvent> nn : neighborNotes) {
@@ -1259,7 +1403,14 @@ public class GuiMusicSheet extends Screen {
             drawCursor(guiGraphics, i, 0xFFAA8822);
         }
 
-        super.render(guiGraphics, mouseX, mouseY, partialTicks);
+        layoutSelectionButtons();
+        // Widgets under an open edit box must not show hover, since clicks there go to the box.
+        boolean editBoxUnderMouse = isEditBoxUnderMouse(mouseX, mouseY);
+        super.render(guiGraphics, editBoxUnderMouse ? -1 : mouseX, editBoxUnderMouse ? -1 : mouseY, partialTicks);
+        requireWidget(this.noteEditBox, "noteEditBox").render(guiGraphics, mouseX, mouseY, partialTicks);
+        requireWidget(this.markerEditBox, "markerEditBox").render(guiGraphics, mouseX, mouseY, partialTicks);
+        requireWidget(this.brushEffectBox, "brushEffectBox").render(guiGraphics, mouseX, mouseY, partialTicks);
+        requireWidget(this.selectionEditBox, "selectionEditBox").render(guiGraphics, mouseX, mouseY, partialTicks);
 
         if (!helpOn && requireWidget(this.buttonHelp, "buttonHelp").isHovered()) {
             guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.helpTooltip"), mouseX, mouseY);
@@ -1396,6 +1547,12 @@ public class GuiMusicSheet extends Screen {
                 guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.sheetVolumeTooltip"), mouseX, mouseY);
             } else if (requireWidget(this.sliderNoteVolume, "sliderNoteVolume").isHovered()) {
                 guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.noteVolumeTooltip"), mouseX, mouseY);
+            } else if (requireWidget(this.buttonBrushEffect, "buttonBrushEffect").isHovered()) {
+                guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.brushEffectTooltip"), mouseX, mouseY);
+            } else if (isShownAndHovered(requireWidget(this.buttonEditSelection, "buttonEditSelection"))) {
+                guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.selectionEdit.tooltip"), mouseX, mouseY);
+            } else if (isShownAndHovered(requireWidget(this.buttonMoveSelection, "buttonMoveSelection"))) {
+                guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.selectionMove.tooltip"), mouseX, mouseY);
             }
         }
 
@@ -1562,10 +1719,17 @@ public class GuiMusicSheet extends Screen {
         return time >= sliderPosition && time < sliderPosition + beatsInScreen();
     }
 
+    // Note body colour by volume, without alpha: green when quiet, through yellow, to red when loud
+    static int noteFillRgb(byte volume) {
+        int red = volume >= 64 ? 255 : volume * 4;
+        int green = volume < 64 ? 255 : 255 - volume * 4;
+        return red << 16 | green << 8;
+    }
+
     private void drawNote(GuiGraphics guiGraphics, NoteEvent event, boolean isNeighbor) {
         boolean noteOverlapsScreen = event.time < sliderPosition + beatsInScreen()
                 && event.time + event.length > sliderPosition;
-        if (isNoteVisible(event.note) && noteOverlapsScreen) {
+        if (noteOverlapsScreen) {
             int timeDrawBeginning = Math.max(event.time - sliderPosition, 0);
             int timeDrawEnd = Math.min(event.time - sliderPosition + event.length, beatsInScreen());
 
@@ -1576,39 +1740,43 @@ public class GuiMusicSheet extends Screen {
             }
             int xFillBegin = timeDrawBeginning == event.time - sliderPosition ? xBegin + 1 : xBegin;
             int xFillEnd = timeDrawEnd == event.time - sliderPosition + event.length ? xEnd - 1 : xEnd;
+            // Unclipped extent, so glissando shapes stay anchored to the whole note when it is scrolled partly off-screen
+            int noteStartX = noteToPixelX(event.time - sliderPosition);
+            int noteEndX = noteToPixelX(event.time - sliderPosition + event.length);
 
+            boolean noteVisible = isNoteVisible(event.note);
             int y = noteToPixelY(event.note);
-            final int outlineColor = (event == currentlyAddedNote || isNeighbor) ? 0x77000000 : 0xFF000000;
-            int red = event.volume >= 64 ? 255 : event.volume * 4;
-            int green = event.volume < 64 ? 255 : 255 - event.volume * 4;
-            final int fillColor = ((event == currentlyAddedNote || isNeighbor) ? 0x77000000 : 0xFF000000) | red << 16 | green << 8;
-
             int noteHeight = notePixelHeight(event.note);
-            guiGraphics.fill(xBegin, y, xEnd, y + noteHeight, outlineColor);
-            guiGraphics.fill(xFillBegin, y + 1, xFillEnd, y + noteHeight - 1, fillColor);
+            if (noteVisible) {
+                final int outlineRgb = !isNeighbor && isSelected(event) ? SELECTED_OUTLINE_RGB : 0;
+                final int outlineColor = ((event == currentlyAddedNote || isNeighbor) ? 0x77000000 : 0xFF000000) | outlineRgb;
+                final int fillColor = ((event == currentlyAddedNote || isNeighbor) ? 0x77000000 : 0xFF000000) | noteFillRgb(event.volume);
+
+                guiGraphics.fill(xBegin, y, xEnd, y + noteHeight, outlineColor);
+                guiGraphics.fill(xFillBegin, y + 1, xFillEnd, y + noteHeight - 1, fillColor);
+            }
 
             // Draw glissando indicator (lines showing pitch path through waypoints)
             if (!isNeighbor && event.hasGlissando()) {
                 byte[] wps = event.getEffectiveWaypoints();
                 byte[] positions = event.getEffectivePositions();
                 if (wps != null && wps.length > 0) {
-                    int notePixelWidth = xEnd - xBegin;
+                    int notePixelWidth = noteEndX - noteStartX;
                     int numSegments = wps.length;
-                    int startY = y + 1;
+                    int startY = noteCenterY(event.note);
                     int prevSegY = startY;
+                    enableNoteRegionScissor(guiGraphics);
                     for (int seg = 0; seg < numSegments; seg++) {
-                        int targetNote = event.note + wps[seg];
-                        if (!isNoteVisible(targetNote)) continue;
-                        int targetY = noteToPixelY(targetNote) + notePixelHeight(targetNote) / 2;
+                        int targetY = noteCenterY(event.note + wps[seg]);
                         // Calculate x range for this segment
                         int segStartX;
                         int segEndX;
                         if (positions != null && positions.length == numSegments) {
-                            segStartX = xBegin + (seg == 0 ? 0 : (positions[seg - 1] & 0xFF) * notePixelWidth / 100);
-                            segEndX = xBegin + (positions[seg] & 0xFF) * notePixelWidth / 100;
+                            segStartX = noteStartX + (seg == 0 ? 0 : (positions[seg - 1] & 0xFF) * notePixelWidth / 100);
+                            segEndX = noteStartX + (positions[seg] & 0xFF) * notePixelWidth / 100;
                         } else {
-                            segStartX = xBegin + (seg * notePixelWidth) / numSegments;
-                            segEndX = xBegin + ((seg + 1) * notePixelWidth) / numSegments;
+                            segStartX = noteStartX + (seg * notePixelWidth) / numSegments;
+                            segEndX = noteStartX + ((seg + 1) * notePixelWidth) / numSegments;
                         }
                         int segWidth = segEndX - segStartX;
                         if (segWidth < 1) segWidth = 1;
@@ -1622,28 +1790,35 @@ public class GuiMusicSheet extends Screen {
                         }
                         prevSegY = targetY;
                     }
+                    guiGraphics.disableScissor();
                 }
             }
 
             // Draw a compact waveform so vibrato notes are visible on the sheet.
-            if (!isNeighbor && event.hasVibrato()) {
+            if (noteVisible && !isNeighbor && event.hasVibrato()) {
+                int waveCenterY = noteCenterY(event.note);
                 for (int px = xFillBegin; px < xFillEnd; px++) {
                     int waveIndex = ((px - xBegin) / 2) & 3;
-                    int py = y + 1 + VIBRATO_WAVE[waveIndex];
-                    guiGraphics.fill(px, py, px + 1, py + 1, 0xFFE65CFF);
+                    int py = waveCenterY + VIBRATO_WAVE[waveIndex];
+                    guiGraphics.fill(px, py, px + 1, py + 1, VIBRATO_WAVE_COLOR);
                 }
             }
 
             // Draw pending waypoints preview during glissando placement, including the live cursor waypoint.
             if (glissandoMode && event == glissandoSourceNote) {
-                drawPendingGlissandoPreview(guiGraphics, event, xBegin, xEnd, y);
+                drawPendingGlissandoPreview(guiGraphics, event, noteStartX, noteEndX);
             }
 
             // Highlight source note in glissando mode
-            if (glissandoMode && event == glissandoSourceNote) {
-                guiGraphics.fill(xBegin - 1, y - 1, xEnd + 1, y + 4, 0x664488FF);
+            if (noteVisible && glissandoMode && event == glissandoSourceNote) {
+                guiGraphics.fill(xBegin - 1, y - 1, xEnd + 1, y + noteHeight + 1, 0x664488FF);
             }
         }
+    }
+
+    private void enableNoteRegionScissor(GuiGraphics guiGraphics) {
+        int top = noteImageY + NOTE_REGION_TOP;
+        guiGraphics.enableScissor(noteToPixelX(0), top, noteToPixelX(beatsInScreen()), top + 144);
     }
 
     private void drawVolumeMarker(GuiGraphics guiGraphics, VolumeMarker marker, boolean isBeingAdded) {
@@ -1694,6 +1869,9 @@ public class GuiMusicSheet extends Screen {
         // Draw a thin border to make the marker more visible
         int borderAlpha = isBeingAdded ? 0xAA : 0x88;
         int borderColor = marker.isCrescendo() ? ((borderAlpha << 24) | 0xAA2222) : ((borderAlpha << 24) | 0x22AA22);
+        if (!isBeingAdded && isSelected(marker)) {
+            borderColor = 0xFF000000 | SELECTED_OUTLINE_RGB;
+        }
         
         // Top and bottom borders
         guiGraphics.fill(xBegin, yTop, xEnd, yTop + 1, borderColor);
@@ -1708,7 +1886,7 @@ public class GuiMusicSheet extends Screen {
         }
     }
 
-    private void drawPendingGlissandoPreview(GuiGraphics guiGraphics, NoteEvent event, int xBegin, int xEnd, int y) {
+    private void drawPendingGlissandoPreview(GuiGraphics guiGraphics, NoteEvent event, int noteStartX, int noteEndX) {
         int noteLength = event.length & 0xFF;
         if (noteLength <= 0) {
             return;
@@ -1735,20 +1913,17 @@ public class GuiMusicSheet extends Screen {
             return;
         }
 
-        int notePixelWidth = xEnd - xBegin;
-        int startY = y + 1;
+        int notePixelWidth = noteEndX - noteStartX;
+        int startY = noteCenterY(event.note);
         int prevY = startY;
+        enableNoteRegionScissor(guiGraphics);
         for (int seg = 0; seg < previewWaypoints.size(); seg++) {
             int targetNote = event.note + previewWaypoints.get(seg);
-            if (!isNoteVisible(targetNote)) {
-                continue;
-            }
-
             int beatIndex = previewPositions.get(seg) & 0xFF;
             int prevBeatIndex = seg == 0 ? 0 : (previewPositions.get(seg - 1) & 0xFF);
-            int targetY = noteToPixelY(targetNote) + 1;
-            int segStartX = xBegin + prevBeatIndex * notePixelWidth / noteLength;
-            int segEndX = xBegin + beatIndex * notePixelWidth / noteLength;
+            int targetY = noteCenterY(targetNote);
+            int segStartX = noteStartX + prevBeatIndex * notePixelWidth / noteLength;
+            int segEndX = noteStartX + beatIndex * notePixelWidth / noteLength;
             int segWidth = Math.max(segEndX - segStartX, 1);
             int fromY = seg == 0 ? startY : prevY;
             int dy = targetY - fromY;
@@ -1760,11 +1935,12 @@ public class GuiMusicSheet extends Screen {
                 guiGraphics.fill(px, py, px + 1, py + 1, lineColor);
             }
 
-            int dotX = Math.clamp(segEndX - 1L, xBegin, xEnd - 1);
+            int dotX = Math.clamp(segEndX - 1L, noteStartX, noteEndX - 1);
             int dotColor = seg == hoverIndex ? 0xFF99D6FF : 0xCC66BBFF;
             guiGraphics.fill(dotX - 1, targetY - 1, dotX + 2, targetY + 2, dotColor);
             prevY = targetY;
         }
+        guiGraphics.disableScissor();
     }
 
     private @Nullable GlissandoPreviewPoint getHoveredGlissandoPreviewPoint(NoteEvent event) {
@@ -1990,6 +2166,15 @@ public class GuiMusicSheet extends Screen {
         notes.add(lo, newEvent);
     }
 
+    boolean hasOtherNoteStartingAt(NoteEvent event, int time, int note) {
+        for (NoteEvent other : notes) {
+            if (other != event && other.time == time && other.note == note) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void addRecordingNote(NoteEvent noteEvent) {
         insertNoteSorted(noteEvent);
         recordingNotes.add(noteEvent);
@@ -2073,6 +2258,11 @@ public class GuiMusicSheet extends Screen {
         return widget;
     }
 
+    // A hidden widget keeps the hover it had when it was last drawn
+    private static boolean isShownAndHovered(AbstractWidget widget) {
+        return widget.visible && widget.isHovered();
+    }
+
     private record GlissandoPreviewPoint(int beatIndex, byte interval) {}
 
     public enum MidiControl {
@@ -2125,10 +2315,14 @@ public class GuiMusicSheet extends Screen {
         }
     }
 
-    /** A compact reset-to-fit icon: four stepped corners around a small screen. */
-    public static class ZoomResetButton extends Button {
-        public ZoomResetButton(int x, int y, OnPress onClick) {
-            super(x, y, 16, 16, Component.translatable("note.resetZoom"), onClick, DEFAULT_NARRATION);
+    /** A compact square framed button whose icon is drawn with fills, inset by a quarter of its size. */
+    public abstract static class FlatIconButton extends Button {
+        protected FlatIconButton(int x, int y, Component message, OnPress onClick) {
+            this(x, y, 16, message, onClick);
+        }
+
+        protected FlatIconButton(int x, int y, int size, Component message, OnPress onClick) {
+            super(x, y, size, size, message, onClick, DEFAULT_NARRATION);
         }
 
         @Override
@@ -2144,12 +2338,21 @@ public class GuiMusicSheet extends Screen {
             guiGraphics.fill(x, y, x + 1, y + height, border);
             guiGraphics.fill(x + width - 1, y, x + width, y + height, border);
 
-            int inset = 4;
-            int innerX1 = x + inset;
-            int innerY1 = y + inset;
-            int innerX2 = x + width - inset;
-            int innerY2 = y + height - inset;
+            int inset = width / 4;
+            renderIcon(guiGraphics, x + inset, y + inset, x + width - inset, y + height - inset, color);
+        }
 
+        protected abstract void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color);
+    }
+
+    /** A compact reset-to-fit icon: four stepped corners around a small screen. */
+    public static class ZoomResetButton extends FlatIconButton {
+        public ZoomResetButton(int x, int y, OnPress onClick) {
+            super(x, y, Component.translatable("note.resetZoom"), onClick);
+        }
+
+        @Override
+        protected void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color) {
             guiGraphics.fill(innerX1, innerY1, innerX1 + 3, innerY1 + 1, color);
             guiGraphics.fill(innerX1, innerY1, innerX1 + 1, innerY1 + 3, color);
             guiGraphics.fill(innerX2 - 3, innerY1, innerX2, innerY1 + 1, color);
@@ -2158,6 +2361,69 @@ public class GuiMusicSheet extends Screen {
             guiGraphics.fill(innerX1, innerY2 - 3, innerX1 + 1, innerY2, color);
             guiGraphics.fill(innerX2 - 3, innerY2 - 1, innerX2, innerY2, color);
             guiGraphics.fill(innerX2 - 1, innerY2 - 3, innerX2, innerY2, color);
+        }
+    }
+
+    /** A plus (zoom in) or minus (zoom out) sign. */
+    public static class ZoomStepButton extends FlatIconButton {
+        private final boolean zoomIn;
+
+        public ZoomStepButton(int x, int y, boolean zoomIn, OnPress onClick) {
+            super(x, y, Component.translatable(zoomIn ? "note.zoomIn" : "note.zoomOut"), onClick);
+            this.zoomIn = zoomIn;
+        }
+
+        @Override
+        protected void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color) {
+            int midX = (innerX1 + innerX2) / 2;
+            int midY = (innerY1 + innerY2) / 2;
+            guiGraphics.fill(innerX1, midY - 1, innerX2, midY + 1, color);
+            if (zoomIn) {
+                guiGraphics.fill(midX - 1, innerY1, midX + 1, innerY2, color);
+            }
+        }
+    }
+
+    /** The selection's edit button: two slider knobs on their tracks. */
+    public static class SelectionEditButton extends FlatIconButton {
+        SelectionEditButton(OnPress onClick) {
+            super(0, 0, SELECTION_BUTTON_SIZE, Component.translatable("note.selectionEdit.tooltip"), onClick);
+        }
+
+        @Override
+        protected void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color) {
+            guiGraphics.fill(innerX1, innerY1 + 1, innerX2, innerY1 + 2, color);
+            guiGraphics.fill(innerX1 + 1, innerY1, innerX1 + 3, innerY1 + 3, color);
+            guiGraphics.fill(innerX1, innerY2 - 2, innerX2, innerY2 - 1, color);
+            guiGraphics.fill(innerX2 - 3, innerY2 - 3, innerX2 - 1, innerY2, color);
+        }
+    }
+
+    /** The rectangular selection's move handle: a four-way arrow. */
+    public static class SelectionMoveHandle extends FlatIconButton {
+        SelectionMoveHandle() {
+            super(0, 0, SELECTION_BUTTON_SIZE, Component.translatable("note.selectionMove.tooltip"), button -> {
+                // Never pressed, since SheetInputHandler handles the drags that start on it
+            });
+        }
+
+        @Override
+        protected void handleCursor(GuiGraphics guiGraphics) {
+            if (isHovered()) {
+                guiGraphics.requestCursor(CursorTypes.RESIZE_ALL);
+            }
+        }
+
+        @Override
+        protected void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color) {
+            int midX = (innerX1 + innerX2) / 2;
+            int midY = (innerY1 + innerY2) / 2;
+            guiGraphics.fill(innerX1, midY, innerX2, midY + 1, color);
+            guiGraphics.fill(midX, innerY1, midX + 1, innerY2, color);
+            guiGraphics.fill(midX - 1, innerY1 + 1, midX + 2, innerY1 + 2, color);
+            guiGraphics.fill(midX - 1, innerY2 - 2, midX + 2, innerY2 - 1, color);
+            guiGraphics.fill(innerX1 + 1, midY - 1, innerX1 + 2, midY + 2, color);
+            guiGraphics.fill(innerX2 - 2, midY - 1, innerX2 - 1, midY + 2, color);
         }
     }
 
@@ -2195,31 +2461,35 @@ public class GuiMusicSheet extends Screen {
         }
     }
 
+    // Presses an edit box control without the vanilla click sound, which would play on every edit.
+    private static void pressSilently(AbstractWidget widget, MouseButtonEvent event, boolean isDoubleClick) {
+        if (widget.isActive() && event.button() == 0) {
+            widget.onClick(event, isDoubleClick);
+        }
+    }
+
     public class NoteEditBox extends AbstractWidget {
         public final Button buttonNoteDown;
         public final Button buttonNoteUp;
         public final Button buttonLengthDown;
         public final Button buttonLengthUp;
-        public final Button buttonVibrato;
+        public final Button buttonClearGlissando;
         public final Button buttonExit;
         public final Button buttonPrev;
         public final BetterSlider sliderVelocity;
-        public final BetterSlider sliderVibratoDepth;
-        public final BetterSlider sliderVibratoRate;
-        public final BetterSlider sliderVibratoDelay;
-        public final BetterSlider sliderVibratoFade;
+        final VibratoControls vibrato;
         private static final int NOTE_Y = 18;
         private static final int LENGTH_Y = 29;
         private static final int VOLUME_Y = 41;
         private static final int VIBRATO_BUTTON_Y = 53;
-        private static final int VIBRATO_DEPTH_Y = 65;
-        private static final int VIBRATO_RATE_Y = 76;
-        private static final int VIBRATO_DELAY_Y = 87;
-        private static final int VIBRATO_FADE_Y = 98;
-        private static final int COLLAPSED_HEIGHT = 67;
-        private static final int EXPANDED_HEIGHT = 112;
-        private final AbstractWidget[] children = new AbstractWidget[12];
-        private static final String[] noteNames = {"A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"};
+        // The glissando row takes the vibrato button's slot and pushes the vibrato controls down.
+        private static final int GLISSANDO_Y = VIBRATO_BUTTON_Y;
+        private static final int GLISSANDO_ROW_HEIGHT = 12;
+        private static final int GLISSANDO_TEXT_X = 5;
+        private static final int GLISSANDO_COLOR = 0xFF4488FF;
+        private static final int OUT_OF_RANGE_COLOR = 0xE02020;
+        private static final String GLISSANDO_ARROW = " → ";
+        private final AbstractWidget[] children = new AbstractWidget[13];
         private static final String[] noteNamesSolfege = {"La", "La#", "Si", "Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#"};
         private @Nullable NoteEvent event;
         private @Nullable NoteSound previewSound;
@@ -2236,67 +2506,32 @@ public class GuiMusicSheet extends Screen {
                     requireEvent().volume = (byte) Math.round(value * 127.0f);
                 }
             };
-            sliderVibratoDepth = new BetterSlider(5, 0, 94, 10,
-                    Component.translatable("note.vibrato.depth"), Component.literal("c"),
-                    NoteEvent.MIN_VIBRATO_DEPTH_CENTS, NoteEvent.MAX_VIBRATO_DEPTH_CENTS,
-                    NoteEvent.DEFAULT_VIBRATO_DEPTH_CENTS, 5, true) {
+            vibrato = new VibratoControls() {
                 @Override
-                public void applyValue() {
+                NoteEvent target() {
+                    return requireEvent();
+                }
+
+                @Override
+                void beforeEdit() {
                     setChanged();
-                    requireEvent().setVibratoDepthCents((int) Math.round(getValue()));
+                }
+
+                @Override
+                void afterSliderEdit() {
                     refreshPreviewOnRelease = true;
                 }
-            };
-            sliderVibratoRate = new BetterSlider(5, 0, 94, 10,
-                    Component.translatable("note.vibrato.rate"), Component.literal("Hz"),
-                    NoteEvent.MIN_VIBRATO_RATE_TENTHS_HZ / 10.0,
-                    NoteEvent.MAX_VIBRATO_RATE_TENTHS_HZ / 10.0,
-                    NoteEvent.DEFAULT_VIBRATO_RATE_TENTHS_HZ / 10.0, 0.5, true) {
+
                 @Override
-                public void applyValue() {
-                    setChanged();
-                    requireEvent().setVibratoRateTenthsHz((int) Math.round(getValue() * 10.0));
-                    refreshPreviewOnRelease = true;
-                }
-            };
-            sliderVibratoDelay = new BetterSlider(5, 0, 94, 10,
-                    Component.translatable("note.vibrato.delay"), Component.literal("s"),
-                    0, NoteEvent.MAX_VIBRATO_ENVELOPE_TICKS / 20.0,
-                    NoteEvent.DEFAULT_VIBRATO_DELAY_TICKS / 20.0, 0.05, true) {
-                @Override
-                public void applyValue() {
-                    setChanged();
-                    requireEvent().setVibratoDelayTicks((int) Math.round(getValue() * 20.0));
-                    refreshPreviewOnRelease = true;
-                }
-            };
-            sliderVibratoFade = new BetterSlider(5, 0, 94, 10,
-                    Component.translatable("note.vibrato.fade"), Component.literal("s"),
-                    0, NoteEvent.MAX_VIBRATO_ENVELOPE_TICKS / 20.0,
-                    NoteEvent.DEFAULT_VIBRATO_FADE_TICKS / 20.0, 0.05, true) {
-                @Override
-                public void applyValue() {
-                    setChanged();
-                    requireEvent().setVibratoFadeTicks((int) Math.round(getValue() * 20.0));
-                    refreshPreviewOnRelease = true;
-                }
-            };
-            buttonNoteDown = Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> {
-                NoteEvent event = requireEvent();
-                if (event.note > IItemInstrument.MIN_NOTE) {
-                    setChanged();
-                    event.note--;
+                void afterToggle() {
+                    updateControls();
                     playPrev();
                 }
-            }).bounds(0, 0, 10, 8).build();
-            buttonNoteUp = Button.builder(Component.translatable(NOTE_RIGHT_STR_KEY), button -> {
-                NoteEvent event = requireEvent();
-                if (event.note < IItemInstrument.MAX_NOTE) {
-                    setChanged();
-                    event.note++;
-                    playPrev();
-                }
-            }).bounds(0, 0, 10, 8).build();
+            };
+            buttonNoteDown = Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> shiftNote(-1))
+                    .bounds(0, 0, 10, 8).build();
+            buttonNoteUp = Button.builder(Component.translatable(NOTE_RIGHT_STR_KEY), button -> shiftNote(1))
+                    .bounds(0, 0, 10, 8).build();
             buttonLengthDown = Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> {
                 NoteEvent event = requireEvent();
                 if (event.length > 1) {
@@ -2313,13 +2548,12 @@ public class GuiMusicSheet extends Screen {
                     playPrev();
                 }
             }).bounds(0, 0, 10, 8).build();
-            buttonVibrato = Button.builder(Component.empty(), button -> {
-                NoteEvent event = requireEvent();
+            buttonClearGlissando = Button.builder(Component.translatable("note.glissando.clearButton"), button -> {
                 setChanged();
-                event.setVibratoEnabled(!event.hasVibrato());
-                updateVibratoControls();
+                requireEvent().setGlissando(false, (byte) 0);
+                updateControls();
                 playPrev();
-            }).bounds(0, 0, 94, 10).build();
+            }).bounds(0, 0, 10, 8).build();
             buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> close()).bounds(0, 0, 10, 10).build();
             buttonPrev = Button.builder(Component.translatable("note.startPreviewButton"), button -> playPrev()).
                     bounds(0, 0, 10, 10).build();
@@ -2329,13 +2563,11 @@ public class GuiMusicSheet extends Screen {
             children[2] = buttonNoteUp;
             children[3] = buttonLengthDown;
             children[4] = buttonLengthUp;
-            children[5] = buttonVibrato;
-            children[6] = sliderVibratoDepth;
-            children[7] = sliderVibratoRate;
-            children[8] = sliderVibratoDelay;
-            children[9] = sliderVibratoFade;
+            AbstractWidget[] vibratoWidgets = vibrato.widgets();
+            System.arraycopy(vibratoWidgets, 0, children, 5, vibratoWidgets.length);
             children[10] = buttonExit;
             children[11] = buttonPrev;
+            children[12] = buttonClearGlissando;
         }
 
         private void sanitizeEditedEvent() {
@@ -2358,6 +2590,20 @@ public class GuiMusicSheet extends Screen {
             }
         }
 
+        // Moves the pitch by step, jumping over pitches where another note starts on the same beat
+        private void shiftNote(int step) {
+            NoteEvent event = requireEvent();
+            int note = event.note + step;
+            while (note >= IItemInstrument.MIN_NOTE && note <= IItemInstrument.MAX_NOTE && hasOtherNoteStartingAt(event, event.time, note)) {
+                note += step;
+            }
+            if (note >= IItemInstrument.MIN_NOTE && note <= IItemInstrument.MAX_NOTE) {
+                setChanged();
+                event.note = (byte) note;
+                playPrev();
+            }
+        }
+
         private void playPrev() {
             if (previewSound != null && !previewSound.isStopped()) {
                 previewSound.stopSound();
@@ -2365,34 +2611,83 @@ public class GuiMusicSheet extends Screen {
             previewSound = playSound(requireEvent(), previewInstrument);
         }
 
-        private void updateVibratoControls() {
-            if (event == null) {
-                buttonVibrato.setMessage(Component.translatable("note.vibrato.disabled"));
-                setVibratoSlidersVisible(false);
-                this.height = COLLAPSED_HEIGHT;
-                layoutControls();
-                return;
-            }
-
-            boolean enabled = event.hasVibrato();
-            buttonVibrato.setMessage(Component.translatable(enabled
-                    ? "note.vibrato.enabled"
-                    : "note.vibrato.disabled"));
-            setVibratoSlidersVisible(enabled);
-            this.height = enabled ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT;
+        private void updateControls() {
+            vibrato.refresh();
+            boolean glissando = hasGlissandoRow();
+            buttonClearGlissando.visible = glissando;
+            buttonClearGlissando.active = glissando;
+            this.height = boxHeight();
             this.setY(Math.max(0, Math.min(getY(), GuiMusicSheet.this.height - height)));
             layoutControls();
         }
 
-        private void setVibratoSlidersVisible(boolean visible) {
-            sliderVibratoDepth.visible = visible;
-            sliderVibratoDepth.active = visible;
-            sliderVibratoRate.visible = visible;
-            sliderVibratoRate.active = visible;
-            sliderVibratoDelay.visible = visible;
-            sliderVibratoDelay.active = visible;
-            sliderVibratoFade.visible = visible;
-            sliderVibratoFade.active = visible;
+        private int boxHeight() {
+            return VIBRATO_BUTTON_Y + glissandoRowHeight() + vibrato.height();
+        }
+
+        private int glissandoRowHeight() {
+            return hasGlissandoRow() ? GLISSANDO_ROW_HEIGHT : 0;
+        }
+
+        private boolean hasGlissandoRow() {
+            return event != null && event.getEffectiveWaypoints() != null;
+        }
+
+        private boolean isOverGlissandoRow(int mouseX, int mouseY) {
+            return hasGlissandoRow()
+                    && mouseX >= getX() + GLISSANDO_TEXT_X && mouseX < buttonClearGlissando.getX()
+                    && mouseY >= getY() + GLISSANDO_Y && mouseY < getY() + GLISSANDO_Y + 9;
+        }
+
+        // Start and every target pitch, or just the start and final pitch when the full path does not fit.
+        Component glissandoSummary(Font font) {
+            NoteEvent event = requireEvent();
+            byte[] waypoints = Objects.requireNonNull(event.getEffectiveWaypoints(), "note has no glissando");
+            MutableComponent path = Component.literal(noteName(event.note));
+            for (byte waypoint : waypoints) {
+                path.append(GLISSANDO_ARROW).append(glissandoTarget(event, waypoint));
+            }
+            if (font.width(path) <= width - 15 - GLISSANDO_TEXT_X) {
+                return path;
+            }
+            return Component.literal(noteName(event.note) + GLISSANDO_ARROW + "…" + GLISSANDO_ARROW)
+                    .append(glissandoTarget(event, waypoints[waypoints.length - 1]));
+        }
+
+        List<Component> glissandoTooltip() {
+            NoteEvent event = requireEvent();
+            byte[] waypoints = Objects.requireNonNull(event.getEffectiveWaypoints(), "note has no glissando");
+            byte[] positions = event.getEffectivePositions();
+            int length = event.length;
+            List<Component> lines = new ArrayList<>(waypoints.length + 1);
+            lines.add(Component.translatable("note.glissando.title"));
+            for (int i = 0; i < waypoints.length; i++) {
+                double beat = positions != null
+                        ? (positions[i] & 0xFF) * length / 100.0
+                        : (i + 1) * (double) length / waypoints.length;
+                lines.add(Component.translatable("note.glissando.point", formatBeat(beat, length),
+                        glissandoTarget(event, waypoints[i]), String.format(Locale.ROOT, "%+d", waypoints[i])));
+            }
+            return lines;
+        }
+
+        private static Component glissandoTarget(NoteEvent event, byte waypoint) {
+            int target = event.note + waypoint;
+            MutableComponent name = Component.literal(noteName(target));
+            return target >= IItemInstrument.MIN_NOTE && target <= IItemInstrument.MAX_NOTE
+                    ? name : name.withColor(OUT_OF_RANGE_COLOR);
+        }
+
+        // Positions are stored as whole percents of the length, so a beat within that rounding shows as whole.
+        private static String formatBeat(double beat, int length) {
+            long whole = Math.round(beat);
+            return Math.abs(beat - whole) <= length / 200.0 + 1e-9
+                    ? Long.toString(whole)
+                    : String.format(Locale.ROOT, "%.1f", beat);
+        }
+
+        private static String noteName(int note) {
+            return NoteNames.name(IItemInstrument.noteToId(note));
         }
 
         private void layoutControls() {
@@ -2411,17 +2706,10 @@ public class GuiMusicSheet extends Screen {
             buttonLengthUp.setX(x + width - 13);
             buttonLengthUp.setY(y + LENGTH_Y);
 
-            buttonVibrato.setX(x + 5);
-            buttonVibrato.setY(y + VIBRATO_BUTTON_Y);
+            buttonClearGlissando.setX(x + width - 13);
+            buttonClearGlissando.setY(y + GLISSANDO_Y);
 
-            sliderVibratoDepth.setX(x + 5);
-            sliderVibratoDepth.setY(y + VIBRATO_DEPTH_Y);
-            sliderVibratoRate.setX(x + 5);
-            sliderVibratoRate.setY(y + VIBRATO_RATE_Y);
-            sliderVibratoDelay.setX(x + 5);
-            sliderVibratoDelay.setY(y + VIBRATO_DELAY_Y);
-            sliderVibratoFade.setX(x + 5);
-            sliderVibratoFade.setY(y + VIBRATO_FADE_Y);
+            vibrato.layout(x + 5, y + glissandoRowHeight() + VIBRATO_BUTTON_Y);
 
             buttonExit.setX(x + width - 13);
             buttonExit.setY(y + 2);
@@ -2436,10 +2724,13 @@ public class GuiMusicSheet extends Screen {
                 Minecraft minecraft = Minecraft.getInstance();
                 Font font = minecraft.font;
                 int noteId = IItemInstrument.noteToId(event.note);
-                int octave = noteId / 12;
-                guiGraphics.drawString(font, noteNames[noteId % 12] + (noteId % 12 < 3 ? octave : octave + 1), getX() + 15, getY() + NOTE_Y, 0xFFD3C200, false);
+                guiGraphics.drawString(font, noteName(event.note), getX() + 15, getY() + NOTE_Y, 0xFFD3C200, false);
                 guiGraphics.drawString(font, noteNamesSolfege[noteId % 12], getX() + 35, getY() + NOTE_Y, 0xFFD3C200, false);
                 guiGraphics.drawString(font, event.length + (event.length == 1 ? " Beat" : " Beats"), getX() + 15, getY() + LENGTH_Y, 0xFF495EE5, false);
+                if (hasGlissandoRow()) {
+                    guiGraphics.drawString(font, glissandoSummary(font), getX() + GLISSANDO_TEXT_X, getY() + GLISSANDO_Y, GLISSANDO_COLOR, false);
+                }
+                vibrato.renderPreview(guiGraphics, event.volume);
 
                 for (AbstractWidget widget : children) {
                     widget.render(guiGraphics, mouseX, mouseY, partialTicks);
@@ -2449,14 +2740,15 @@ public class GuiMusicSheet extends Screen {
                     guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.previewNoteTooltip"), mouseX, mouseY);
                 } else if (buttonExit.isHovered()) {
                     guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.closeNoteTooltip"), mouseX, mouseY);
-                } else if (sliderVibratoDepth.visible && sliderVibratoDepth.isHovered()) {
-                    guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.vibrato.depthTooltip"), mouseX, mouseY);
-                } else if (sliderVibratoRate.visible && sliderVibratoRate.isHovered()) {
-                    guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.vibrato.rateTooltip"), mouseX, mouseY);
-                } else if (sliderVibratoDelay.visible && sliderVibratoDelay.isHovered()) {
-                    guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.vibrato.delayTooltip"), mouseX, mouseY);
-                } else if (sliderVibratoFade.visible && sliderVibratoFade.isHovered()) {
-                    guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.vibrato.fadeTooltip"), mouseX, mouseY);
+                } else if (buttonClearGlissando.visible && buttonClearGlissando.isHovered()) {
+                    guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.glissando.clearTooltip"), mouseX, mouseY);
+                } else if (isOverGlissandoRow(mouseX, mouseY)) {
+                    guiGraphics.setComponentTooltipForNextFrame(font, glissandoTooltip(), mouseX, mouseY);
+                } else {
+                    Component vibratoTooltip = vibrato.hoveredTooltip();
+                    if (vibratoTooltip != null) {
+                        guiGraphics.setTooltipForNextFrame(font, vibratoTooltip, mouseX, mouseY);
+                    }
                 }
             }
         }
@@ -2465,12 +2757,18 @@ public class GuiMusicSheet extends Screen {
             if (markerEditBox != null) {
                 markerEditBox.close();
             }
+            if (brushEffectBox != null) {
+                brushEffectBox.close();
+            }
+            if (selectionEditBox != null) {
+                selectionEditBox.close();
+            }
             changed = false;
             this.event = event;
             sanitizeEditedEvent();
             this.draggedSlider = null;
             this.refreshPreviewOnRelease = false;
-            this.height = event.hasVibrato() ? EXPANDED_HEIGHT : COLLAPSED_HEIGHT;
+            this.height = boxHeight();
             x = Math.max(0, Math.min(x, GuiMusicSheet.this.width - width));
             y = Math.max(0, Math.min(y, GuiMusicSheet.this.height - height));
             this.setX(x);
@@ -2478,12 +2776,9 @@ public class GuiMusicSheet extends Screen {
             this.visible = true;
             this.active = true;
             sliderVelocity.setSliderValue(event.floatVolume() * 100.0f);
-            sliderVibratoDepth.setSliderValue(event.vibratoDepthCents());
-            sliderVibratoRate.setSliderValue(event.vibratoRateHz());
-            sliderVibratoDelay.setSliderValue(event.vibratoDelaySeconds());
-            sliderVibratoFade.setSliderValue(event.vibratoFadeSeconds());
+            vibrato.loadFromTarget();
 
-            updateVibratoControls();
+            updateControls();
             playPrev();
         }
 
@@ -2503,7 +2798,7 @@ public class GuiMusicSheet extends Screen {
                         if (widget instanceof BetterSlider slider) {
                             draggedSlider = slider;
                         }
-                        widget.mouseClicked(event, isDoubleClick);
+                        pressSilently(widget, event, isDoubleClick);
                         return true;
                     }
                 }
@@ -2536,11 +2831,6 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseReleased(MouseButtonEvent event) {
             draggedSlider = null;
-            for (AbstractWidget widget : children) {
-                if (widget instanceof BetterSlider slider) {
-                    slider.onRelease(event);
-                }
-            }
             if (refreshPreviewOnRelease) {
                 refreshPreviewOnRelease = false;
                 playPrev();
@@ -2634,6 +2924,12 @@ public class GuiMusicSheet extends Screen {
             if (noteEditBox != null) {
                 noteEditBox.close();
             }
+            if (brushEffectBox != null) {
+                brushEffectBox.close();
+            }
+            if (selectionEditBox != null) {
+                selectionEditBox.close();
+            }
             changed = false;
             this.draggedSlider = null;
             this.setX(x);
@@ -2672,7 +2968,7 @@ public class GuiMusicSheet extends Screen {
                         if (widget instanceof BetterSlider slider) {
                             draggedSlider = slider;
                         }
-                        widget.mouseClicked(event, isDoubleClick);
+                        pressSilently(widget, event, isDoubleClick);
                         return true;
                     }
                 }
@@ -2703,8 +2999,6 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseReleased(MouseButtonEvent event) {
             draggedSlider = null;
-            sliderStartVolume.onRelease(event);
-            sliderEndVolume.onRelease(event);
             return true;
         }
 
@@ -2716,6 +3010,404 @@ public class GuiMusicSheet extends Screen {
         private VolumeMarker requireMarker() {
             return Objects.requireNonNull(marker, "marker edit target is not initialized");
         }
+    }
+
+    /** Box opened from the brush effect button that sets up the vibrato every newly placed note gets. */
+    public class BrushEffectBox extends AbstractWidget {
+        private static final int TITLE_Y = 4;
+        private static final int VIBRATO_Y = 15;
+        public final Button buttonExit;
+        final VibratoControls vibrato;
+        private final AbstractWidget[] children;
+        private @Nullable BetterSlider draggedSlider;
+
+        BrushEffectBox() {
+            super(0, 0, 104, VIBRATO_Y + VibratoControls.COLLAPSED_HEIGHT, Component.translatable("note.brushEffect.title"));
+            vibrato = new VibratoControls() {
+                @Override
+                NoteEvent target() {
+                    return brushEffect;
+                }
+
+                @Override
+                void afterToggle() {
+                    updateControls();
+                }
+            };
+            buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> close()).bounds(0, 0, 10, 10).build();
+            AbstractWidget[] vibratoWidgets = vibrato.widgets();
+            children = Arrays.copyOf(vibratoWidgets, vibratoWidgets.length + 1);
+            children[vibratoWidgets.length] = buttonExit;
+        }
+
+        void appear(int x, int y) {
+            if (noteEditBox != null) {
+                noteEditBox.close();
+            }
+            if (markerEditBox != null) {
+                markerEditBox.close();
+            }
+            if (selectionEditBox != null) {
+                selectionEditBox.close();
+            }
+            draggedSlider = null;
+            setPosition(Math.max(0, Math.min(x, GuiMusicSheet.this.width - width)), y);
+            visible = true;
+            active = true;
+            vibrato.loadFromTarget();
+            updateControls();
+        }
+
+        private void updateControls() {
+            vibrato.refresh();
+            requireWidget(buttonBrushEffect, "buttonBrushEffect").setMessage(brushEffectLabel());
+            height = VIBRATO_Y + vibrato.height();
+            setY(Math.max(0, Math.min(getY(), GuiMusicSheet.this.height - height)));
+            vibrato.layout(getX() + 5, getY() + VIBRATO_Y);
+            buttonExit.setPosition(getX() + width - 13, getY() + 2);
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+            guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
+            Font font = Minecraft.getInstance().font;
+            guiGraphics.drawString(font, getMessage(), getX() + 5, getY() + TITLE_Y, 0xFF333333, false);
+            vibrato.renderPreview(guiGraphics, brushNoteVolume());
+            for (AbstractWidget widget : children) {
+                widget.render(guiGraphics, mouseX, mouseY, partialTicks);
+            }
+
+            Component tooltip = buttonExit.isHovered() ? Component.translatable("note.closeNoteTooltip") : vibrato.hoveredTooltip();
+            if (tooltip != null) {
+                guiGraphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
+            if (!active || !visible) {
+                return false;
+            }
+            if (event.button() == 2) {
+                close();
+            }
+            for (AbstractWidget widget : children) {
+                if (widget.isMouseOver(event.x(), event.y())) {
+                    if (widget instanceof BetterSlider slider) {
+                        draggedSlider = slider;
+                    }
+                    pressSilently(widget, event, isDoubleClick);
+                    return true;
+                }
+            }
+            if (!isMouseOver(event.x(), event.y())) {
+                close();
+            }
+            return true;
+        }
+
+        @Override
+        public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+            // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+                draggedSlider.mouseDragged(event, deltaX, deltaY);
+            }
+            return true;
+        }
+
+        @Override
+        public boolean mouseReleased(MouseButtonEvent event) {
+            draggedSlider = null;
+            return true;
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
+            defaultButtonNarrationText(narrationElementOutput);
+        }
+
+        private void close() {
+            visible = false;
+            active = false;
+        }
+    }
+
+    /** Box opened from the selection's edit button that changes the volume, pitch and vibrato of every selected note at once. */
+    public class SelectionEditBox extends AbstractWidget {
+        static final int MAX_PITCH_SHIFT = 48;
+        private static final int TITLE_Y = 4;
+        private static final int FIRST_ROW_Y = 15;
+        private static final int ROW_HEIGHT = 12;
+        private static final int STEP_BUTTON_WIDTH = 10;
+        private static final int ACTION_BUTTON_WIDTH = 46;
+        private static final int ACTION_BUTTON_HEIGHT = 12;
+        private static final int BOTTOM_PADDING = 3;
+        final Button buttonSetVolume;
+        final BetterSlider sliderVolume;
+        final Button buttonPitchDown;
+        final BetterSlider sliderPitch;
+        final Button buttonPitchUp;
+        final Button buttonRemoveVibrato;
+        final VibratoControls vibrato;
+        final Button buttonApply;
+        final Button buttonCancel;
+        // The vibrato that applying gives every selected note while it is on; its settings are kept between openings
+        final NoteEvent vibratoTemplate = new NoteEvent();
+        private final AbstractWidget[] children;
+        boolean setVolume;
+        boolean removeVibrato;
+        private @Nullable BetterSlider draggedSlider;
+
+        SelectionEditBox() {
+            super(0, 0, VibratoControls.WIDTH + 10, 0, Component.empty());
+            int rowWidth = VibratoControls.WIDTH;
+            buttonSetVolume = Button.builder(Component.empty(), button -> {
+                setVolume = !setVolume;
+                updateControls();
+            }).bounds(0, 0, rowWidth, 10).build();
+            sliderVolume = new BetterSlider(0, 0, rowWidth, 10, Component.literal("Vol "), Component.empty(), 0, 100, 50, true) {
+                @Override
+                public void applyValue() {
+                    // Read when the changes are applied
+                }
+            };
+            buttonPitchDown = Button.builder(Component.translatable(NOTE_LEFT_STR_KEY), button -> stepPitch(-1))
+                    .bounds(0, 0, STEP_BUTTON_WIDTH, 10).build();
+            sliderPitch = new BetterSlider(0, 0, rowWidth - 2 * (STEP_BUTTON_WIDTH + 2), 10,
+                    Component.translatable("note.selectionEdit.pitch"), Component.empty(), -MAX_PITCH_SHIFT, MAX_PITCH_SHIFT, 0, true) {
+                @Override
+                public void applyValue() {
+                    // Read when the changes are applied
+                }
+            };
+            buttonPitchUp = Button.builder(Component.translatable(NOTE_RIGHT_STR_KEY), button -> stepPitch(1))
+                    .bounds(0, 0, STEP_BUTTON_WIDTH, 10).build();
+            buttonRemoveVibrato = Button.builder(Component.empty(), button -> {
+                removeVibrato = !removeVibrato;
+                if (removeVibrato) {
+                    vibratoTemplate.setVibratoEnabled(false);
+                }
+                updateControls();
+            }).bounds(0, 0, rowWidth, 10).build();
+            vibrato = new VibratoControls() {
+                @Override
+                NoteEvent target() {
+                    return vibratoTemplate;
+                }
+
+                @Override
+                void afterToggle() {
+                    if (vibratoTemplate.hasVibrato()) {
+                        removeVibrato = false;
+                    }
+                    updateControls();
+                }
+
+                @Override
+                Component buttonLabel(boolean on) {
+                    return toggleLabel("note.selectionEdit.setVibrato", on);
+                }
+            };
+            buttonApply = Button.builder(Component.translatable("note.selectionEdit.apply"), button -> apply())
+                    .bounds(0, 0, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT).build();
+            buttonCancel = Button.builder(Component.translatable("gui.cancel"), button -> close())
+                    .bounds(0, 0, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT).build();
+
+            List<AbstractWidget> widgets = new ArrayList<>(List.of(buttonSetVolume, sliderVolume, buttonPitchDown, sliderPitch,
+                    buttonPitchUp, buttonRemoveVibrato));
+            widgets.addAll(Arrays.asList(vibrato.widgets()));
+            widgets.add(buttonApply);
+            widgets.add(buttonCancel);
+            children = widgets.toArray(new AbstractWidget[0]);
+        }
+
+        void appear(int x, int y) {
+            if (noteEditBox != null) {
+                noteEditBox.close();
+            }
+            if (markerEditBox != null) {
+                markerEditBox.close();
+            }
+            if (brushEffectBox != null) {
+                brushEffectBox.close();
+            }
+            draggedSlider = null;
+            setVolume = false;
+            removeVibrato = false;
+            vibratoTemplate.setVibratoEnabled(false);
+            vibrato.loadFromTarget();
+            sliderPitch.setSliderValue(0);
+            List<NoteEvent> selected = selectedNotes();
+            if (!selected.isEmpty()) {
+                double averageVolume = selected.stream().mapToInt(event -> event.volume).average().orElse(0);
+                sliderVolume.setSliderValue(averageVolume / 127.0 * 100.0);
+            }
+            setPosition(Math.max(0, Math.min(x, GuiMusicSheet.this.width - width)), y);
+            visible = true;
+            active = true;
+            updateControls();
+        }
+
+        private void stepPitch(int step) {
+            sliderPitch.setSliderValue(sliderPitch.getValue() + step);
+        }
+
+        private byte chosenVolume() {
+            return (byte) Math.round(sliderVolume.getValue() / 100.0 * 127.0);
+        }
+
+        private void updateControls() {
+            vibrato.refresh();
+            buttonSetVolume.setMessage(toggleLabel("note.selectionEdit.setVolume", setVolume));
+            buttonRemoveVibrato.setMessage(toggleLabel("note.selectionEdit.removeVibrato", removeVibrato));
+            sliderVolume.visible = setVolume;
+            sliderVolume.active = setVolume;
+            int rows = setVolume ? 4 : 3;
+            height = FIRST_ROW_Y + rows * ROW_HEIGHT + vibrato.height() + ACTION_BUTTON_HEIGHT + BOTTOM_PADDING;
+            setY(Math.max(0, Math.min(getY(), GuiMusicSheet.this.height - height)));
+
+            int x = getX() + 5;
+            int y = getY() + FIRST_ROW_Y;
+            buttonSetVolume.setPosition(x, y);
+            if (setVolume) {
+                y += ROW_HEIGHT;
+                sliderVolume.setPosition(x, y);
+            }
+            y += ROW_HEIGHT;
+            buttonPitchDown.setPosition(x, y);
+            sliderPitch.setPosition(x + STEP_BUTTON_WIDTH + 2, y);
+            buttonPitchUp.setPosition(x + VibratoControls.WIDTH - STEP_BUTTON_WIDTH, y);
+            y += ROW_HEIGHT;
+            buttonRemoveVibrato.setPosition(x, y);
+            y += ROW_HEIGHT;
+            vibrato.layout(x, y);
+            y += vibrato.height();
+            buttonApply.setPosition(x, y);
+            buttonCancel.setPosition(x + VibratoControls.WIDTH - ACTION_BUTTON_WIDTH, y);
+        }
+
+        // Undoable in one step; a pitch shift moves the selected notes and markers, clamped to the instrument range
+        void apply() {
+            List<NoteEvent> selected = selectedNotes();
+            List<VolumeMarker> selectedMarkers = volumeMarkers.stream().filter(GuiMusicSheet.this::isSelected).toList();
+            int shift = (int) Math.round(sliderPitch.getValue());
+            boolean setVibrato = vibratoTemplate.hasVibrato();
+            boolean changesNotes = !selected.isEmpty() && (setVolume || shift != 0 || setVibrato || removeVibrato);
+            if (changesNotes || (shift != 0 && !selectedMarkers.isEmpty())) {
+                pushUndo();
+                dirtyFlag.hasNotes = true;
+                dirtyFlag.hasLength = true;
+                byte volume = chosenVolume();
+                for (NoteEvent event : selected) {
+                    if (setVolume) {
+                        event.volume = volume;
+                    }
+                    if (setVibrato) {
+                        event.copyVibratoFrom(vibratoTemplate);
+                    } else if (removeVibrato) {
+                        event.setVibratoEnabled(false);
+                    }
+                    event.note = clampNoteToEditableRange(event.note + shift);
+                }
+                if (shift != 0) {
+                    removeStackedNotes(selected);
+                    for (VolumeMarker marker : selectedMarkers) {
+                        marker.lowNote = clampNoteToEditableRange(marker.lowNote + shift);
+                        marker.highNote = clampNoteToEditableRange(marker.highNote + shift);
+                    }
+                    removeOverlappedMarkers(selectedMarkers);
+                    if (rectSelection) {
+                        rectSelectNoteTop = clampNoteToEditableRange(rectSelectNoteTop + shift);
+                        rectSelectNoteBottom = clampNoteToEditableRange(rectSelectNoteBottom + shift);
+                        rectSelectNoteStart = clampNoteToEditableRange(rectSelectNoteStart + shift);
+                    }
+                    updateLength();
+                }
+            }
+            close();
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+            guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
+            Font font = Minecraft.getInstance().font;
+            guiGraphics.drawString(font, Component.translatable("note.selectionEdit.title", selectedNotes().size()),
+                    getX() + 5, getY() + TITLE_Y, 0xFF333333, false);
+            vibrato.renderPreview(guiGraphics, chosenVolume());
+            for (AbstractWidget widget : children) {
+                widget.render(guiGraphics, mouseX, mouseY, partialTicks);
+            }
+
+            Component tooltip = sliderPitch.isHovered() ? Component.translatable("note.selectionEdit.pitchTooltip") : vibrato.hoveredTooltip();
+            if (tooltip != null) {
+                guiGraphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
+            if (!active || !visible) {
+                return false;
+            }
+            if (event.button() == 2) {
+                close();
+            }
+            for (AbstractWidget widget : children) {
+                if (widget.isMouseOver(event.x(), event.y())) {
+                    if (widget instanceof BetterSlider slider) {
+                        draggedSlider = slider;
+                    }
+                    pressSilently(widget, event, isDoubleClick);
+                    return true;
+                }
+            }
+            if (!isMouseOver(event.x(), event.y())) {
+                close();
+            }
+            return true;
+        }
+
+        @Override
+        public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+            // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+                draggedSlider.mouseDragged(event, deltaX, deltaY);
+            }
+            return true;
+        }
+
+        @Override
+        public boolean mouseReleased(MouseButtonEvent event) {
+            draggedSlider = null;
+            return true;
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
+            defaultButtonNarrationText(narrationElementOutput);
+        }
+
+        void close() {
+            visible = false;
+            active = false;
+        }
+    }
+
+    // A toggle button's label, ticked and green while the toggle is on
+    private static Component toggleLabel(String key, boolean on) {
+        MutableComponent label = Component.translatable(key);
+        return on ? Component.literal("✔ ").append(label).withStyle(ChatFormatting.GREEN) : label;
+    }
+
+    // The volume, out of 127, that the brush gives each note it places
+    static byte brushNoteVolume() {
+        return (byte) (127.f * brushVolume);
+    }
+
+    // The brush effect button's label, tinted in the vibrato colour while the brush adds vibrato
+    private static Component brushEffectLabel() {
+        MutableComponent label = Component.literal("N Effect");
+        return brushEffect.hasVibrato() ? label.withColor(VIBRATO_WAVE_COLOR & 0xFFFFFF) : label;
     }
 
     static int getCurrentOctave() {

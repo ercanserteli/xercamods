@@ -145,9 +145,9 @@ public class SoundController extends Thread {
 
                         NoteSound sound;
                         if (musicBox == null) {
-                            sound = ModClient.playNote(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), (byte) beatsToTicks(event.length));
+                            sound = ModClient.playNote(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), beatsToTicks(event.length));
                         } else {
-                            sound = ModClient.playNoteTE(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), (byte) beatsToTicks(event.length));
+                            sound = ModClient.playNoteTE(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), beatsToTicks(event.length));
                         }
 
                         // Spawn at most one particle per beat per controller

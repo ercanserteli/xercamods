@@ -18,6 +18,9 @@ public class Blocks {
     public static final Block PIANO = new BlockPiano(properties("piano"));
     public static final Block DRUM_KIT = new BlockDrums(properties("drum_kit"));
     public static final Block STEELPAN = new BlockSteelpan(properties("steelpan"));
+    public static final Block ORGAN = new BlockOrgan(properties("organ"));
+    public static final Block HARPSICHORD = new BlockHarpsichord(properties("harpsichord"));
+    public static final Block CELESTA = new BlockCelesta(properties("celesta"));
 
     private Blocks() {
     }
@@ -32,5 +35,8 @@ public class Blocks {
         Registry.register(BuiltInRegistries.BLOCK, Mod.id("piano"), PIANO);
         Registry.register(BuiltInRegistries.BLOCK, Mod.id("drum_kit"), DRUM_KIT);
         Registry.register(BuiltInRegistries.BLOCK, Mod.id("steelpan"), STEELPAN);
+        Registry.register(BuiltInRegistries.BLOCK, Mod.id("organ"), ORGAN);
+        Registry.register(BuiltInRegistries.BLOCK, Mod.id("harpsichord"), HARPSICHORD);
+        Registry.register(BuiltInRegistries.BLOCK, Mod.id("celesta"), CELESTA);
     }
 }

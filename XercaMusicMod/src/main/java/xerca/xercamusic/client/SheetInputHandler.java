@@ -3,6 +3,7 @@ package xerca.xercamusic.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -18,15 +19,26 @@ import xerca.xercamusic.common.item.IItemInstrument;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Handles all user input (keyboard and mouse) for the music sheet GUI.
  * Extracted from {@link GuiMusicSheet} to improve readability and separation of concerns.
  */
 class SheetInputHandler {
+    // GUI pixels a middle press must move before it pans instead of clicking.
+    private static final double PAN_START_DISTANCE = 2;
     private final GuiMusicSheet gui;
+    private @Nullable NoteDrag noteDrag;
+    private @Nullable SelectionDrag selectionDrag;
+    private @Nullable PanDrag panDrag;
+    // Whether the right button was pressed in the grid, so dragging it updates the selection even outside the grid
+    private boolean selecting;
 
     SheetInputHandler(GuiMusicSheet gui) {
         this.gui = gui;
@@ -35,6 +47,9 @@ class SheetInputHandler {
     // --------- Mouse Input ----------
 
     boolean handleMouseClicked(double dmouseX, double dmouseY, int mouseButton) {
+        if (mouseButton == 1) {
+            selecting = false;
+        }
         if (gui.helpOn) {
             int mx = (int) Math.round(dmouseX);
             int my = (int) Math.round(dmouseY);
@@ -50,6 +65,12 @@ class SheetInputHandler {
             return true;
         }
 
+        gui.layoutSelectionButtons();
+        if (mouseButton == 0 && gui.isOverSelectionMoveHandle(dmouseX, dmouseY)) {
+            selectionDrag = grabSelection(dmouseX, dmouseY);
+            return true;
+        }
+
         if (gui.callSuperMouseClicked(dmouseX, dmouseY, mouseButton)) {
             gui.setDragging(true);
             return true;
@@ -57,6 +78,11 @@ class SheetInputHandler {
 
         int mouseX = (int) Math.round(dmouseX);
         int mouseY = (int) Math.round(dmouseY);
+
+        if (mouseButton == 2 && !gui.gettingSigned && validClick(mouseX - gui.noteImageLeftX, mouseY - gui.noteImageY)) {
+            panDrag = new PanDrag(dmouseX, dmouseY, gui.sliderPosition, gui.noteRowOffset());
+            return true;
+        }
 
         boolean viewingSelfSigned = gui.isSigned && gui.selfSigned;
         boolean composing = !gui.isSigned && !gui.gettingSigned;
@@ -70,14 +96,16 @@ class SheetInputHandler {
             int mx = mouseX - gui.noteImageLeftX;
             int my = mouseY - gui.noteImageY;
             if (validClick(mx, my)) {
-                gui.selectionStart = gui.editCursorEnd = gui.editCursor =
-                        ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
+                selecting = true;
+                // Held to the visible beats like the drag, since the grid's right edge can show part of a further beat
+                gui.selectionStart = gui.editCursorEnd = gui.editCursor = heldBeat(rawBeat(mx));
+                // A plain right drag selects a rectangle, and a shift right drag selects the beats across every pitch
                 if (isShiftHeld()) {
+                    gui.rectSelection = false;
+                } else {
                     byte note = pixelToNote(my);
                     gui.rectSelection = true;
                     gui.rectSelectNoteStart = gui.rectSelectNoteTop = gui.rectSelectNoteBottom = note;
-                } else {
-                    gui.rectSelection = false;
                 }
             }
         }
@@ -154,25 +182,17 @@ class SheetInputHandler {
                             }
                         }
                     } else {
-                        // Normal note adding
-                        addNote((byte) note, (short) time);
-                        gui.dirtyFlag.hasNotes = true;
-                        gui.dirtyFlag.hasLength = true;
+                        int clickedIndex = findNote((byte) note, (short) time);
+                        if (clickedIndex >= 0) {
+                            noteDrag = new NoteDrag(gui.notes.get(clickedIndex), time, note, isAltHeld());
+                        } else {
+                            addNote((byte) note, (short) time);
+                            gui.dirtyFlag.hasNotes = true;
+                            gui.dirtyFlag.hasLength = true;
+                        }
                     }
 
                     gui.editCursorEnd = gui.editCursor;
-                } else if (mouseButton == 2) {
-                    int i = findNote((byte) note, (short) time);
-                    if (i >= 0) {
-                        NoteEvent event = gui.notes.get(i);
-                        GuiMusicSheet.requireWidget(gui.noteEditBox, "noteEditBox").appear(mouseX, mouseY, event);
-                    } else {
-                        // Check if clicking on a volume marker
-                        VolumeMarker clickedMarker = findVolumeMarker((byte) note, (short) time);
-                        if (clickedMarker != null) {
-                            GuiMusicSheet.requireWidget(gui.markerEditBox, "markerEditBox").appear(mouseX, mouseY, clickedMarker);
-                        }
-                    }
                 }
             } else {
                 // Test current octave clicks
@@ -204,6 +224,11 @@ class SheetInputHandler {
             return true;
         }
 
+        if (mouseButton == 2 && panDrag != null) {
+            pan(panDrag, posX, posY);
+            return true;
+        }
+
         if (gui.tickCount < 10) {
             return gui.callSuperMouseDragged(posX, posY, mouseButton, deltaX, deltaY);
         }
@@ -215,13 +240,11 @@ class SheetInputHandler {
 
         // if right button is pressed
         if (mouseButton == 1) {
-            if (validClick(mx, my)) {
-                int noteX = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
-                if (gui.selectionStart > noteX) {
-                    gui.editCursor = noteX;
-                } else {
-                    gui.editCursorEnd = noteX;
-                }
+            if (selecting) {
+                // Outside the grid the cursor is held to its visible beats and pitches, one axis at a time
+                int noteX = heldBeat(rawBeat(mx));
+                gui.editCursor = Math.min(gui.selectionStart, noteX);
+                gui.editCursorEnd = Math.max(gui.selectionStart, noteX);
                 if (gui.rectSelection) {
                     int nry = my - GuiMusicSheet.NOTE_REGION_TOP;
                     byte note = (byte) gui.noteFromPixelY(nry);
@@ -241,10 +264,154 @@ class SheetInputHandler {
                 if (gui.currentlyAddedNote.time < time && time - gui.currentlyAddedNote.time <= GuiMusicSheet.MAX_NOTE_LENGTH) {
                     gui.currentlyAddedNote.length = (byte) (time - gui.currentlyAddedNote.time);
                 }
+            } else if (noteDrag != null) {
+                dragNote(noteDrag, mx, my);
+            } else if (selectionDrag != null) {
+                dragSelection(selectionDrag, mx, my);
             }
         }
 
         return true;
+    }
+
+    // The beat under the cursor, counting beats past the grid's left and right edges
+    private int rawBeat(int mx) {
+        return Math.floorDiv(mx - GuiMusicSheet.NOTE_REGION_LEFT, gui.pixelsPerBeat()) + gui.sliderPosition;
+    }
+
+    // The pitch under the cursor, counting rows past the grid's top and bottom edges
+    private int rawNote(int my) {
+        int rows = gui.visibleNoteRows();
+        return rows - 1 - Math.floorDiv((my - GuiMusicSheet.NOTE_REGION_TOP) * rows, 144) + gui.lowestVisibleNote();
+    }
+
+    private int heldBeat(int beat) {
+        return Math.clamp(beat, gui.sliderPosition, lastVisibleBeat());
+    }
+
+    private int lastVisibleBeat() {
+        return gui.sliderPosition + gui.beatsInScreen() - 1;
+    }
+
+    private int highestVisibleNote() {
+        return gui.lowestVisibleNote() + gui.visibleNoteRows() - 1;
+    }
+
+    // Shift for a dragged span [low, high] that stops at the view's edges without pushing it further out; one wider than the view takes heldShift
+    private static int shiftInView(int shift, int heldShift, int current, int low, int high, int viewLow, int viewHigh) {
+        if (high - low > viewHigh - viewLow) {
+            return heldShift;
+        }
+        return Math.clamp(shift, Math.min(current, viewLow - low), Math.max(current, viewHigh - high));
+    }
+
+    // Moves the sheet with the cursor, one beat and one note row per grid cell dragged.
+    private void pan(PanDrag drag, double posX, double posY) {
+        double dx = posX - drag.anchorX;
+        double dy = posY - drag.anchorY;
+        if (!drag.panning) {
+            if (Math.abs(dx) < PAN_START_DISTANCE && Math.abs(dy) < PAN_START_DISTANCE) {
+                return;
+            }
+            drag.panning = true;
+        }
+        int cellSize = gui.pixelsPerBeat();
+        int targetBeat = drag.anchorBeat - (int) Math.round(dx / cellSize);
+        gui.setSliderPos(targetBeat);
+        if (gui.sliderPosition != targetBeat) {
+            // Re-anchor at an edge, so dragging back moves the sheet right away.
+            drag.anchorX = posX;
+            drag.anchorBeat = gui.sliderPosition;
+        }
+        int targetRow = drag.anchorRow + (int) Math.round(dy / cellSize);
+        gui.setNoteRowOffset(targetRow);
+        if (gui.noteRowOffset() != targetRow) {
+            drag.anchorY = posY;
+            drag.anchorRow = gui.noteRowOffset();
+        }
+    }
+
+    // Moves the note with the cursor, inside and outside the grid, stopping it at the grid's edges
+    private void dragNote(NoteDrag drag, int mx, int my) {
+        int time = rawBeat(mx);
+        int cursorNote = rawNote(my);
+        // Leaving the grid counts as moving, so a drag out from an edge note is not taken as a click that removes it
+        if (time != drag.grabTime || cursorNote != drag.grabNote) {
+            drag.cursorMoved = true;
+        }
+        NoteEvent event = drag.event;
+        int timeShift = shiftInView(time - drag.grabOffset - event.time, heldBeat(time) - drag.grabOffset - event.time, 0,
+                event.time, event.endTime(), gui.sliderPosition, lastVisibleBeat());
+        int newTime = Math.clamp((long) event.time + timeShift, 0, GuiMusicSheet.MAX_LENGTH_BEATS - event.length);
+        int heldNote = Math.clamp(cursorNote, gui.lowestVisibleNote(), highestVisibleNote());
+        int note = event.note + shiftInView(cursorNote - event.note, heldNote - event.note, 0,
+                event.note, event.note, gui.lowestVisibleNote(), highestVisibleNote());
+        if ((newTime == event.time && note == event.note) || gui.hasOtherNoteStartingAt(event, newTime, note)) {
+            return;
+        }
+        if (!drag.noteMoved) {
+            drag.noteMoved = true;
+            pushUndo();
+            gui.dirtyFlag.hasNotes = true;
+            gui.dirtyFlag.hasLength = true;
+            if (drag.copying) {
+                event = new NoteEvent(event);
+                gui.notes.add(event);
+                drag.event = event;
+            }
+        }
+        event.time = (short) newTime;
+        event.note = (byte) note;
+        NoteEvent.sortNotes(gui.notes);
+    }
+
+    private SelectionDrag grabSelection(double mouseX, double mouseY) {
+        int mx = (int) Math.round(mouseX) - gui.noteImageLeftX;
+        int my = (int) Math.round(mouseY) - gui.noteImageY;
+        int time = ((mx - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
+        int note = gui.noteFromPixelY(my - GuiMusicSheet.NOTE_REGION_TOP);
+        return new SelectionDrag(gui, time, note);
+    }
+
+    // Moves the rectangle, its notes and its markers with the cursor, stopping at the grid's edges and holding where a note or marker would collide
+    private void dragSelection(SelectionDrag drag, int mx, int my) {
+        int time = rawBeat(mx);
+        int note = rawNote(my);
+        int heldNote = Math.clamp(note, gui.lowestVisibleNote(), highestVisibleNote());
+        int timeShift = shiftInView(time - drag.grabTime, heldBeat(time) - drag.grabTime, drag.timeShift,
+                drag.cursorStart, drag.cursorEnd, gui.sliderPosition, lastVisibleBeat());
+        int noteShift = shiftInView(note - drag.grabNote, heldNote - drag.grabNote, drag.noteShift,
+                drag.noteBottom, drag.noteTop, gui.lowestVisibleNote(), highestVisibleNote());
+        timeShift = Math.clamp((long) timeShift, -drag.cursorStart, GuiMusicSheet.MAX_LENGTH_BEATS - 1 - drag.cursorEnd);
+        noteShift = Math.clamp((long) noteShift, IItemInstrument.MIN_NOTE - drag.noteBottom, IItemInstrument.MAX_NOTE - drag.noteTop);
+        if ((timeShift == drag.timeShift && noteShift == drag.noteShift)
+                || drag.landsOnOtherNote(timeShift, noteShift) || drag.overlapsOtherMarker(timeShift, noteShift)) {
+            return;
+        }
+        if (!drag.moved) {
+            drag.moved = true;
+            if (!drag.events.isEmpty() || !drag.markers.isEmpty()) {
+                pushUndo();
+                gui.dirtyFlag.hasNotes = true;
+                gui.dirtyFlag.hasLength = true;
+            }
+        }
+        for (int i = 0; i < drag.events.size(); i++) {
+            NoteEvent event = drag.events.get(i);
+            event.time = (short) (drag.startTimes[i] + timeShift);
+            event.note = (byte) (drag.startNotes[i] + noteShift);
+        }
+        for (int i = 0; i < drag.markers.size(); i++) {
+            drag.shiftedMarker(i, timeShift, noteShift, drag.markers.get(i));
+        }
+        gui.editCursor = drag.cursorStart + timeShift;
+        gui.editCursorEnd = drag.cursorEnd + timeShift;
+        gui.rectSelectNoteTop = (byte) (drag.noteTop + noteShift);
+        gui.rectSelectNoteBottom = (byte) (drag.noteBottom + noteShift);
+        gui.rectSelectNoteStart = (byte) (drag.noteStart + noteShift);
+        drag.timeShift = timeShift;
+        drag.noteShift = noteShift;
+        NoteEvent.sortNotes(gui.notes);
     }
 
     private VolumeMarker getVolumeMarker(int mx, int my) {
@@ -267,6 +434,9 @@ class SheetInputHandler {
 
     boolean handleMouseReleased(double posX, double posY, int mouseButton) {
         gui.setDragging(false);
+        if (mouseButton == 1) {
+            selecting = false;
+        }
         if (handleTopLevelMouseReleased(posX, posY, mouseButton)) {
             return true;
         }
@@ -274,9 +444,38 @@ class SheetInputHandler {
         if (mouseButton == 0) {
             finishAddingNote();
             finishAddingMarker((int) posX, (int) posY);
+            finishDraggingNote();
+            finishDraggingSelection();
+        } else if (mouseButton == 2) {
+            finishPanning();
         }
 
         return true;
+    }
+
+    // A middle press that never moved far enough to pan is a click, which opens the edit box under it.
+    private void finishPanning() {
+        PanDrag drag = panDrag;
+        if (drag == null) {
+            return;
+        }
+        panDrag = null;
+        if (drag.panning || gui.isSigned || gui.gettingSigned) {
+            return;
+        }
+        int mouseX = (int) Math.round(drag.pressX);
+        int mouseY = (int) Math.round(drag.pressY);
+        int time = ((mouseX - gui.noteImageLeftX - GuiMusicSheet.NOTE_REGION_LEFT) / gui.pixelsPerBeat()) + gui.sliderPosition;
+        int note = gui.noteFromPixelY(mouseY - gui.noteImageY - GuiMusicSheet.NOTE_REGION_TOP);
+        int i = findNote((byte) note, (short) time);
+        if (i >= 0) {
+            GuiMusicSheet.requireWidget(gui.noteEditBox, "noteEditBox").appear(mouseX, mouseY, gui.notes.get(i));
+        } else {
+            VolumeMarker clickedMarker = findVolumeMarker((byte) note, (short) time);
+            if (clickedMarker != null) {
+                GuiMusicSheet.requireWidget(gui.markerEditBox, "markerEditBox").appear(mouseX, mouseY, clickedMarker);
+            }
+        }
     }
 
     private boolean handleTopLevelMouseClicked(double mouseX, double mouseY, int mouseButton) {
@@ -286,6 +485,14 @@ class SheetInputHandler {
         }
         if (isActive(gui.noteEditBox)) {
             gui.noteEditBox.mouseClicked(new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(mouseButton, 0)), false);
+            return true;
+        }
+        if (isActive(gui.brushEffectBox)) {
+            gui.brushEffectBox.mouseClicked(new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(mouseButton, 0)), false);
+            return true;
+        }
+        if (isActive(gui.selectionEditBox)) {
+            gui.selectionEditBox.mouseClicked(new MouseButtonEvent(mouseX, mouseY, new MouseButtonInfo(mouseButton, 0)), false);
             return true;
         }
         return false;
@@ -300,6 +507,14 @@ class SheetInputHandler {
             gui.noteEditBox.mouseDragged(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)), deltaX, deltaY);
             return true;
         }
+        if (isActive(gui.brushEffectBox)) {
+            gui.brushEffectBox.mouseDragged(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)), deltaX, deltaY);
+            return true;
+        }
+        if (isActive(gui.selectionEditBox)) {
+            gui.selectionEditBox.mouseDragged(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)), deltaX, deltaY);
+            return true;
+        }
         return false;
     }
 
@@ -312,14 +527,18 @@ class SheetInputHandler {
             gui.noteEditBox.mouseReleased(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)));
             return true;
         }
+        if (isActive(gui.brushEffectBox)) {
+            gui.brushEffectBox.mouseReleased(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)));
+            return true;
+        }
+        if (isActive(gui.selectionEditBox)) {
+            gui.selectionEditBox.mouseReleased(new MouseButtonEvent(posX, posY, new MouseButtonInfo(mouseButton, 0)));
+            return true;
+        }
         return false;
     }
 
-    private static boolean isActive(@Nullable GuiMusicSheet.NoteEditBox editBox) {
-        return editBox != null && editBox.active && editBox.visible;
-    }
-
-    private static boolean isActive(@Nullable GuiMusicSheet.MarkerEditBox editBox) {
+    private static boolean isActive(@Nullable AbstractWidget editBox) {
         return editBox != null && editBox.active && editBox.visible;
     }
 
@@ -374,6 +593,8 @@ class SheetInputHandler {
     // --------- Keyboard Input ---------
 
     boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
+        // A key may edit the notes under a held selection, so the drag ends rather than keep moving them from where they were grabbed
+        finishDraggingSelection();
         if (gui.helpOn) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || (keyCode == GLFW.GLFW_KEY_H && !gui.helpSearchFocused)) {
                 gui.helpOn = false;
@@ -396,6 +617,7 @@ class SheetInputHandler {
             return true;
         }
 
+        SelectionBounds selectionBefore = SelectionBounds.of(gui);
         gui.setFocused(null);
         gui.callSuperKeyPressed(keyCode, scanCode, modifiers);
 
@@ -490,7 +712,7 @@ class SheetInputHandler {
                             gui.previewButton();
                         }
                     }
-                    case GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT -> gui.recordButton();
+                    case GLFW.GLFW_KEY_X -> gui.recordButton();
                     case GLFW.GLFW_KEY_C -> {
                         if ((modifiers & GLFW.GLFW_MOD_CONTROL) == GLFW.GLFW_MOD_CONTROL) {
                             encodeToClipboard();
@@ -576,7 +798,9 @@ class SheetInputHandler {
                     case GLFW.GLFW_KEY_F -> {
                         if (gui.editCursor != gui.editCursorEnd && shiftSelectedOctave(1)) resetEditCursorEnd = false;
                     }
-                    case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL -> resetEditCursorEnd = false;
+                    // Shift auto-repeats while held for a shift right drag selection, so it must not clear the selection
+                    case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL,
+                         GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT -> resetEditCursorEnd = false;
                     default -> {
                         int firstScanCode = GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_Q);
                         int lastScanCode = firstScanCode + 11;
@@ -596,6 +820,10 @@ class SheetInputHandler {
                     gui.rectSelection = false;
                 }
             }
+        }
+        // The selection edit box applies to whatever is selected, so it closes when a key changes the selection under it
+        if (gui.selectionEditBox != null && !SelectionBounds.of(gui).equals(selectionBefore)) {
+            gui.selectionEditBox.close();
         }
         return true;
     }
@@ -704,6 +932,10 @@ class SheetInputHandler {
     }
 
     private void deleteSelected() {
+        if (gui.rectSelection) {
+            deleteInsideRectangle();
+            return;
+        }
         boolean doSort = false;
         int selectionEndExclusive = gui.editCursorEnd + 1;
         Iterator<NoteEvent> it = gui.notes.iterator();
@@ -758,18 +990,23 @@ class SheetInputHandler {
         }
     }
 
+    // Removes the notes and markers lying inside the rectangle, without moving anything around it
+    private void deleteInsideRectangle() {
+        gui.notes.removeIf(event -> event.time >= gui.editCursor && event.endTime() <= gui.editCursorEnd
+                && event.note >= gui.rectSelectNoteBottom && event.note <= gui.rectSelectNoteTop);
+        gui.volumeMarkers.removeIf(marker -> marker.startTime >= gui.editCursor && marker.endTime <= gui.editCursorEnd + 1
+                && marker.lowNote >= gui.rectSelectNoteBottom && marker.highNote <= gui.rectSelectNoteTop);
+    }
+
     /**
      * Shift the octave of all selected notes by the given amount.
      * @return true if any note was changed
      */
     private boolean shiftSelectedOctave(int semitones) {
         boolean changed = false;
+        List<NoteEvent> shifted = new ArrayList<>();
         for (NoteEvent event : gui.notes) {
-            if (event.endTime() >= gui.editCursor && event.time <= gui.editCursorEnd) {
-                // If rectangular selection is active, only shift notes within the note range
-                if (gui.rectSelection && (event.note < gui.rectSelectNoteBottom || event.note > gui.rectSelectNoteTop)) {
-                    continue;
-                }
+            if (gui.isSelected(event)) {
                 byte newNote = (byte) (event.note + semitones);
                 int newId = IItemInstrument.noteToId(newNote);
                 if (newId >= 0 && newId < IItemInstrument.TOTAL_NOTES) {
@@ -780,28 +1017,30 @@ class SheetInputHandler {
                         changed = true;
                     }
                     event.note = newNote;
+                    shifted.add(event);
                 }
             }
         }
-        // Shift volume marker note ranges to follow the shifted notes
+        // Shift volume marker note ranges to follow the shifted notes, then keep the shifted notes and markers over what they landed on
         if (changed) {
+            List<VolumeMarker> shiftedMarkers = new ArrayList<>();
             for (VolumeMarker m : gui.volumeMarkers) {
-                // Marker overlaps the time selection
-                if (m.startTime <= gui.editCursorEnd && m.endTime > gui.editCursor) {
-                    // Only shift if the marker's note range overlaps the rect selection
-                    if (gui.rectSelection && (m.highNote < gui.rectSelectNoteBottom - semitones || m.lowNote > gui.rectSelectNoteTop - semitones)) {
-                        continue;
-                    }
+                // Like a note, a marker that would leave the instrument range stays where it is
+                if (gui.isSelected(m) && m.lowNote + semitones >= IItemInstrument.MIN_NOTE && m.highNote + semitones <= IItemInstrument.MAX_NOTE) {
                     m.lowNote += (byte) semitones;
                     m.highNote += (byte) semitones;
+                    shiftedMarkers.add(m);
                 }
             }
+            gui.removeStackedNotes(shifted);
+            gui.removeOverlappedMarkers(shiftedMarkers);
+            gui.updateLength();
         }
         // Update rectangular selection bounds to follow the shifted notes
         if (changed && gui.rectSelection) {
-            gui.rectSelectNoteTop += (byte) semitones;
-            gui.rectSelectNoteBottom += (byte) semitones;
-            gui.rectSelectNoteStart += (byte) semitones;
+            gui.rectSelectNoteTop = GuiMusicSheet.clampNoteToEditableRange(gui.rectSelectNoteTop + semitones);
+            gui.rectSelectNoteBottom = GuiMusicSheet.clampNoteToEditableRange(gui.rectSelectNoteBottom + semitones);
+            gui.rectSelectNoteStart = GuiMusicSheet.clampNoteToEditableRange(gui.rectSelectNoteStart + semitones);
         }
         return changed;
     }
@@ -813,8 +1052,9 @@ class SheetInputHandler {
         ArrayList<NoteEvent> toBeCopied = new ArrayList<>();
         for (NoteEvent event : gui.notes) {
             if (event.time >= gui.editCursor && event.time <= gui.editCursorEnd && event.endTime() >= gui.editCursor && event.endTime() <= gui.editCursorEnd) {
-                // For rectangular selection, also filter by note pitch
-                if (gui.rectSelection && (event.note < gui.rectSelectNoteBottom || event.note > gui.rectSelectNoteTop)) {
+                // For rectangular selection, also filter by note pitch; a lone cursor copies its whole chord even when its right click began a rectangle
+                if (gui.rectSelection && gui.editCursor != gui.editCursorEnd
+                        && (event.note < gui.rectSelectNoteBottom || event.note > gui.rectSelectNoteTop)) {
                     continue;
                 }
                 toBeCopied.add(event);
@@ -832,7 +1072,7 @@ class SheetInputHandler {
         // Collect volume markers that fall within the selection
         ArrayList<VolumeMarker> markersToCopy = new ArrayList<>();
         for (VolumeMarker marker : gui.volumeMarkers) {
-            if (marker.startTime >= gui.editCursor && marker.endTime <= gui.editCursorEnd + 1) {
+            if (gui.isSelected(marker)) {
                 markersToCopy.add(marker);
             }
         }
@@ -931,7 +1171,7 @@ class SheetInputHandler {
         }
         int i = findNote(note, time);
         if (i < 0) {
-            addNote(note, time, (byte) (127.f * GuiMusicSheet.brushVolume));
+            addNote(note, time, GuiMusicSheet.brushNoteVolume());
         } else {
             gui.notes.remove(i);
         }
@@ -940,6 +1180,9 @@ class SheetInputHandler {
 
     private void addNote(byte note, short time, byte volume) {
         NoteEvent newEvent = new NoteEvent(note, time, volume, (byte) 1);
+        if (GuiMusicSheet.brushEffect.hasVibrato()) {
+            newEvent.copyVibratoFrom(GuiMusicSheet.brushEffect);
+        }
         gui.currentlyAddedNote = newEvent;
         gui.insertNoteSorted(newEvent);
     }
@@ -951,6 +1194,31 @@ class SheetInputHandler {
         gui.playSound(gui.currentlyAddedNote, gui.previewInstrument);
         gui.currentlyAddedNote = null;
         gui.updateLength();
+    }
+
+    // A grabbed note that was never dragged off its cell counts as a click, which removes it unless copying
+    private void finishDraggingNote() {
+        NoteDrag drag = noteDrag;
+        if (drag == null) {
+            return;
+        }
+        noteDrag = null;
+        if (drag.noteMoved) {
+            gui.playSound(drag.event, gui.previewInstrument);
+        } else if (!drag.cursorMoved && !drag.copying) {
+            pushUndo();
+            gui.notes.remove(drag.event);
+            gui.dirtyFlag.hasNotes = true;
+            gui.dirtyFlag.hasLength = true;
+        }
+        gui.updateLength();
+    }
+
+    private void finishDraggingSelection() {
+        if (selectionDrag != null) {
+            selectionDrag = null;
+            gui.updateLength();
+        }
     }
 
     private void finishAddingMarker(int mouseX, int mouseY) {
@@ -1079,7 +1347,150 @@ class SheetInputHandler {
                 InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
     }
 
+    private static boolean isAltHeld() {
+        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+        return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT) ||
+                InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT);
+    }
+
     private byte pixelToNote(int mouseRelY) {
         return (byte) gui.noteFromPixelY(mouseRelY - GuiMusicSheet.NOTE_REGION_TOP);
+    }
+
+    // A note held under the left mouse button, keeping the beat offset at which it was grabbed; copying drags a duplicate
+    private static final class NoteDrag {
+        NoteEvent event;
+        final int grabTime;
+        final int grabNote;
+        final int grabOffset;
+        final boolean copying;
+        boolean cursorMoved;
+        boolean noteMoved;
+
+        NoteDrag(NoteEvent event, int grabTime, int grabNote, boolean copying) {
+            this.event = event;
+            this.grabTime = grabTime;
+            this.grabNote = grabNote;
+            this.grabOffset = grabTime - event.time;
+            this.copying = copying;
+        }
+    }
+
+    // The selection's beats and, for a rectangle, its pitches
+    private record SelectionBounds(int start, int end, boolean rect, byte top, byte bottom) {
+        static SelectionBounds of(GuiMusicSheet gui) {
+            return new SelectionBounds(gui.editCursor, gui.editCursorEnd, gui.rectSelection, gui.rectSelectNoteTop, gui.rectSelectNoteBottom);
+        }
+    }
+
+    // A rectangular selection held by its move handle, with where its notes, markers and bounds were when it was grabbed
+    private static final class SelectionDrag {
+        final List<NoteEvent> events;
+        final short[] startTimes;
+        final byte[] startNotes;
+        // Beat and pitch keys of the unselected notes' starts, which no moved note may land on
+        final Set<Integer> otherStarts = new HashSet<>();
+        final List<VolumeMarker> markers = new ArrayList<>();
+        // Copies of the selected markers where they were grabbed
+        final List<VolumeMarker> markerStarts = new ArrayList<>();
+        final List<VolumeMarker> otherMarkers = new ArrayList<>();
+        final int grabTime;
+        final int grabNote;
+        final int cursorStart;
+        final int cursorEnd;
+        final byte noteTop;
+        final byte noteBottom;
+        final byte noteStart;
+        int timeShift;
+        int noteShift;
+        boolean moved;
+
+        SelectionDrag(GuiMusicSheet gui, int grabTime, int grabNote) {
+            this.events = gui.selectedNotes();
+            this.startTimes = new short[events.size()];
+            this.startNotes = new byte[events.size()];
+            for (int i = 0; i < events.size(); i++) {
+                startTimes[i] = events.get(i).time;
+                startNotes[i] = events.get(i).note;
+            }
+            Set<NoteEvent> selected = Collections.newSetFromMap(new IdentityHashMap<>());
+            selected.addAll(events);
+            for (NoteEvent event : gui.notes) {
+                if (!selected.contains(event)) {
+                    otherStarts.add(startKey(event.time, event.note));
+                }
+            }
+            for (VolumeMarker marker : gui.volumeMarkers) {
+                if (gui.isSelected(marker)) {
+                    markers.add(marker);
+                    markerStarts.add(new VolumeMarker(marker));
+                } else {
+                    otherMarkers.add(marker);
+                }
+            }
+            this.grabTime = grabTime;
+            this.grabNote = grabNote;
+            this.cursorStart = gui.editCursor;
+            this.cursorEnd = gui.editCursorEnd;
+            this.noteTop = gui.rectSelectNoteTop;
+            this.noteBottom = gui.rectSelectNoteBottom;
+            this.noteStart = gui.rectSelectNoteStart;
+        }
+
+        boolean landsOnOtherNote(int timeShift, int noteShift) {
+            for (int i = 0; i < events.size(); i++) {
+                if (otherStarts.contains(startKey(startTimes[i] + timeShift, startNotes[i] + noteShift))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        boolean overlapsOtherMarker(int timeShift, int noteShift) {
+            VolumeMarker moved = new VolumeMarker();
+            for (int i = 0; i < markers.size(); i++) {
+                shiftedMarker(i, timeShift, noteShift, moved);
+                for (VolumeMarker other : otherMarkers) {
+                    if (moved.overlaps(other)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Writes the i-th selected marker, moved from where it was grabbed, into target
+        void shiftedMarker(int i, int timeShift, int noteShift, VolumeMarker target) {
+            VolumeMarker start = markerStarts.get(i);
+            target.startTime = (short) (start.startTime + timeShift);
+            target.endTime = (short) (start.endTime + timeShift);
+            target.startVolume = start.startVolume;
+            target.endVolume = start.endVolume;
+            target.lowNote = (byte) (start.lowNote + noteShift);
+            target.highNote = (byte) (start.highNote + noteShift);
+        }
+
+        private static int startKey(int time, int note) {
+            return (time << 8) | (note & 0xFF);
+        }
+    }
+
+    private static final class PanDrag {
+        final double pressX;
+        final double pressY;
+        double anchorX;
+        double anchorY;
+        int anchorBeat;
+        int anchorRow;
+        boolean panning;
+
+        PanDrag(double pressX, double pressY, int anchorBeat, int anchorRow) {
+            this.pressX = pressX;
+            this.pressY = pressY;
+            this.anchorX = pressX;
+            this.anchorY = pressY;
+            this.anchorBeat = anchorBeat;
+            this.anchorRow = anchorRow;
+        }
     }
 }

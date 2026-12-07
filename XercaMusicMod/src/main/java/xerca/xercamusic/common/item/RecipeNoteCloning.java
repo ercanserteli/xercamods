@@ -39,6 +39,8 @@ public class RecipeNoteCloning extends CustomRecipe {
                     }
 
                     freshNote = item;
+                } else {
+                    return false;
                 }
             }
         }
@@ -66,6 +68,8 @@ public class RecipeNoteCloning extends CustomRecipe {
                     }
 
                     freshNote = item;
+                } else {
+                    return ItemStack.EMPTY;
                 }
             }
         }

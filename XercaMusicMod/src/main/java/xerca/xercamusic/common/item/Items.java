@@ -47,8 +47,8 @@ public final class Items {
     public static final Item BASS_GUITAR = new ItemInstrument(18, 1, 4, properties("bass_guitar"));
     public static final Item TRUMPET = new ItemInstrument(19, 2, 5, properties("trumpet"));
     public static final Item REDSTONE_PIANO = new ItemInstrument(20, 0, 6, properties("redstone_piano"));
-    public static final Item ORGAN = new ItemInstrument(21, 1, 6, properties("organ"));
-    public static final Item HARPSICHORD = new ItemInstrument(22, 0, 5, properties("harpsichord"));
+    public static final Item ORGAN = new ItemBlockInstrument(21, 1, 6, blockProperties("organ"), Blocks.ORGAN);
+    public static final Item HARPSICHORD = new ItemBlockInstrument(22, 0, 5, blockProperties("harpsichord"), Blocks.HARPSICHORD);
     public static final Item STEELPAN = new ItemBlockInstrument(23, 1, 5, blockProperties("steelpan"), Blocks.STEELPAN);
     public static final Item CUICA = new ItemInstrument(24, 1, 5, properties("cuica"));
     public static final Item ACCORDION = new ItemInstrument(25, 0, 5, properties("accordion"));
@@ -66,7 +66,7 @@ public final class Items {
     public static final Item TIMPANI = new ItemInstrument(37, 2, 5, properties("timpani"));
     public static final Item GLOCKENSPIEL = new ItemInstrument(38, 2, 5, properties("glockenspiel"));
     public static final Item MARIMBA = new ItemInstrument(39, 1, 6, properties("marimba"));
-    public static final Item CELESTA = new ItemInstrument(40, 1, 6, properties("celesta"));
+    public static final Item CELESTA = new ItemBlockInstrument(40, 1, 6, blockProperties("celesta"), Blocks.CELESTA);
     public static final Item HARMONICA = new ItemInstrument(41, 3, 7, properties("harmonica"));
     public static final Item LOW_WHISTLE = new ItemInstrument(42, 4, 6, properties("low_whistle"));
     public static final Item MUSIC_SHEET = new ItemMusicSheet(properties("music_sheet"));

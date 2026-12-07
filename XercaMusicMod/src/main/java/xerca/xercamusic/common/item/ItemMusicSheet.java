@@ -24,7 +24,6 @@ import xerca.xercamusic.common.block.BlockMusicBox;
 import xerca.xercamusic.common.block.Blocks;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -32,7 +31,6 @@ import java.util.function.Consumer;
 import static xerca.xercamusic.common.Mod.onlyRunOnClient;
 
 public class ItemMusicSheet extends Item {
-    private static final HashMap<IItemInstrument.Pair<String, String>, UUID> CONVERT_MAP = new HashMap<>();
     private static final int ADD_TO_OLD_END = 8;
     public static final String KEY_NOTES = "notes";
     public static final String KEY_AUTHOR = "author";
@@ -90,22 +88,8 @@ public class ItemMusicSheet extends Item {
 
         nbt.putInt(KEY_LENGTH, length + ADD_TO_OLD_END);
         nbt.putByte(KEY_BPS, bps);
-        UUID id;
-        if (nbt.contains(KEY_AUTHOR) && nbt.contains(KEY_TITLE)) {
-            String author = nbt.getStringOr(KEY_AUTHOR, "");
-            String title = nbt.getStringOr(KEY_TITLE, "");
-            IItemInstrument.Pair<String, String> key = new IItemInstrument.Pair<>(author, title);
-            if (CONVERT_MAP.containsKey(key)) {
-                id = CONVERT_MAP.get(key);
-            } else {
-                id = UUID.randomUUID();
-                CONVERT_MAP.put(key, id);
-                MusicManager.setMusicData(id, 1, notes, null, server);
-            }
-        } else {
-            id = UUID.randomUUID();
-            MusicManager.setMusicData(id, 1, notes, null, server);
-        }
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, notes, null, server);
 
         nbt.store(KEY_ID, UUIDUtil.CODEC, id);
         nbt.putInt(KEY_VERSION, 1);

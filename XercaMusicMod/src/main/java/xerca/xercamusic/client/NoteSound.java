@@ -87,7 +87,7 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
      * Apply the pitch effects described by {@code event} (glissando and/or vibrato) to this sound.
      *
      * @param basePitch     the unmodified pitch of the sample the note is played from
-     * @param durationTicks how long the note lasts, used to pace the glissando
+     * @param durationTicks how long the note lasts, used to pace the glissando and the vibrato envelope
      */
     void applyEffects(NoteEvent event, float basePitch, int durationTicks) {
         if (event.hasGlissando()) {
@@ -111,11 +111,12 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
         }
 
         if (event.hasVibrato()) {
+            float durationSeconds = durationTicks / TICKS_PER_SECOND;
             setVibrato(
                     event.vibratoDepthSemitones(),
                     event.vibratoRateHz(),
-                    event.vibratoDelaySeconds(),
-                    event.vibratoFadeSeconds()
+                    event.vibratoDelayPercent() / 100.0f * durationSeconds,
+                    event.vibratoFadePercent() / 100.0f * durationSeconds
             );
         }
     }
@@ -203,12 +204,23 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
             return basePitch;
         }
 
-        float vibratoAgeSeconds = noteAgeSeconds - vibratoDelaySeconds;
-        float fade = vibratoFadeSeconds <= 0.0f
-                ? 1.0f
-                : Math.min(1.0f, vibratoAgeSeconds / vibratoFadeSeconds);
-        float offsetSemitones = vibratoDepthSemitones * fade
-                * (float) Math.sin(2.0 * Math.PI * vibratoRateHz * vibratoAgeSeconds);
+        float offsetSemitones = vibratoOffset(vibratoDepthSemitones, vibratoRateHz,
+                vibratoDelaySeconds, vibratoFadeSeconds, noteAgeSeconds);
         return basePitch * (float) Math.pow(2.0, offsetSemitones / 12.0);
+    }
+
+    /**
+     * Vibrato pitch offset at {@code noteAgeSeconds} into a note, in the same unit as {@code depth}.
+     * Holds at zero through the delay, then grows to full depth over the fade-in.
+     */
+    static float vibratoOffset(float depth, float rateHz, float delaySeconds, float fadeSeconds, float noteAgeSeconds) {
+        if (noteAgeSeconds < delaySeconds) {
+            return 0.0f;
+        }
+        float vibratoAgeSeconds = noteAgeSeconds - delaySeconds;
+        float fade = fadeSeconds <= 0.0f
+                ? 1.0f
+                : Math.min(1.0f, vibratoAgeSeconds / fadeSeconds);
+        return depth * fade * (float) Math.sin(2.0 * Math.PI * rateHz * vibratoAgeSeconds);
     }
 }
