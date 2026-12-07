@@ -72,8 +72,8 @@ def split_id(identifier):
 class Assets:
     """Reads resources from the mod source trees and the vanilla client/server jars."""
 
-    def __init__(self, mod_folders, mc_version):
-        self.roots = [os.path.join(REPO_DIR, folder, "src", "main", "resources") for folder in mod_folders]
+    def __init__(self, mod_folders, mc_version, repo_dir=REPO_DIR):
+        self.roots = [os.path.join(repo_dir, folder, "src", "main", "resources") for folder in mod_folders]
         version_dir = os.path.join(LOOM_CACHE, mc_version)
         self.jars = []
         for name in ("minecraft-client.jar", "minecraft-extracted_server.jar"):
