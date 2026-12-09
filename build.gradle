@@ -118,6 +118,17 @@ def registerAggregateTask = { String name, String taskGroup, String taskDescript
     registerAggregateTask(aggregateTask[0], aggregateTask[1], aggregateTask[2], aggregateTask[3])
 }
 
+def checkLangTask = tasks.register('checkLang', Exec) {
+    group = 'verification'
+    description = 'Checks every mod lang file against its en_us.json with scripts/check_lang.py.'
+    def python = System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3'
+    commandLine python, file('scripts/check_lang.py').absolutePath
+}
+
+tasks.named('checkAll') {
+    dependsOn(checkLangTask)
+}
+
 tasks.register('staticAnalysisAll') {
     group = 'verification'
     description = 'Runs PMD and SpotBugs for all mod projects.'
