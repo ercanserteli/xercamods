@@ -8,10 +8,11 @@ import xerca.xercamusic.common.Mod;
 
 public record ImportMusicPacket(String name) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<ImportMusicPacket> PACKET_ID = new CustomPacketPayload.Type<>(Mod.id("import_music"));
+    public static final int MAX_NAME_LENGTH = 64;
     public static final StreamCodec<FriendlyByteBuf, ImportMusicPacket> PACKET_CODEC = StreamCodec.ofMember(ImportMusicPacket::encode, ImportMusicPacket::decode);
 
     public static ImportMusicPacket decode(FriendlyByteBuf buf) {
-        String name = buf.readUtf(64);
+        String name = buf.readUtf(MAX_NAME_LENGTH);
         return new ImportMusicPacket(name);
     }
 

@@ -51,7 +51,10 @@ public final class PaintCommandsClientTest implements FabricClientGameTest {
                     && client.player.getMainHandItem().get(Items.CANVAS_ID) != null);
 
             // Export: the client sends the command, the server bounces it back, the client writes the file.
-            context.runOnClient(client -> new File(EXPORT_FILE).delete());
+            context.runOnClient(client -> {
+                File staleExport = new File(EXPORT_FILE);
+                check(!staleExport.exists() || staleExport.delete(), "Could not remove stale export " + EXPORT_FILE);
+            });
             sendCommand(context, "paintexport " + EXPORT_NAME);
             check(pollClient(context, client -> new File(EXPORT_FILE).exists()),
                     "Expected /paintexport to write " + EXPORT_FILE);

@@ -16,7 +16,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -25,7 +24,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.block.BlockMusicBox;
-import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.tile_entity.TileEntityMusicBox;
 
 public class MusicBoxRenderer implements BlockEntityRenderer<TileEntityMusicBox, MusicBoxRenderer.MusicBoxRenderState> {
@@ -53,8 +51,7 @@ public class MusicBoxRenderer implements BlockEntityRenderer<TileEntityMusicBox,
         BlockPos pos = musicBox.getBlockPos();
         state.front = state.blockState.getValue(BlockMusicBox.FACING).getOpposite();
 
-        IItemInstrument instrument = musicBox.getInstrument();
-        ItemStack instrumentStack = instrument != null ? new ItemStack((Item) instrument) : ItemStack.EMPTY;
+        ItemStack instrumentStack = musicBox.getInstrument() != null ? musicBox.getInstrumentStack() : ItemStack.EMPTY;
         itemModelResolver.updateForTopItem(state.instrument, instrumentStack, ItemDisplayContext.GUI, level, null, 0);
         state.frontLight = lightAt(level, pos.relative(state.front), state.lightCoords);
 

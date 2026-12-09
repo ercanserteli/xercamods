@@ -23,7 +23,8 @@ import static xerca.xercamusic.common.item.ItemMusicSheet.*;
 
 public final class MusicManagerClient {
     static final Map<UUID, MusicManager.MusicData> MUSIC_MAP = new HashMap<>();
-    static final Map<UUID, Runnable> TASK_MAP = new HashMap<>();
+    // Several players, boxes or editors can wait on the same song, so each keeps its own task
+    static final Map<UUID, List<Runnable>> TASK_MAP = new HashMap<>();
     static final String CACHE_DIR = "music_sheets/.cache/";
 
     private MusicManagerClient() {
@@ -96,7 +97,7 @@ public final class MusicManagerClient {
             }
         }
         Mod.LOGGER.info("Requesting music data from server (id: {}, requested ver: {}) (checkMusicDataAndRun)", id, ver);
-        TASK_MAP.put(id, task);
+        TASK_MAP.computeIfAbsent(id, key -> new ArrayList<>()).add(task);
         // Request music data from server
         MusicDataRequestPacket packet = new MusicDataRequestPacket(id, ver);
         sendToServer(packet);
@@ -123,8 +124,15 @@ public final class MusicManagerClient {
 
     public static void setMusicData(UUID id, int ver, List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers) {
         MUSIC_MAP.put(id, new MusicManager.MusicData(ver, notes, volumeMarkers));
+        saveToDisk(id, ver, notes, volumeMarkers);
 
-        // Save on disk
+        List<Runnable> tasks = TASK_MAP.remove(id);
+        if (tasks != null) {
+            tasks.forEach(Runnable::run);
+        }
+    }
+
+    private static void saveToDisk(UUID id, int ver, List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers) {
         String filename = id.toString();
         String filepath = CACHE_DIR + "/" + filename;
         File directory = new File(CACHE_DIR);
@@ -143,12 +151,6 @@ public final class MusicManagerClient {
             NbtIo.writeCompressed(tag, Path.of(filepath));
         } catch (IOException e) {
             Mod.LOGGER.warn("Could not write music data to cache file {}: {}", filepath, e);
-        }
-
-        if (TASK_MAP.containsKey(id)) {
-            Runnable task = TASK_MAP.get(id);
-            TASK_MAP.remove(id);
-            task.run();
         }
     }
 }

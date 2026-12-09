@@ -56,11 +56,12 @@ public final class MusicClipboard {
         header.readByte();
         int copiedLength = header.readInt() + 1;
         int count = header.readInt();
-        if (copiedLength <= 0 || copiedLength > MAX_LENGTH_BEATS || count < 0 || count > Mod.MAX_NOTES_IN_PACKET) {
+        int payloadBytes = byteArray.length - 9;
+        // The clipboard holds whole sheets, which can exceed one packet's notes, so the bytes present bound the count
+        if (copiedLength <= 0 || copiedLength > MAX_LENGTH_BEATS || count < 0 || count > payloadBytes / FIXED_NOTE_BYTES) {
             return null;
         }
 
-        int payloadBytes = byteArray.length - 9;
         if (payloadBytes == count * FIXED_NOTE_BYTES) {
             return decodeFixedNoteBytes(byteArray, copiedLength, count);
         }

@@ -14,26 +14,29 @@ import xerca.xercamusic.tests.SsimComparisonAlgorithm;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 import static xerca.xercamusic.client.MusicClientTests.check;
 
 /**
  * Client gametest for the instrument keyboard GUI ({@link GuiInstrument}), porting the instrument
  * half of {@code testItemsInCreative}: opening the GUI, playing notes from the keyboard, moving
- * the octave with the on-screen buttons (with clamping), and the Keys and Notes label toggles.
+ * the octave with the on-screen buttons (with clamping), and the Keys and Notes label toggles; the toggles and octave persist
+ * across restarts.
  */
 public final class InstrumentGuiClientTest implements FabricClientGameTest {
     private static final double SSIM_THRESHOLD = 0.95;
     private static final String GOLDEN = "instrument_gui_guitar";
     private static final String GOLDEN_NOTES = "instrument_gui_guitar_notes";
     private static final String GOLDEN_PLAIN = "instrument_gui_guitar_plain";
-    // The number row from 1 plays the keyboard octave and the letter row from Q the octave above it, and Shift or
-    // Caps Lock moves both up two octaves; keys are matched by scancode, so the layout does not matter.
-    private static final int NOTE_KEYS_PER_ROW = 12;
+    // By default the number row from 1 plays the keyboard octave and the letter row from Q the octave above it, and Shift
+    // or Caps Lock moves both up two octaves; keys keep their place whatever the layout, so the layout does not matter.
     // GuiInstrument.decreaseOctave allows the keyboard octave down to -3 regardless of the instrument.
     private static final int MIN_KEYBOARD_OCTAVE = -3;
     // GUI-space strips relative to the GUI origin: key labels over the four keyboard octaves, note labels over the first,
@@ -50,21 +53,22 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitFor(client -> client.player != null);
 
+            // Settings saved by an earlier run would hide the defaults.
+            try {
+                Files.deleteIfExists(ClientConfig.FILE);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            context.runOnClient(client -> ClientConfig.load());
             IItemInstrument instrument = (IItemInstrument) Items.GUITAR;
-            context.setScreen(() -> new GuiInstrument(Minecraft.getInstance().player, instrument,
-                    Component.literal("test"), null));
-            context.waitForScreen(GuiInstrument.class);
-            context.waitTicks(2);
+            openGui(context, instrument);
 
-            check(labelsShown(context, "showKeys") && !labelsShown(context, "showNotes"),
+            check(keyLabelsShown(context) && !noteLabelsShown(context),
                     "Expected keyboard key labels on and note labels off by default");
+            check(keyboardOctave(context) == 0, "Expected keyboard octave 0 by default but was " + keyboardOctave(context));
             check(lockKeyMods(context) == GLFW.GLFW_TRUE, "Expected Caps Lock to be reported while the GUI is open");
 
             int maxOctave = instrument.getMaxOctave();
-            int firstNumberRowScancode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_1));
-            int lastLetterRowScancode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_Q))
-                    + NOTE_KEYS_PER_ROW - 1;
-
             // Octave up clamps at the instrument's max octave, which MIDI input is transposed by.
             for (int i = 0; i < maxOctave + MIN_KEYBOARD_OCTAVE * -1 + 5; i++) {
                 context.clickScreenButton("note.upButton");
@@ -75,21 +79,21 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
                     "Expected MIDI octave " + maxOctave + " but was " + midiOctave(context));
 
             // The number row plays the top octave, and keys past it do nothing.
-            assertKeyPlays(context, firstNumberRowScancode, 0, List.of(12 * maxOctave));
-            assertKeyPlays(context, lastLetterRowScancode, 0, List.of());
-            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_SHIFT, List.of());
+            assertKeyPlays(context, GLFW.GLFW_KEY_1, 0, List.of(12 * maxOctave));
+            assertKeyPlays(context, GLFW.GLFW_KEY_RIGHT_BRACKET, 0, List.of());
+            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_SHIFT, List.of());
 
             // Shift plays the two octaves above the unshifted rows, up to the top note three octaves higher.
             for (int i = 0; i < 3; i++) {
                 context.clickScreenButton("note.downButton");
             }
             int firstNoteId = 12 * (maxOctave - 3);
-            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 24));
-            assertKeyPlays(context, lastLetterRowScancode, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 47));
+            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 24));
+            assertKeyPlays(context, GLFW.GLFW_KEY_RIGHT_BRACKET, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 47));
 
             // Caps Lock acts as a toggled Shift, and holding Shift with it on plays the unshifted octaves.
-            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_CAPS_LOCK, List.of(firstNoteId + 24));
-            assertKeyPlays(context, firstNumberRowScancode, GLFW.GLFW_MOD_CAPS_LOCK | GLFW.GLFW_MOD_SHIFT,
+            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_CAPS_LOCK, List.of(firstNoteId + 24));
+            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_CAPS_LOCK | GLFW.GLFW_MOD_SHIFT,
                     List.of(firstNoteId));
 
             // Octave down clamps at -3.
@@ -108,13 +112,33 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
 
             context.clickScreenButton("ins.notesToggle");
             context.clickScreenButton("ins.keysToggle");
-            check(!labelsShown(context, "showKeys") && labelsShown(context, "showNotes"),
+            check(!keyLabelsShown(context) && noteLabelsShown(context),
                     "Expected the toggles to turn key labels off and note labels on");
             context.waitTicks(2);
             BufferedImage notesFrame = captureScreenshot(context, GOLDEN_NOTES);
 
+            Properties saved = savedConfig();
+            check("false".equals(saved.getProperty(ClientConfig.SHOW_KEY_LABELS))
+                            && "true".equals(saved.getProperty(ClientConfig.SHOW_NOTE_LABELS))
+                            && Integer.toString(MIN_KEYBOARD_OCTAVE).equals(saved.getProperty(ClientConfig.KEYBOARD_OCTAVE)),
+                    "Expected the toggles and octave to be saved but the config had " + saved);
+
+            // A restart starts from the defaults and reads the saved settings back, and the reopened GUI's buttons follow them.
+            context.setScreen(() -> null);
+            context.runOnClient(client -> {
+                MusicClientTests.writeField(null, ClientConfig.class, "showKeyLabels", true);
+                MusicClientTests.writeField(null, ClientConfig.class, "showNoteLabels", false);
+                MusicClientTests.writeField(null, ClientConfig.class, "keyboardOctave", 0);
+                ClientConfig.load();
+            });
+            check(!keyLabelsShown(context) && noteLabelsShown(context),
+                    "Expected the saved toggles to be loaded after a restart");
+            check(keyboardOctave(context) == MIN_KEYBOARD_OCTAVE,
+                    "Expected the saved octave to be loaded after a restart but was " + keyboardOctave(context));
+            openGui(context, instrument);
+
             context.clickScreenButton("ins.notesToggle");
-            check(!labelsShown(context, "showNotes"), "Expected the toggle to turn note labels back off");
+            check(!noteLabelsShown(context), "Expected the toggle to turn note labels back off");
             context.waitTicks(2);
             BufferedImage plainFrame = captureScreenshot(context, GOLDEN_PLAIN);
 
@@ -140,14 +164,33 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
                 GLFW.glfwGetInputMode(client.getWindow().handle(), GLFW.GLFW_LOCK_KEY_MODS));
     }
 
-    private static boolean labelsShown(ClientGameTestContext context, String toggleField) {
-        return context.computeOnClient(client ->
-                MusicClientTests.<Boolean>readField(null, GuiInstrument.class, toggleField));
+    private static boolean keyLabelsShown(ClientGameTestContext context) {
+        return context.computeOnClient(client -> ClientConfig.showKeyLabels());
+    }
+
+    private static boolean noteLabelsShown(ClientGameTestContext context) {
+        return context.computeOnClient(client -> ClientConfig.showNoteLabels());
+    }
+
+    private static void openGui(ClientGameTestContext context, IItemInstrument instrument) {
+        context.setScreen(() -> new GuiInstrument(Minecraft.getInstance().player, instrument,
+                Component.literal("test"), null));
+        context.waitForScreen(GuiInstrument.class);
+        context.waitTicks(2);
+    }
+
+    private static Properties savedConfig() {
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(ClientConfig.FILE)) {
+            properties.load(reader);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return properties;
     }
 
     private static int keyboardOctave(ClientGameTestContext context) {
-        return context.computeOnClient(client ->
-                MusicClientTests.<Integer>readField(null, GuiInstrument.class, "currentKeyboardOctave"));
+        return context.computeOnClient(client -> ClientConfig.keyboardOctave());
     }
 
     private static int midiOctave(ClientGameTestContext context) {
@@ -158,13 +201,14 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
     }
 
     // Pressing the key holds exactly the given notes, and releasing it lets go even after Shift is let go first.
-    private static void assertKeyPlays(ClientGameTestContext context, int scanCode, int modifiers, List<Integer> notes) {
-        MusicClientTests.pressKey(context, GLFW.GLFW_KEY_UNKNOWN, scanCode, modifiers);
+    static void assertKeyPlays(ClientGameTestContext context, int keyCode, int modifiers, List<Integer> notes) {
+        int scanCode = MusicClientTests.scanCode(context, keyCode);
+        MusicClientTests.pressKey(context, keyCode, scanCode, modifiers);
         List<Integer> held = pushedNotes(context);
-        check(held.equals(notes), "Expected scancode " + scanCode + " with modifiers " + modifiers
+        check(held.equals(notes), "Expected key " + keyCode + " with modifiers " + modifiers
                 + " to hold " + notes + " but held " + held);
-        MusicClientTests.releaseKey(context, GLFW.GLFW_KEY_UNKNOWN, scanCode, 0);
-        check(pushedNotes(context).isEmpty(), "Expected the note to be released after scancode " + scanCode + " is released");
+        MusicClientTests.releaseKey(context, keyCode, scanCode, 0);
+        check(pushedNotes(context).isEmpty(), "Expected the note to be released after key " + keyCode + " is released");
     }
 
     private static List<Integer> pushedNotes(ClientGameTestContext context) {

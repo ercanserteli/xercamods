@@ -35,7 +35,7 @@ import static xerca.xercamusic.client.MusicClientTests.*;
  * the brush volume, tempo and measure-length buttons, the octave scroll wheel, the help panel, the
  * copy / paste / select-all / undo shortcuts, and the shift-modified crescendo marker and
  * beat selection. The modifier-gated mouse actions are simulatable because
- * {@code SheetInputHandler.isShiftHeld()} reads {@code InputConstants.isKeyDown}, which the
+ * {@code ControlBinding.heldModifiers()} reads {@code InputConstants.isKeyDown}, which the
  * client-gametest harness intercepts for {@link net.fabricmc.fabric.api.client.gametest.v1.TestInput#holdShift()}.
  */
 public final class MusicSheetEditClientTest implements FabricClientGameTest {
@@ -47,8 +47,8 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
     // Grid line colour baked into music_sheet.png, and the note edit box background.
     private static final int TEXTURE_GRID_COLOR = 0xB7A58F;
     private static final int EDIT_BOX_BACKGROUND = 0xEEEEEE;
-    // A spot inside the collapsed note edit box with no control or text drawn on it.
-    private static final int EDIT_BOX_BLANK_X = 75;
+    // A blank spot inside the collapsed note edit box, in a right-edge column that stays blank when the box is pushed up to fit on screen.
+    private static final int EDIT_BOX_BLANK_X = 102;
     private static final int EDIT_BOX_BLANK_Y = 46;
     // Two grid rows, as y offsets into the note region, that note dragging moves between.
     private static final int DRAG_ROW_A_Y = 61;
@@ -248,6 +248,9 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
 
             // A glissando note's edit box shows its path, details each point, and can remove the glissando.
             assertNoteEditBoxShowsGlissando(context);
+
+            // The add glissando button closes the box and starts a glissando from its note, like clicking it in glissando mode.
+            assertNoteEditBoxAddsGlissando(context);
 
             // A vibrato note's edit box draws a sample wave that follows the vibrato sliders as they move.
             assertNoteEditBoxShowsVibratoPreview(context);
@@ -608,14 +611,18 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             int plainHeight = box.getHeight();
             int plainVibratoY = box.vibrato.button.getY() - box.getY();
             check(!box.buttonClearGlissando.visible, "Expected no glissando row for a note without glissando");
+            check(box.buttonAddGlissando.visible, "Expected an add glissando button for a note without glissando");
+            check(box.buttonAddGlissando.getY() + box.buttonAddGlissando.getHeight() <= box.vibrato.button.getY(),
+                    "Expected the add glissando button above the vibrato button");
 
             NoteEvent slide = new NoteEvent((byte) 60, (short) (time + 10), (byte) 64, (byte) 4);
             slide.setGlissandoWaypoints(new byte[]{4, 7}, new byte[]{50, 100});
             sheet.insertNoteSorted(slide);
             box.appear(boxX, boxY, slide);
             check(box.buttonClearGlissando.visible, "Expected a remove button on the glissando row");
-            check(box.getHeight() > plainHeight, "Expected the glissando row to make the box taller");
-            check(box.vibrato.button.getY() - box.getY() > plainVibratoY, "Expected the vibrato button below the glissando row");
+            check(!box.buttonAddGlissando.visible, "Expected no add glissando button for a note that has a glissando");
+            check(box.getHeight() == plainHeight && box.vibrato.button.getY() - box.getY() == plainVibratoY,
+                    "Expected the glissando row to take the add button's place without moving the vibrato controls");
             checkText(box.glissandoSummary(client.font), "C4" + arrow + "E4" + arrow + "G4");
             checkText(box.glissandoTooltip().get(1), "Beat 2" + arrow + "E4 (+4)");
             checkText(box.glissandoTooltip().get(2), "Beat 4" + arrow + "G4 (+7)");
@@ -659,6 +666,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             box.buttonClearGlissando.onPress(new MouseButtonInfo(0, 0));
             check(!slide.hasGlissando(), "Expected the remove button to clear the glissando");
             check(!box.buttonClearGlissando.visible, "Expected the glissando row to disappear after removal");
+            check(box.buttonAddGlissando.visible, "Expected the add glissando button to return after removal");
         });
         context.waitTicks(2);
         check(countGlissandoRowPixels(context, row, "note_edit_box_glissando_removed") == 0,
@@ -673,6 +681,47 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
             sheet.notes.removeIf(note -> note.time >= time && note.time <= time + 30);
+            sheet.updateButtons();
+            sheet.updateLength();
+        });
+    }
+
+    private static void assertNoteEditBoxAddsGlissando(ClientGameTestContext context) {
+        final short time = 60;
+        Object[] setup = context.computeOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+            sheet.setSliderPos(0);
+            NoteEvent note = new NoteEvent((byte) sheet.noteFromPixelY(DRAG_ROW_B_Y), time, (byte) 64, (byte) 4);
+            sheet.insertNoteSorted(note);
+            sheet.updateLength();
+            GuiMusicSheet.NoteEditBox box = Objects.requireNonNull(sheet.noteEditBox);
+            box.appear(sheet.noteImageLeftX + 120, sheet.noteImageY + 20, note);
+            return new Object[]{note, new int[]{sheet.noteImageLeftX, sheet.noteImageY,
+                    sheet.noteFromPixelY(DRAG_ROW_A_Y) - note.note,
+                    box.buttonAddGlissando.getX() + 5, box.buttonAddGlissando.getY() + 5}};
+        });
+        NoteEvent note = (NoteEvent) setup[0];
+        int[] origin = (int[]) setup[1];
+
+        // The click lands on the button only: no waypoint is placed under it once glissando mode starts.
+        clickAt(context, origin[3], origin[4], 0);
+        check(context.computeOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+            return !Objects.requireNonNull(sheet.noteEditBox).visible && sheet.glissandoMode
+                    && sheet.glissandoSourceNote == note
+                    && Objects.requireNonNull(sheet.glissandoPendingWaypoints).isEmpty();
+        }), "Expected the add glissando button to close the box and start a glissando from its note");
+
+        // Clicking the note's last beat at another pitch finishes the glissando, as after picking the note in glissando mode.
+        clickAt(context, beatX(origin, time + 3), rowY(origin, DRAG_ROW_A_Y), 0);
+        String result = context.computeOnClient(client ->
+                ((GuiMusicSheet) client.screen).glissandoMode + " " + Arrays.toString(note.getEffectiveWaypoints()));
+        check(result.equals("false [" + origin[2] + "]"),
+                "Expected the target click to finish a glissando of " + origin[2] + " semitones, got " + result);
+
+        context.runOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+            sheet.notes.remove(note);
             sheet.updateButtons();
             sheet.updateLength();
         });

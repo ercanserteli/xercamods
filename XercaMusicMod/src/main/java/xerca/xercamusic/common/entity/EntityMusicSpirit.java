@@ -5,6 +5,8 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
@@ -37,10 +39,19 @@ import java.util.UUID;
 import static xerca.xercamusic.common.item.ItemMusicSheet.*;
 
 public class EntityMusicSpirit extends Entity {
+    public static final double MAX_BLOCK_PLAY_DISTANCE = 4.0;
+    // How long a client keeps reading the performer's hands, since their equipment can sync after the spirit spawns
+    private static final int HAND_SYNC_WAIT_TICKS = 20;
+    // The game time the performance began, so a client that starts tracking it later joins where it is
+    private static final EntityDataAccessor<Long> START_TIME = SynchedEntityData.defineId(EntityMusicSpirit.class, EntityDataSerializers.LONG);
+    // Anything younger is network delay, and starting from the first beat keeps its opening notes
+    private static final int LATE_JOIN_TICKS = 20;
     private final ArrayList<NoteEvent> notes = new ArrayList<>();
     private final ArrayList<VolumeMarker> volumeMarkers = new ArrayList<>();
     private @Nullable Player body;
     private @Nullable ItemStack note;
+    private @Nullable UUID sheetId;
+    private int handSyncTicks;
     private @Nullable IItemInstrument instrument;
     private int length;
     private float volume;
@@ -49,6 +60,8 @@ public class EntityMusicSpirit extends Entity {
     private @Nullable BlockInstrument blockInstrument;
     private @Nullable BlockPos blockInsPos;
     private @Nullable SoundController soundController;
+    // Set when the song is ready, so the controller starts on a tick, once the start time has arrived with the spawn
+    private boolean controllerPending;
 
     private static byte sanitizeBps(int bps) {
         return (byte) Math.clamp(bps, 1, 50);
@@ -70,6 +83,7 @@ public class EntityMusicSpirit extends Entity {
         this(worldIn);
         this.body = body;
         this.instrument = instrument;
+        this.entityData.set(START_TIME, worldIn.getGameTime());
         setNoteFromBody();
         this.setPos(body.getX(), body.getY(), body.getZ());
     }
@@ -133,10 +147,15 @@ public class EntityMusicSpirit extends Entity {
         ItemStack mainStack = body.getMainHandItem();
         ItemStack offStack = body.getOffhandItem();
         if (blockInstrument != null && blockInsPos != null) {
-            return mainStack.getItem() == Items.MUSIC_SHEET || offStack.getItem() == Items.MUSIC_SHEET;
+            return isPlayedSheet(mainStack) || isPlayedSheet(offStack);
         } else {
-            return offStack.getItem() == Items.MUSIC_SHEET && Objects.equals(mainStack.getItem(), instrument);
+            return isPlayedSheet(offStack) && Objects.equals(mainStack.getItem(), instrument);
         }
+    }
+
+    // Switching to another song counts as changing items, so only the sheet being played keeps the performance going
+    private boolean isPlayedSheet(ItemStack stack) {
+        return stack.getItem() == Items.MUSIC_SHEET && Objects.equals(stack.get(Items.SHEET_ID), sheetId);
     }
 
     private void setNoteFromBody() {
@@ -152,7 +171,9 @@ public class EntityMusicSpirit extends Entity {
             this.note = offStack;
         } else {
             Mod.LOGGER.warn("No music sheet found on body");
+            return;
         }
+        this.sheetId = this.note.get(Items.SHEET_ID);
     }
 
     @Override
@@ -225,9 +246,19 @@ public class EntityMusicSpirit extends Entity {
             setBlockPosAndInstrument(new BlockPos(bx, by, bz), bIns);
         }
 
+        if (!startFromBody() && level().isClientSide()) {
+            handSyncTicks = HAND_SYNC_WAIT_TICKS;
+        }
+    }
+
+    // Reads the instrument and sheet from the performer's hands and fetches the song, false when the hands do not show them yet
+    private boolean startFromBody() {
         if (this.blockInstrument != null && blockInsPos != null) {
             this.instrument = this.blockInstrument.getItemInstrument();
-            this.setNoteFromBody();
+            if (body != null) {
+                ItemStack mainStack = body.getMainHandItem();
+                this.note = mainStack.getItem() == Items.MUSIC_SHEET ? mainStack : body.getOffhandItem();
+            }
         } else if (body != null) {
             Item item = body.getMainHandItem().getItem();
             if (item instanceof IItemInstrument ins) {
@@ -235,20 +266,19 @@ public class EntityMusicSpirit extends Entity {
                 this.note = body.getOffhandItem();
                 this.setPos(body.getX(), body.getY(), body.getZ());
             } else {
-                Mod.LOGGER.warn("Could not find instrument when spawning music spirit!");
-                return;
+                return false;
             }
         }
 
         ItemStack note = this.note;
         if (note == null || !level().isClientSide()) {
-            return;
+            return true;
         }
         UUID id = note.get(Items.SHEET_ID);
         int ver = note.getOrDefault(Items.SHEET_VERSION, -1);
         length = note.getOrDefault(Items.SHEET_LENGTH, 0);
         if (id == null || ver < 0 || length <= 0) {
-            return;
+            return false;
         }
 
         bps = sanitizeBps(note.getOrDefault(Items.SHEET_BPS, (byte) 8));
@@ -262,17 +292,34 @@ public class EntityMusicSpirit extends Entity {
                 }
             }
 
-            if (this.instrument == null) {
+            // The performance may have ended while its notes were downloading
+            if (this.instrument == null || isRemoved()) {
                 return;
             }
-            soundController = new SoundController(notes, volumeMarkers, getX(), getY(), getZ(), this.instrument, bps, volume, getId());
-            soundController.start();
+            soundController = new SoundController(notes, volumeMarkers, getX(), getY(), getZ(), this.instrument, bps, volume, getId(),
+                    body != null ? body.getId() : -1);
+            controllerPending = true;
         });
+        return true;
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        // No need for synching data
+        builder.define(START_TIME, 0L);
+    }
+
+    private void startPendingController() {
+        SoundController controller = soundController;
+        if (!controllerPending || controller == null) {
+            return;
+        }
+        controllerPending = false;
+        long startTime = entityData.get(START_TIME);
+        long elapsed = level().getGameTime() - startTime;
+        if (startTime > 0 && elapsed > LATE_JOIN_TICKS) {
+            controller.setElapsedTicks((int) Math.min(elapsed, Integer.MAX_VALUE));
+        }
+        controller.start();
     }
 
     @Override
@@ -286,7 +333,8 @@ public class EntityMusicSpirit extends Entity {
         if (this.level().isClientSide()) {
             return false;
         }
-        if (this.body == null || !isPlaying) {
+        // A performer who left keeps their items, and only they could end the song
+        if (this.body == null || !isPlaying || this.body.isRemoved() || this.body.level() != this.level()) {
             this.remove(RemovalReason.DISCARDED);
             return true;
         }
@@ -301,7 +349,7 @@ public class EntityMusicSpirit extends Entity {
                 this.remove(RemovalReason.DISCARDED);
                 return true;
             }
-            if (this.position().distanceToSqr(this.body.position()) > 16) {
+            if (this.position().distanceToSqr(this.body.position()) > MAX_BLOCK_PLAY_DISTANCE * MAX_BLOCK_PLAY_DISTANCE) {
                 this.remove(RemovalReason.DISCARDED);
                 return true;
             }
@@ -314,6 +362,15 @@ public class EntityMusicSpirit extends Entity {
         if (checkForRemoval()) {
             return;
         }
+        if (handSyncTicks > 0) {
+            handSyncTicks--;
+            if (startFromBody()) {
+                handSyncTicks = 0;
+            } else if (handSyncTicks == 0) {
+                Mod.LOGGER.warn("Could not find the instrument and sheet of a music spirit's performer");
+            }
+        }
+        startPendingController();
         super.tick();
         if ((blockInsPos == null || blockInstrument == null) && body != null) {  // body is checked to prevent a crash
             this.setPos(body.getX(), body.getY(), body.getZ());

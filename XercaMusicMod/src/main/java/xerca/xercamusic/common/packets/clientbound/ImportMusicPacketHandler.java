@@ -6,6 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
+import xerca.xercamusic.common.CommandExport;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.NoteEvent;
 import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacket;
@@ -23,6 +24,10 @@ public class ImportMusicPacketHandler implements ClientPlayNetworking.PlayPayloa
     private static void processMessage(ImportMusicPacket msg, LocalPlayer player) {
         String filename = msg.name() + ".sheet";
         String filepath = "music_sheets/" + filename;
+        if (!CommandExport.isValidSheetName(msg.name())) {
+            player.displayClientMessage(Component.translatable("xercamusic.import.fail.4", filepath).withStyle(ChatFormatting.RED), false);
+            return;
+        }
         try {
             CompoundTag tag = NbtIo.read(Path.of(filepath));
             if (tag == null) {
@@ -47,11 +52,12 @@ public class ImportMusicPacketHandler implements ClientPlayNetworking.PlayPayloa
             int partsCount = (int) Math.ceil((double) notes.size() / (double) MAX_NOTES_IN_PACKET);
             tag.remove(KEY_NOTES);
             ImportMusicSendPacket pack = ImportMusicSendPacket.create(tag);
-            NotesPartAckFromServerPacketHandler.addCallback(e.id, () -> sendToServer(pack));
             for (int i = 0; i < partsCount; i++) {
                 SendNotesPartToServerPacket partPack = new SendNotesPartToServerPacket(e.id, partsCount, i, notes.subList(i * MAX_NOTES_IN_PACKET, Math.min((i + 1) * MAX_NOTES_IN_PACKET, notes.size())));
                 sendToServer(partPack);
             }
+            // The server handles a player's packets in order, so the import finds its parts without waiting
+            sendToServer(pack);
         }
     }
 

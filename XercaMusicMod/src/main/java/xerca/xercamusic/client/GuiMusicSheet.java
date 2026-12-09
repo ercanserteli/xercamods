@@ -7,6 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -15,6 +16,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -28,13 +30,14 @@ import xerca.xercamusic.common.*;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
-import xerca.xercamusic.common.packets.clientbound.NotesPartAckFromServerPacketHandler;
 import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacket;
 import xerca.xercamusic.common.packets.serverbound.MusicUpdatePacket;
 import xerca.xercamusic.common.packets.serverbound.SendNotesPartToServerPacket;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static xerca.xercamusic.client.ModClient.sendToServer;
 import static xerca.xercamusic.common.Mod.MAX_NOTES_IN_PACKET;
@@ -85,14 +88,19 @@ public class GuiMusicSheet extends Screen {
     // Holds the vibrato that every note placed with the brush is given
     static final NoteEvent brushEffect = new NoteEvent();
     private final Player editingPlayer;
-    private final NoteSound[] notePlaySounds;
+    private final @Nullable NoteSound[] notePlaySounds;
     final ArrayList<NoteEvent> recordingNotes = new ArrayList<>();
     private final boolean[] buttonPushStates = new boolean[IItemInstrument.TOTAL_NOTES];
     private final UUID id;
+    // Whether the sheet was blank when opened, so it has no identity unless something is composed on it
+    private final boolean newSheet;
     final MusicUpdatePacket.FieldFlag dirtyFlag = new MusicUpdatePacket.FieldFlag();
-    record UndoState(ArrayList<NoteEvent> notes, ArrayList<VolumeMarker> volumeMarkers) {}
+    // bps is the tempo to restore with the notes, or 0 when the edit left the tempo alone
+    record UndoState(ArrayList<NoteEvent> notes, ArrayList<VolumeMarker> volumeMarkers, byte bps) {}
     final Deque<UndoState> undoStack = new ArrayDeque<>(MAX_UNDO_LENGTH);
+    final Deque<UndoState> redoStack = new ArrayDeque<>(MAX_UNDO_LENGTH);
     private final ArrayList<ArrayList<NoteEvent>> neighborNotes = new ArrayList<>();
+    private final ArrayList<List<VolumeMarker>> neighborMarkers = new ArrayList<>();
     private final ArrayList<Float> neighborVolumes = new ArrayList<>();
     private final ArrayList<Integer> neighborPreviewNextNoteIDs = new ArrayList<>();
     private final ArrayList<Integer> neighborPrevInstruments = new ArrayList<>();
@@ -114,7 +122,7 @@ public class GuiMusicSheet extends Screen {
     private int oldPreRecordBeat;
     int editCursor;
     int editCursorEnd;
-    int selectionStart; // where the first right click happened when selecting
+    int selectionStart; // the beat where the selection drag began
     int tickCount;
     String noteTitle = "";
     private @Nullable Button bpmUp;
@@ -130,6 +138,9 @@ public class GuiMusicSheet extends Screen {
     private @Nullable Button buttonResetZoom;
     private @Nullable Button buttonZoomIn;
     private @Nullable Button buttonZoomOut;
+    private @Nullable Button buttonControls;
+    // Set while the controls screen is shown over this sheet, which stays open beneath it
+    private boolean controlsOpen;
     private @Nullable BetterSlider sliderTime;
     private @Nullable BetterSlider sliderSheetVolume;
     private @Nullable BetterSlider sliderNoteVolume;
@@ -143,7 +154,7 @@ public class GuiMusicSheet extends Screen {
     private @Nullable ChangeableImageButton buttonPreview;
     private @Nullable ChangeableImageButton buttonRecord;
     private @Nullable ChangeableImageButton buttonHideNeighbors;
-    private InstrumentItemButton buttonLockPrevIns;
+    private @Nullable InstrumentItemButton buttonLockPrevIns;
     private boolean neighborsHidden;
     private boolean prevInsLocked;
     boolean selfSigned;
@@ -156,7 +167,6 @@ public class GuiMusicSheet extends Screen {
     int previewInstrument = -1;
     private long lastMillis;
     private long cumMillis;
-    private int previewNextNoteID;
     @Nullable NoteEvent currentlyAddedNote;
     @Nullable VolumeMarker currentlyAddedMarker;  // For crescendo/decrescendo being placed
     short markerStartTime;  // Starting time when creating a volume marker
@@ -196,6 +206,8 @@ public class GuiMusicSheet extends Screen {
          "note.helpMouse1a", "note.helpMouse1b",
          "note.helpMouse2a", "note.helpMouse2b",
          "note.helpMouse3a", "note.helpMouse3b",
+         "note.helpMouse7a", "note.helpMouse7b",
+         "note.helpMouse8a", "note.helpMouse8b",
          "note.helpMouse4a", "note.helpMouse4b",
          "note.helpMouse5a", "note.helpMouse5b",
          "note.helpMouse6a", "note.helpMouse6b"},
@@ -204,7 +216,6 @@ public class GuiMusicSheet extends Screen {
          "note.helpNav2a", "note.helpNav2b",
          "note.helpNav3a", "note.helpNav3b",
          "note.helpNav4a", "note.helpNav4b",
-         "note.helpNav5a", "note.helpNav5b",
          "note.helpNav6a", "note.helpNav6b",
          "note.helpNav7a", "note.helpNav7b"},
         {"note.helpSection.playback",
@@ -215,13 +226,14 @@ public class GuiMusicSheet extends Screen {
          "note.helpEdit1a", "note.helpEdit1b",
          "note.helpEdit2a", "note.helpEdit2b",
          "note.helpEdit3a", "note.helpEdit3b",
-         "note.helpEdit4a", "note.helpEdit4b",
-         "note.helpEdit10a", "note.helpEdit10b",
+         "note.helpEdit11a", "note.helpEdit11b",
+         "note.helpEdit12a", "note.helpEdit12b",
          "note.helpEdit5a", "note.helpEdit5b",
          "note.helpEdit6a", "note.helpEdit6b",
          "note.helpEdit7a", "note.helpEdit7b",
          "note.helpEdit8a", "note.helpEdit8b",
-         "note.helpEdit9a", "note.helpEdit9b"},
+         "note.helpEdit9a", "note.helpEdit9b",
+         "note.helpEdit13a", "note.helpEdit13b"},
         {"note.helpSection.effects",
          "note.helpFx1a", "note.helpFx1b",
          "note.helpFx2a", "note.helpFx2b",
@@ -240,8 +252,10 @@ public class GuiMusicSheet extends Screen {
     byte rectSelectNoteStart;        // The note where rect selection started (for drag direction)
 
     // Track currently playing sounds for dynamic volume updates during preview
-    private record PreviewActiveSound(NoteSound sound, NoteEvent event, VolumeMarker marker) {}
+    private record PreviewActiveSound(NoteSound sound, NoteEvent event, VolumeMarker marker, float sheetVolume) {}
     private final ArrayList<PreviewActiveSound> previewActiveSounds = new ArrayList<>();
+    // Every note the preview started, so stopping it silences the ones still sounding
+    private final ArrayList<NoteSound> previewSounds = new ArrayList<>();
     private final SheetInputHandler inputHandler;
 
     GuiMusicSheet(Player player, ItemStack sheet, Component title) {
@@ -260,18 +274,10 @@ public class GuiMusicSheet extends Screen {
             }
 
             this.lengthBeats = (short) (int) sheet.getOrDefault(Items.SHEET_LENGTH, 0);
-            this.bps = sheet.getOrDefault(Items.SHEET_BPS, (byte) 8);
-            this.volume = sheet.getOrDefault(Items.SHEET_VOLUME, 1.f);
             this.generation = sheet.getOrDefault(Items.SHEET_GENERATION, 0);
             this.isSigned = generation > 0;
             this.noteTitle = sheet.getOrDefault(Items.SHEET_TITLE, "");
             String authorName = sheet.getOrDefault(Items.SHEET_AUTHOR, "");
-            this.prevInsLocked = sheet.getOrDefault(Items.SHEET_PREV_INSTRUMENT_LOCKED, false);
-            Byte prevIns = sheet.get(Items.SHEET_PREV_INSTRUMENT);
-            if (prevIns != null) {
-                this.previewInstrument = prevIns;
-            }
-            this.highlightInterval = sheet.getOrDefault(Items.SHEET_HIGHLIGHT_INTERVAL, (byte) 12);
 
             if (authorName.equals(player.getName().getString())) {
                 this.selfSigned = true;
@@ -284,9 +290,20 @@ public class GuiMusicSheet extends Screen {
             dirtyFlag.hasVersion = true;
         }
 
+        // Read for blank sheets too, which can have settings saved on them before they have notes
+        this.bps = sheet.getOrDefault(Items.SHEET_BPS, (byte) 8);
+        this.volume = sheet.getOrDefault(Items.SHEET_VOLUME, 1.f);
+        this.prevInsLocked = sheet.getOrDefault(Items.SHEET_PREV_INSTRUMENT_LOCKED, false);
+        Byte prevIns = sheet.get(Items.SHEET_PREV_INSTRUMENT);
+        if (prevIns != null) {
+            this.previewInstrument = prevIns;
+        }
+        this.highlightInterval = sheet.getOrDefault(Items.SHEET_HIGHLIGHT_INTERVAL, (byte) 12);
+
         this.id = sheetId;
-        // Only rewrite notes on sheets this player may edit, otherwise closing a signed sheet would resend it
-        if ((!isSigned || selfSigned || generation > 1) && sanitizeLoadedNotes()) {
+        this.newSheet = dirtyFlag.hasId;
+        // Only rewrite notes on unsigned sheets, since signed music is shared by every copy and stays as it was signed
+        if (!isSigned && sanitizeLoadedNotes()) {
             updateLength(false);
         }
         if (this.notes.isEmpty()) {
@@ -425,7 +442,6 @@ public class GuiMusicSheet extends Screen {
             if (recording) {
                 NoteEvent newNote = new NoteEvent((byte) note, (short) Math.max(0, previewCursor - 1), volume, (byte) 1);
                 addRecordingNote(newNote);
-                previewNextNoteID++;
                 dirtyFlag.hasNotes = true;
                 dirtyFlag.hasLength = true;
             }
@@ -435,8 +451,9 @@ public class GuiMusicSheet extends Screen {
     void endSound(int noteId) {
         if (noteId >= 0 && noteId < buttonPushStates.length && buttonPushStates[noteId]) {
             buttonPushStates[noteId] = false;
-            if (notePlaySounds[noteId] != null) {
-                notePlaySounds[noteId].stopSound();
+            NoteSound sound = notePlaySounds[noteId];
+            if (sound != null) {
+                sound.stopSound();
                 notePlaySounds[noteId] = null;
             }
             if (recording) {
@@ -467,6 +484,7 @@ public class GuiMusicSheet extends Screen {
                         MusicManager.MusicData data = MusicManagerClient.getMusicData(uuid, ver);
                         if (data != null) {
                             neighborNotes.add(new ArrayList<>(data.notes()));
+                            neighborMarkers.add(data.volumeMarkers() != null ? List.copyOf(data.volumeMarkers()) : List.of());
                             neighborPrevInstruments.add(ItemMusicSheet.getPrevInstrument(neighbor));
                             neighborPreviewNextNoteIDs.add(-1);
                             neighborVolumes.add(ItemMusicSheet.getVolume(neighbor));
@@ -540,20 +558,21 @@ public class GuiMusicSheet extends Screen {
                     int index = getCurrentOffhandInsIndex();
                     if (index != previewInstrument) {
                         previewInstrument = index;
-                        this.buttonLockPrevIns.setInstrument(previewInstrument);
+                        requireWidget(this.buttonLockPrevIns, "buttonLockPrevIns").setInstrument(previewInstrument);
                         dirtyFlag.hasPrevIns = true;
                     }
                 }
             }
         }));
-        this.buttonLockPrevIns.setInstrument(previewInstrument);
+        requireWidget(this.buttonLockPrevIns, "buttonLockPrevIns").setInstrument(previewInstrument);
 
         this.bpmUp = this.addRenderableWidget(Button.builder(Component.translatable("note.upButton"), button -> {
             if (!isSigned || selfSigned || generation > 1) {
-                if (minecraft != null && minecraft.hasShiftDown()) {
+                // Stretching rewrites the notes, which a signed sheet shares with all its copies, so it only changes their tempo
+                if (!isSigned && minecraft != null && minecraft.hasShiftDown()) {
                     int mult = minecraft.hasControlDown() ? 3 : 2;
-                    if (bps * mult <= 50) {
-                        pushUndo();
+                    if (bps * mult <= 50 && fitsAfterStretch(mult)) {
+                        pushUndo(bps);
 
                         bps *= (byte) mult;
                         dirtyFlag.hasBps = true;
@@ -565,13 +584,19 @@ public class GuiMusicSheet extends Screen {
                             note.time *= (short) mult;
                             note.length = (byte) Math.clamp((long) note.length * mult, 0, MAX_NOTE_LENGTH);
                         }
+                        for (VolumeMarker marker : volumeMarkers) {
+                            marker.startTime *= (short) mult;
+                            marker.endTime *= (short) mult;
+                        }
                         updateLength();
                     }
                 } else {
                     if (bps < 50) {
                         bps++;
                         dirtyFlag.hasBps = true;
-                        cumMillis *= (long) ((float) (bps - 1) / (float) bps);
+                        // A plain tempo change skips the undo stack, so a redo would overwrite it
+                        redoStack.clear();
+                        cumMillis = (long) (cumMillis * (float) (bps - 1) / bps);
                     }
                 }
                 bpm = 60 * bps;
@@ -579,10 +604,10 @@ public class GuiMusicSheet extends Screen {
         }).bounds(noteImageLeftX + BPM_BUT_X, noteImageY + BPM_BUT_Y, BPM_BUT_W, BPM_BUT_H).build());
         this.bpmDown = this.addRenderableWidget(Button.builder(Component.translatable("note.downButton"), button -> {
             if (!isSigned || selfSigned || generation > 1) {
-                if (minecraft != null && minecraft.hasShiftDown()) {
+                if (!isSigned && minecraft != null && minecraft.hasShiftDown()) {
                     float mult = minecraft.hasControlDown() ? 0.33f : 0.5f;
                     if (Math.round(bps * mult) >= 1) {
-                        pushUndo();
+                        pushUndo(bps);
 
                         bps = (byte) Math.round(bps * mult);
                         dirtyFlag.hasBps = true;
@@ -594,6 +619,12 @@ public class GuiMusicSheet extends Screen {
                             note.time = (short) Math.round(note.time * mult);
                             note.length = (byte) Math.max(Math.round(note.length * mult), 1);
                         }
+                        // Rounding keeps markers in order, so they cannot overlap, but a short one can vanish
+                        for (VolumeMarker marker : volumeMarkers) {
+                            marker.startTime = (short) Math.round(marker.startTime * mult);
+                            marker.endTime = (short) Math.round(marker.endTime * mult);
+                        }
+                        volumeMarkers.removeIf(marker -> !marker.isValid());
                         updateLength();
                         NoteEvent.removeDuplicates(notes);
                     }
@@ -601,7 +632,8 @@ public class GuiMusicSheet extends Screen {
                     if (bps > 1) {
                         bps--;
                         dirtyFlag.hasBps = true;
-                        cumMillis *= (long) ((float) (bps + 1) / (float) bps);
+                        redoStack.clear();
+                        cumMillis = (long) (cumMillis * (float) (bps + 1) / bps);
                     }
                 }
                 bpm = 60 * bps;
@@ -664,7 +696,7 @@ public class GuiMusicSheet extends Screen {
         }).bounds(noteImageLeftX + HL_BUT_X + 44, noteImageY + HL_BUT_Y, BPM_BUT_W, BPM_BUT_H).build());
 
         // Rendered by render() after every other widget, so the edit boxes stay on top.
-        this.noteEditBox = this.addWidget(new NoteEditBox(0, 0, 104, 67, Component.empty()));
+        this.noteEditBox = this.addWidget(new NoteEditBox(0, 0, 104, 79, Component.empty()));
         this.markerEditBox = this.addWidget(new MarkerEditBox(0, 0, 90, 75, Component.empty()));
         this.brushEffectBox = this.addWidget(new BrushEffectBox());
         this.selectionEditBox = this.addWidget(new SelectionEditBox());
@@ -675,22 +707,27 @@ public class GuiMusicSheet extends Screen {
 
         this.buttonHelp = this.addRenderableWidget(Button.builder(Component.literal("?"), button -> toggleHelp()).
                 bounds(noteImageLeftX + NOTE_REGION_RIGHT + 30, noteImageY + BPM_BUT_Y, 20, 20).build());
+        this.buttonControls = this.addRenderableWidget(new ControlsButton(
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 22, button -> openControls()));
         this.buttonResetZoom = this.addRenderableWidget(new ZoomResetButton(
-                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 22, button -> resetZoom()));
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 40, button -> resetZoom()));
         this.buttonZoomIn = this.addRenderableWidget(new ZoomStepButton(
-                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 40, true, button -> changeZoom(1)));
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 58, true, button -> changeZoom(1)));
         this.buttonZoomOut = this.addRenderableWidget(new ZoomStepButton(
-                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 58, false, button -> changeZoom(-1)));
+                noteImageLeftX + NOTE_REGION_RIGHT + 32, noteImageY + BPM_BUT_Y + 76, false, button -> changeZoom(-1)));
 
         updateButtons();
 
         updateLength();
+        // The rebuilt slider starts at the left, so it is moved back to where the sheet was scrolled
+        setSliderPos(sliderPosition);
     }
 
     void previewButton() {
         if (!previewing) {
             startPreview();
         } else {
+            silencePreview();
             stopPreview();
         }
     }
@@ -729,6 +766,7 @@ public class GuiMusicSheet extends Screen {
         var buttonResetZoom = requireWidget(this.buttonResetZoom, "buttonResetZoom");
         var buttonZoomIn = requireWidget(this.buttonZoomIn, "buttonZoomIn");
         var buttonZoomOut = requireWidget(this.buttonZoomOut, "buttonZoomOut");
+        var buttonControls = requireWidget(this.buttonControls, "buttonControls");
         var buttonHideNeighbors = requireWidget(this.buttonHideNeighbors, "buttonHideNeighbors");
         var buttonRecord = requireWidget(this.buttonRecord, "buttonRecord");
 
@@ -740,7 +778,7 @@ public class GuiMusicSheet extends Screen {
             buttonSign.active = !this.helpOn && notRecording;
             buttonCancel.visible = this.gettingSigned;
             buttonFinalize.visible = this.gettingSigned;
-            buttonFinalize.active = !this.noteTitle.trim().isEmpty();
+            buttonFinalize.active = !this.noteTitle.isBlank();
         }
         bpmDown.visible = bpmUp.visible = showNormal && editable;
         bpmDown.active = bpmUp.active = notRecording;
@@ -777,10 +815,21 @@ public class GuiMusicSheet extends Screen {
         buttonZoomIn.visible = buttonZoomOut.visible = buttonResetZoom.visible;
         buttonZoomIn.active = buttonZoomIn.visible && notRecording && zoomLevel < MAX_ZOOM_LEVEL;
         buttonZoomOut.active = buttonZoomOut.visible && notRecording && zoomLevel > 0;
+        buttonControls.visible = buttonHelp.visible;
+        buttonControls.active = buttonControls.visible && notRecording;
         buttonHideNeighbors.visible = showNormal && !this.neighborNotes.isEmpty();
         buttonHideNeighbors.active = notRecording;
         buttonRecord.visible = showNormal && !this.isSigned;
-        buttonRecord.active = this.recording || this.preRecording || !this.previewing;
+        buttonRecord.active = buttonRecord.visible && (this.recording || this.preRecording || !this.previewing);
+    }
+
+    // Enters glissando placement with the source note already picked, awaiting its target points
+    void startGlissandoFrom(NoteEvent source) {
+        glissandoMode = true;
+        glissandoSourceNote = source;
+        glissandoPendingWaypoints = new ArrayList<>();
+        glissandoPendingPositions = new ArrayList<>();
+        updateButtons();
     }
 
     boolean isEditBoxUnderMouse(double mouseX, double mouseY) {
@@ -866,6 +915,25 @@ public class GuiMusicSheet extends Screen {
 
     boolean isOverSelectionMoveHandle(double mouseX, double mouseY) {
         return requireWidget(buttonMoveSelection, "buttonMoveSelection").isMouseOver(mouseX, mouseY);
+    }
+
+    // The sheet is not saved and closed while the controls screen is over it, only once that screen goes
+    void openControls() {
+        if (previewing) {
+            silencePreview();
+            stopPreview();
+        }
+        inputHandler.releaseHeldKeys();
+        controlsOpen = true;
+        minecraft.setScreen(new MusicControlsScreen(this, () -> {
+            controlsOpen = false;
+            removed();
+        }, Stream.<Bindable>concat(MusicControl.SHEET_CONTROLS.stream(), NoteKey.SHEET.stream()).toList()));
+    }
+
+    @Override
+    public void added() {
+        controlsOpen = false;
     }
 
     void toggleHelp() {
@@ -1035,10 +1103,10 @@ public class GuiMusicSheet extends Screen {
     }
 
     @Nullable NoteSound playSound(NoteEvent event, int previewInstrument) {
-        return playSound(event, previewInstrument, volume);
+        return playSound(event, previewInstrument, volume, volumeMarkers);
     }
 
-    private @Nullable NoteSound playSound(NoteEvent event, int previewInstrument, float sheetVolume) {
+    private @Nullable NoteSound playSound(NoteEvent event, int previewInstrument, float sheetVolume, List<VolumeMarker> markers) {
         if (event.note < IItemInstrument.MIN_NOTE || event.note > IItemInstrument.MAX_NOTE) {
             Mod.LOGGER.warn("Note is invalid: {}", event.note);
             return null;
@@ -1057,7 +1125,7 @@ public class GuiMusicSheet extends Screen {
 
         // Check if any volume marker fully contains this note
         float noteVolume = event.floatVolume();
-        for (VolumeMarker marker : volumeMarkers) {
+        for (VolumeMarker marker : markers) {
             if (marker.fullyContains(event.time, event.length, event.note)) {
                 noteVolume = marker.getVolumeAt(event.time);
                 break;  // First matching marker wins
@@ -1086,48 +1154,68 @@ public class GuiMusicSheet extends Screen {
         return Math.max(1, Math.round(beats * 20.0f / bps));
     }
 
+    // The first note starting at or after time, found by time since notes can be added or removed while previewing
+    private int firstNoteFrom(int time) {
+        int lo = 0;
+        int hi = notes.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (notes.get(mid).time < time) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+
     private void playPreviewSound(int curStart, int curEnd) {
-        if (previewNextNoteID < notes.size()) {
-            NoteEvent event = notes.get(previewNextNoteID);
-            while (event.time >= curStart && event.time < curEnd) {
-                if(!recordingNotes.contains(event)){
-                    NoteSound sound = playSound(event, previewInstrument);
-                    // Track sustained notes inside volume markers for dynamic volume
-                    if (sound != null && event.length > 1) {
-                        for (VolumeMarker marker : volumeMarkers) {
-                            if (marker.fullyContains(event.time, event.length, event.note)) {
-                                previewActiveSounds.add(new PreviewActiveSound(sound, event, marker));
-                                break;
-                            }
-                        }
-                    }
-                }
-                previewNextNoteID++;
-                if (previewNextNoteID >= notes.size()) {
-                    break;
-                }
-                event = notes.get(previewNextNoteID);
+        for (int i = firstNoteFrom(curStart); i < notes.size() && notes.get(i).time < curEnd; i++) {
+            NoteEvent event = notes.get(i);
+            if(!recordingNotes.contains(event)){
+                trackPreviewSound(playSound(event, previewInstrument), event, volumeMarkers, volume);
             }
         }
 
-        // Play neighbors too
-        if (!neighborsHidden) {
-            for (int i = 0; i < neighborNotes.size(); i++) {
-                ArrayList<NoteEvent> nn = neighborNotes.get(i);
-                int nPrevNoteID = neighborPreviewNextNoteIDs.get(i);
-                if (nPrevNoteID >= 0 && nPrevNoteID < nn.size()) {
-                    NoteEvent n = nn.get(nPrevNoteID);
-                    int ins = neighborPrevInstruments.get(i);
-                    while (n.time >= curStart && n.time < curEnd) {
-                        playSound(n, ins, neighborVolumes.get(i));
-                        nPrevNoteID++;
-                        if (nPrevNoteID >= nn.size()) {
-                            break;
-                        }
-                        n = nn.get(nPrevNoteID);
-                    }
-                    neighborPreviewNextNoteIDs.set(i, nPrevNoteID);
+        // Play neighbors too; hidden ones still advance, so showing them again resumes at the current beat
+        for (int i = 0; i < neighborNotes.size(); i++) {
+            ArrayList<NoteEvent> nn = neighborNotes.get(i);
+            int next = neighborPreviewNextNoteIDs.get(i);
+            if (next < 0) {
+                continue;
+            }
+            int ins = neighborPrevInstruments.get(i);
+            while (next < nn.size() && nn.get(next).time < curEnd) {
+                NoteEvent n = nn.get(next);
+                if (!neighborsHidden && n.time >= curStart) {
+                    trackPreviewSound(playSound(n, ins, neighborVolumes.get(i), neighborMarkers.get(i)), n, neighborMarkers.get(i), neighborVolumes.get(i));
                 }
+                next++;
+            }
+            neighborPreviewNextNoteIDs.set(i, next);
+        }
+    }
+
+    // Keeps the sound so stopping the preview can end it, and lets a sustained note under a marker follow its volume
+    private void trackPreviewSound(@Nullable NoteSound sound, NoteEvent event, List<VolumeMarker> markers, float sheetVolume) {
+        if (sound == null) {
+            return;
+        }
+        SoundManager soundManager = Minecraft.getInstance().getSoundManager();
+        previewSounds.removeIf(previewSound -> previewSound.isStopped() || !soundManager.isActive(previewSound));
+        previewSounds.add(sound);
+        if (event.length > 1) {
+            for (VolumeMarker marker : markers) {
+                if (marker.fullyContains(event.time, event.length, event.note)) {
+                    previewActiveSounds.add(new PreviewActiveSound(sound, event, marker, sheetVolume));
+                    break;
+                }
+            }
+        }
+    }
+
+    // Stopping a preview by hand silences it, while one that reaches its end lets its last notes ring out
+    private void silencePreview() {
+        for (NoteSound sound : previewSounds) {
+            if (!sound.isStopped()) {
+                sound.stopSound();
             }
         }
     }
@@ -1171,6 +1259,10 @@ public class GuiMusicSheet extends Screen {
     }
 
     public void midiControlCommand(MidiControl controlType) {
+        // Playback only advances while the sheet is drawn, so the hidden sheet beneath the controls screen ignores the controller
+        if (controlsOpen) {
+            return;
+        }
         boolean canEditCursor = !previewing && !recording && !preRecording;
         switch (controlType) {
             case BEGINNING -> {
@@ -1184,8 +1276,8 @@ public class GuiMusicSheet extends Screen {
             }
             case END -> {
                 if (canEditCursor) {
-                    editCursor = lengthBeats - 1;
-                    editCursorEnd = lengthBeats - 1;
+                    editCursor = Math.max(0, lengthBeats - 1);
+                    editCursorEnd = editCursor;
                     if (!inScreen(editCursor)) {
                         setSliderPos(editCursor);
                     }
@@ -1195,6 +1287,7 @@ public class GuiMusicSheet extends Screen {
                 if (recording || preRecording) {
                     stopRecording();
                 } else if (previewing) {
+                    silencePreview();
                     stopPreview();
                 }
             }
@@ -1204,6 +1297,7 @@ public class GuiMusicSheet extends Screen {
                 }
             }
             case RECORD -> {
+                // Inactive while hidden, so a controller cannot record into a signed sheet
                 if (requireWidget(buttonRecord, "buttonRecord").active) {
                     recordButton();
                 }
@@ -1249,23 +1343,35 @@ public class GuiMusicSheet extends Screen {
                 previewCursor = previewCursorStart + currentBeat;
 
                 if (previewCursor > sliderPosition + beatsInScreen() - 12 && (lengthBeats > sliderPosition + beatsInScreen() || recording)) {
-                    setSliderPos(previewCursor - 24);
+                    // Zoomed in, the grid can show fewer beats than the usual lead, which would leave the cursor off screen
+                    setSliderPos(previewCursor - Math.min(24, beatsInScreen() / 2));
                 }
 
                 if (oldPreviewCursor != previewCursor) {
                     if (!recording && (previewCursor > lengthBeats || (editCursorEnd != editCursor && previewCursor > editCursorEnd + 1))) {
+                        // A slow frame can cross the last notes and the end at once, so those notes still play
+                        int previewEnd = editCursorEnd != editCursor ? Math.min(lengthBeats, editCursorEnd + 1) : lengthBeats;
+                        if (oldPreviewCursor < previewEnd) {
+                            playPreviewSound(oldPreviewCursor, previewEnd);
+                        }
                         stopPreview();
                     } else {
                         previewStarted = true;
                         playPreviewSound(oldPreviewCursor, previewCursor);
-                        updatePreviewActiveSounds(previewCursor);
+                        // The frame played up to the beat before the cursor, which the volumes follow
+                        updatePreviewActiveSounds(previewCursor - 1);
                     }
 
                     if (recording) {
                         for (NoteEvent note : recordingNotes) {
                             if (previewCursor - note.time > 1) {
-                                note.length = (byte) Math.min(note.length + previewCursor - oldPreviewCursor, MAX_NOTE_LENGTH);
+                                int maxLength = Math.min(MAX_NOTE_LENGTH, MAX_LENGTH_BEATS - note.time);
+                                note.length = (byte) Math.min(note.length + previewCursor - oldPreviewCursor, maxLength);
                             }
+                        }
+                        // Nothing can be recorded past the sheet's last beat
+                        if (previewCursor >= MAX_LENGTH_BEATS) {
+                            stopRecording();
                         }
                     }
                 }
@@ -1487,7 +1593,7 @@ public class GuiMusicSheet extends Screen {
                     if (query.isEmpty() && s != selectedHelpSection) {
                         continue;
                     }
-                    if (query.isEmpty() || (I18n.get(section[i]) + " " + I18n.get(section[i + 1])).toLowerCase(Locale.ROOT).contains(query)) {
+                    if (query.isEmpty() || (helpKeyText(section[i]) + " " + I18n.get(section[i + 1])).toLowerCase(Locale.ROOT).contains(query)) {
                         sectionHasMatches[s] = true;
                         matchingEntries++;
                     }
@@ -1512,7 +1618,7 @@ public class GuiMusicSheet extends Screen {
                 guiGraphics.drawString(font, "§l" + I18n.get(section[0]), contentX, cy, 0xFFFFCC00, false);
                 cy += 18;
                 for (int i = 1; i < section.length; i += 2) {
-                    String key = I18n.get(section[i]);
+                    String key = helpKeyText(section[i]);
                     String desc = I18n.get(section[i + 1]);
                     if (!query.isEmpty() && !(key + " " + desc).toLowerCase(Locale.ROOT).contains(query)) continue;
                     drawHelpLine(guiGraphics, contentX, cy, key, desc);
@@ -1675,6 +1781,49 @@ public class GuiMusicSheet extends Screen {
         return parts;
     }
 
+    // The keys of rebindable controls show their current bindings
+    private static String helpKeyText(String key) {
+        return switch (key) {
+            case "note.helpMouse1a", "note.helpMouse2a" -> MusicControl.names(true, MusicControl.EDIT_NOTES);
+            case "note.helpMouse3a" -> MusicControl.names(true, MusicControl.RECT_SELECT);
+            case "note.helpMouse4a", "note.helpFx4a" -> MusicControl.names(true, MusicControl.PAN);
+            case "note.helpMouse5a" -> MusicControl.names(false, MusicControl.EDIT_NOTES);
+            case "note.helpMouse6a" -> MusicControl.names(false, MusicControl.COPY_NOTE);
+            case "note.helpMouse7a" -> MusicControl.names(false, MusicControl.RECT_SELECT);
+            case "note.helpMouse8a" -> MusicControl.names(false, MusicControl.RANGE_SELECT);
+            case "note.helpNav3a" -> MusicControl.names(false, MusicControl.CURSOR_LEFT, MusicControl.CURSOR_RIGHT);
+            case "note.helpNav4a", "note.helpEdit11a" -> MusicControl.names(false, MusicControl.OCTAVE_DOWN, MusicControl.OCTAVE_UP);
+            case "note.helpNav7a" -> MusicControl.names(false, MusicControl.PAN);
+            case "note.helpPlay1a" -> MusicControl.names(false, MusicControl.PREVIEW);
+            case "note.helpPlay2a" -> MusicControl.names(false, MusicControl.RECORD);
+            case "note.helpPlay3a" -> noteKeysText();
+            case "note.helpMisc1a" -> MusicControl.names(false, MusicControl.HELP, MusicControl.HELP_ALT);
+            case "note.helpEdit1a" -> MusicControl.names(false, MusicControl.INSERT_SPACE);
+            case "note.helpEdit2a" -> MusicControl.names(false, MusicControl.DELETE);
+            case "note.helpEdit3a" -> MusicControl.names(false, MusicControl.BACKSPACE);
+            case "note.helpEdit5a" -> MusicControl.names(false, MusicControl.SELECT_ALL);
+            case "note.helpEdit6a" -> MusicControl.names(false, MusicControl.COPY);
+            case "note.helpEdit7a" -> MusicControl.names(false, MusicControl.PASTE);
+            case "note.helpEdit8a" -> MusicControl.names(false, MusicControl.PASTE_OVERLAY);
+            case "note.helpEdit9a" -> MusicControl.names(false, MusicControl.UNDO);
+            case "note.helpEdit12a" -> MusicControl.names(false, MusicControl.SEMITONE_DOWN, MusicControl.SEMITONE_UP);
+            case "note.helpEdit13a" -> MusicControl.names(false, MusicControl.REDO, MusicControl.REDO_ALT);
+            case "note.helpFx1a" -> MusicControl.names(false, MusicControl.CRESCENDO);
+            case "note.helpFx2a" -> MusicControl.names(false, MusicControl.DECRESCENDO);
+            case "note.helpFx3a" -> MusicControl.names(false, MusicControl.GLISSANDO);
+            default -> I18n.get(key);
+        };
+    }
+
+    // The default note keys read as a range, and rebound ones are each listed so the help shows and finds them
+    private static String noteKeysText() {
+        if (NoteKey.SHEET.stream().allMatch(key -> key.binding().equals(key.defaultBinding()))) {
+            return NoteKey.SHEET.getFirst().binding().displayName(false).getString() + "-" + NoteKey.SHEET.getLast().binding().displayName(false).getString();
+        }
+        return NoteKey.SHEET.stream().map(NoteKey::binding).filter(binding -> !binding.isUnbound())
+                .map(binding -> binding.displayName(false).getString()).collect(Collectors.joining(" "));
+    }
+
     private void drawHelpLine(GuiGraphics guiGraphics, int x, int y, String key, String desc) {
         guiGraphics.drawString(font, key + ": ", x, y, 0xFFDDDD44, false);
         guiGraphics.drawString(font, desc, x + font.width(key + ": "), y, 0xFFCCCCCC, false);
@@ -1706,6 +1855,10 @@ public class GuiMusicSheet extends Screen {
                 // Clamp to note region bounds
                 y1 = Math.max(y1, noteImageY + NOTE_REGION_TOP);
                 y2 = Math.min(y2, noteImageY + NOTE_REGION_BOTTOM);
+                if (y2 <= y1) {
+                    // Every selected pitch is scrolled out of view
+                    return;
+                }
             } else {
                 y1 = noteImageY + NOTE_REGION_TOP;
                 y2 = noteImageY + NOTE_REGION_BOTTOM;
@@ -1722,7 +1875,7 @@ public class GuiMusicSheet extends Screen {
     // Note body colour by volume, without alpha: green when quiet, through yellow, to red when loud
     static int noteFillRgb(byte volume) {
         int red = volume >= 64 ? 255 : volume * 4;
-        int green = volume < 64 ? 255 : 255 - volume * 4;
+        int green = volume < 64 ? 255 : 255 - (volume - 64) * 4;
         return red << 16 | green << 8;
     }
 
@@ -1981,16 +2134,14 @@ public class GuiMusicSheet extends Screen {
     }
 
     private void setNeighborNextNodeIDs() {
-        if (!neighborsHidden) {
-            for (int i = 0; i < neighborNotes.size(); i++) {
-                ArrayList<NoteEvent> nn = neighborNotes.get(i);
-                for (int j = 0; j < nn.size(); j++) {
-                    if (nn.get(j).time >= previewCursor) {
-                        neighborPreviewNextNoteIDs.set(i, j);
-                        break;
-                    }
-                }
+        // Set even for hidden neighbors, which can be shown again during the preview
+        for (int i = 0; i < neighborNotes.size(); i++) {
+            ArrayList<NoteEvent> nn = neighborNotes.get(i);
+            int next = 0;
+            while (next < nn.size() && nn.get(next).time < previewCursor) {
+                next++;
             }
+            neighborPreviewNextNoteIDs.set(i, next);
         }
 
         this.previewCursorStart = editCursor;
@@ -1999,16 +2150,8 @@ public class GuiMusicSheet extends Screen {
 
     void startPreview() {
         this.previewCursor = editCursor;
-        boolean noteFound = false;
-        for (int i = 0; i < notes.size(); i++) {
-            if (notes.get(i).time >= previewCursor) {
-                previewNextNoteID = i;
-                noteFound = true;
-                break;
-            }
-        }
         // Only start preview if you find a note to play next
-        if (noteFound) {
+        if (firstNoteFrom(previewCursor) < notes.size()) {
             setNeighborNextNodeIDs();
             this.previewing = true;
             this.cumMillis = 0;
@@ -2025,12 +2168,6 @@ public class GuiMusicSheet extends Screen {
     void startPreRecording() {
         preRecording = true;
         this.previewCursor = editCursor;
-        for (int i = 0; i < notes.size(); i++) {
-            if (notes.get(i).time >= previewCursor) {
-                previewNextNoteID = i;
-                break;
-            }
-        }
         setNeighborNextNodeIDs();
         this.cumMillis = 0;
         this.oldPreRecordBeat = 0;
@@ -2044,6 +2181,8 @@ public class GuiMusicSheet extends Screen {
     }
 
     private void startRecording() {
+        // The take is one undo step, which also keeps it from undoing along with the edit before it
+        pushUndo();
         this.preRecording = false;
         this.previewing = true;
         this.recording = true;
@@ -2083,6 +2222,7 @@ public class GuiMusicSheet extends Screen {
         this.previewStarted = false;
         requireWidget(this.buttonPreview, "buttonPreview").setTexStarts(224, 0);
         this.previewActiveSounds.clear();
+        this.previewSounds.clear();
         updateButtons();
     }
 
@@ -2100,7 +2240,7 @@ public class GuiMusicSheet extends Screen {
             }
             float markerVolume = active.marker.getVolumeAt((short) currentBeat);
             if (markerVolume >= 0) {
-                active.sound.setDynamicVolume(volume * markerVolume);
+                active.sound.setDynamicVolume(active.sheetVolume * markerVolume);
             }
         }
     }
@@ -2140,9 +2280,40 @@ public class GuiMusicSheet extends Screen {
     }
 
     void pushUndo() {
-        if (undoStack.size() >= MAX_UNDO_LENGTH) {
-            undoStack.removeLast();
+        pushUndo((byte) 0);
+    }
+
+    // Saves the notes and markers, with the tempo they had when the edit also changes it
+    void pushUndo(byte tempoBefore) {
+        pushBounded(undoStack, snapshot(tempoBefore));
+        redoStack.clear();
+    }
+
+    void undo() {
+        UndoState state = undoStack.poll();
+        if (state != null) {
+            pushBounded(redoStack, snapshot(state.bps() > 0 ? bps : 0));
+            applyUndo(state);
         }
+    }
+
+    void redo() {
+        UndoState state = redoStack.poll();
+        if (state != null) {
+            pushBounded(undoStack, snapshot(state.bps() > 0 ? bps : 0));
+            applyUndo(state);
+        }
+    }
+
+    private static void pushBounded(Deque<UndoState> stack, UndoState state) {
+        if (stack.size() >= MAX_UNDO_LENGTH) {
+            stack.removeLast();
+        }
+        stack.push(state);
+    }
+
+    // A tempo of 0 leaves the tempo as it is when the state is applied
+    private UndoState snapshot(byte tempo) {
         ArrayList<NoteEvent> stackNotes = new ArrayList<>(notes.size());
         for (NoteEvent note : notes) {
             stackNotes.add(new NoteEvent(note));
@@ -2152,7 +2323,52 @@ public class GuiMusicSheet extends Screen {
             stackMarkers.add(new VolumeMarker(marker.startTime, marker.endTime,
                     marker.startVolume, marker.endVolume, marker.lowNote, marker.highNote));
         }
-        undoStack.push(new UndoState(stackNotes, stackMarkers));
+        return new UndoState(stackNotes, stackMarkers, tempo);
+    }
+
+    private void applyUndo(UndoState state) {
+        notes = state.notes();
+        volumeMarkers = state.volumeMarkers();
+        if (state.bps() > 0) {
+            bps = state.bps();
+            bpm = 60 * bps;
+            dirtyFlag.hasBps = true;
+            // Only a stretch saves a tempo, and its beats were rescaled, so the preview stops as it does for a stretch
+            previewing = false;
+            previewCursor = previewCursorStart;
+        }
+        updateLength(false);
+        // Restored notes can end past the scroll range, which grows here without moving the view
+        int neededMaxSliderPosition = Math.clamp((long) lengthBeats + beatsInScreen(), 680, MAX_LENGTH_BEATS);
+        if (neededMaxSliderPosition > maxSliderPosition) {
+            maxSliderPosition = neededMaxSliderPosition;
+            setSliderPos(sliderPosition);
+        }
+    }
+
+    // Whether every note and marker still fits on the sheet once its times are multiplied by mult
+    private boolean fitsAfterStretch(int mult) {
+        for (NoteEvent note : notes) {
+            // A note that cannot grow by mult would be cut short
+            if ((note.time + note.length) * mult > MAX_LENGTH_BEATS || note.length * mult > MAX_NOTE_LENGTH) {
+                return false;
+            }
+        }
+        for (VolumeMarker marker : volumeMarkers) {
+            if (marker.endTime * mult > MAX_LENGTH_BEATS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The beat after the last note or marker, where select all ends
+    int contentEnd() {
+        int end = lengthBeats;
+        for (VolumeMarker marker : volumeMarkers) {
+            end = Math.max(end, marker.endTime);
+        }
+        return end;
     }
 
     void insertNoteSorted(NoteEvent newEvent) {
@@ -2176,6 +2392,10 @@ public class GuiMusicSheet extends Screen {
     }
 
     private void addRecordingNote(NoteEvent noteEvent) {
+        // Recorded notes share the take's undo step, so a redo would overwrite them
+        redoStack.clear();
+        // The server keeps one note per pitch and beat, so the recorded note replaces one already there
+        notes.removeIf(other -> other.time == noteEvent.time && other.note == noteEvent.note);
         insertNoteSorted(noteEvent);
         recordingNotes.add(noteEvent);
     }
@@ -2215,10 +2435,23 @@ public class GuiMusicSheet extends Screen {
      */
     @Override
     public void removed() {
+        if (controlsOpen) {
+            return;
+        }
+        if (recording) {
+            stopRecording();
+        }
+        if (newSheet && notes.isEmpty() && volumeMarkers.isEmpty() && !dirtyFlag.hasSigned) {
+            // Nothing was composed, so the sheet stays blank and can still be copied onto or imported into
+            dirtyFlag.hasId = false;
+            dirtyFlag.hasVersion = false;
+            dirtyFlag.hasNotes = false;
+            dirtyFlag.hasLength = false;
+        } else if (dirtyFlag.hasAny()) {
+            // Lets the server tell whether the save still belongs to the held sheet
+            dirtyFlag.hasId = true;
+        }
         if (dirtyFlag.hasAny()) {
-            if (recording) {
-                stopRecording();
-            }
             if (dirtyFlag.hasNotes || dirtyFlag.hasLength) {
                 version++;
                 dirtyFlag.hasVersion = true;
@@ -2227,7 +2460,8 @@ public class GuiMusicSheet extends Screen {
             }
 
             try {
-                MusicUpdatePacket pack = MusicUpdatePacket.create(dirtyFlag, notes, dirtyFlag.hasVolumeMarkers ? volumeMarkers : null, lengthBeats, bps, volume, isSigned,
+                // Notes only go out when they changed, so a settings save of a long sheet does not upload them in parts
+                MusicUpdatePacket pack = MusicUpdatePacket.create(dirtyFlag, dirtyFlag.hasNotes ? notes : null, dirtyFlag.hasVolumeMarkers ? volumeMarkers : null, lengthBeats, bps, volume, isSigned,
                         noteTitle, (byte)previewInstrument, prevInsLocked, id, version, highlightInterval);
                 sendToServer(pack);
             } catch (ImportMusicSendPacket.NotesTooLargeException e) {
@@ -2236,11 +2470,12 @@ public class GuiMusicSheet extends Screen {
                 try {
                     MusicUpdatePacket pack = MusicUpdatePacket.create(dirtyFlag, null, dirtyFlag.hasVolumeMarkers ? volumeMarkers : null, lengthBeats, bps, volume, isSigned,
                             noteTitle, (byte)previewInstrument, prevInsLocked, id, version, highlightInterval);
-                    NotesPartAckFromServerPacketHandler.addCallback(id, ()-> sendToServer(pack));
                     for(int i=0; i<partsCount; i++) {
                         SendNotesPartToServerPacket partPack = new SendNotesPartToServerPacket(id, partsCount, i, notes.subList(i * MAX_NOTES_IN_PACKET, Math.clamp((long) (i + 1) * MAX_NOTES_IN_PACKET, 0, notes.size())));
                         sendToServer(partPack);
                     }
+                    // The server handles a player's packets in order, so the save finds its parts without waiting, while the sheet is still held
+                    sendToServer(pack);
                 } catch (ImportMusicSendPacket.NotesTooLargeException ex) {
                     Mod.LOGGER.error("Could not send partial notes to server:", ex);
                 }
@@ -2384,6 +2619,26 @@ public class GuiMusicSheet extends Screen {
         }
     }
 
+    /** Opens the controls screen: a keypad of two rows of keys over a space bar. */
+    public static class ControlsButton extends FlatIconButton {
+        ControlsButton(int x, int y, OnPress onClick) {
+            super(x, y, Component.translatable("note.controls.title"), onClick);
+            setTooltip(Tooltip.create(Component.translatable("note.controls.title")));
+        }
+
+        @Override
+        protected void renderIcon(GuiGraphics guiGraphics, int innerX1, int innerY1, int innerX2, int innerY2, int color) {
+            for (int row = 0; row < 2; row++) {
+                for (int key = 0; key < 3; key++) {
+                    int keyX = innerX1 + key * 3;
+                    int keyY = innerY1 + row * 3;
+                    guiGraphics.fill(keyX, keyY, keyX + 2, keyY + 2, color);
+                }
+            }
+            guiGraphics.fill(innerX1 + 1, innerY2 - 2, innerX2 - 1, innerY2, color);
+        }
+    }
+
     /** The selection's edit button: two slider knobs on their tracks. */
     public static class SelectionEditButton extends FlatIconButton {
         SelectionEditButton(OnPress onClick) {
@@ -2474,6 +2729,7 @@ public class GuiMusicSheet extends Screen {
         public final Button buttonLengthDown;
         public final Button buttonLengthUp;
         public final Button buttonClearGlissando;
+        public final Button buttonAddGlissando;
         public final Button buttonExit;
         public final Button buttonPrev;
         public final BetterSlider sliderVelocity;
@@ -2482,14 +2738,14 @@ public class GuiMusicSheet extends Screen {
         private static final int LENGTH_Y = 29;
         private static final int VOLUME_Y = 41;
         private static final int VIBRATO_BUTTON_Y = 53;
-        // The glissando row takes the vibrato button's slot and pushes the vibrato controls down.
+        // The glissando row, or the add glissando button in its place, takes the vibrato button's slot and pushes the vibrato controls down.
         private static final int GLISSANDO_Y = VIBRATO_BUTTON_Y;
         private static final int GLISSANDO_ROW_HEIGHT = 12;
         private static final int GLISSANDO_TEXT_X = 5;
         private static final int GLISSANDO_COLOR = 0xFF4488FF;
         private static final int OUT_OF_RANGE_COLOR = 0xE02020;
         private static final String GLISSANDO_ARROW = " → ";
-        private final AbstractWidget[] children = new AbstractWidget[13];
+        private final AbstractWidget[] children = new AbstractWidget[14];
         private static final String[] noteNamesSolfege = {"La", "La#", "Si", "Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#"};
         private @Nullable NoteEvent event;
         private @Nullable NoteSound previewSound;
@@ -2537,14 +2793,16 @@ public class GuiMusicSheet extends Screen {
                 if (event.length > 1) {
                     setChanged();
                     event.length--;
+                    updateLength();
                     playPrev();
                 }
             }).bounds(0, 0, 10, 8).build();
             buttonLengthUp = Button.builder(Component.translatable(NOTE_RIGHT_STR_KEY), button -> {
                 NoteEvent event = requireEvent();
-                if (event.length < MAX_NOTE_LENGTH) {
+                if (event.length < MAX_NOTE_LENGTH && event.time + event.length < MAX_LENGTH_BEATS) {
                     setChanged();
                     event.length++;
+                    updateLength();
                     playPrev();
                 }
             }).bounds(0, 0, 10, 8).build();
@@ -2554,6 +2812,11 @@ public class GuiMusicSheet extends Screen {
                 updateControls();
                 playPrev();
             }).bounds(0, 0, 10, 8).build();
+            buttonAddGlissando = Button.builder(Component.translatable("note.glissando.addButton"), button -> {
+                NoteEvent source = requireEvent();
+                close();
+                startGlissandoFrom(source);
+            }).bounds(0, 0, VibratoControls.WIDTH, 10).build();
             buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> close()).bounds(0, 0, 10, 10).build();
             buttonPrev = Button.builder(Component.translatable("note.startPreviewButton"), button -> playPrev()).
                     bounds(0, 0, 10, 10).build();
@@ -2568,6 +2831,7 @@ public class GuiMusicSheet extends Screen {
             children[10] = buttonExit;
             children[11] = buttonPrev;
             children[12] = buttonClearGlissando;
+            children[13] = buttonAddGlissando;
         }
 
         private void sanitizeEditedEvent() {
@@ -2616,17 +2880,15 @@ public class GuiMusicSheet extends Screen {
             boolean glissando = hasGlissandoRow();
             buttonClearGlissando.visible = glissando;
             buttonClearGlissando.active = glissando;
+            buttonAddGlissando.visible = !glissando;
+            buttonAddGlissando.active = !glissando;
             this.height = boxHeight();
             this.setY(Math.max(0, Math.min(getY(), GuiMusicSheet.this.height - height)));
             layoutControls();
         }
 
         private int boxHeight() {
-            return VIBRATO_BUTTON_Y + glissandoRowHeight() + vibrato.height();
-        }
-
-        private int glissandoRowHeight() {
-            return hasGlissandoRow() ? GLISSANDO_ROW_HEIGHT : 0;
+            return VIBRATO_BUTTON_Y + GLISSANDO_ROW_HEIGHT + vibrato.height();
         }
 
         private boolean hasGlissandoRow() {
@@ -2708,8 +2970,9 @@ public class GuiMusicSheet extends Screen {
 
             buttonClearGlissando.setX(x + width - 13);
             buttonClearGlissando.setY(y + GLISSANDO_Y);
+            buttonAddGlissando.setPosition(x + 5, y + GLISSANDO_Y);
 
-            vibrato.layout(x + 5, y + glissandoRowHeight() + VIBRATO_BUTTON_Y);
+            vibrato.layout(x + 5, y + GLISSANDO_ROW_HEIGHT + VIBRATO_BUTTON_Y);
 
             buttonExit.setX(x + width - 13);
             buttonExit.setY(y + 2);
@@ -2879,8 +3142,8 @@ public class GuiMusicSheet extends Screen {
                 }
             };
             buttonDelete = Button.builder(Component.literal("Del"), button -> {
+                setChanged();
                 volumeMarkers.remove(requireMarker());
-                dirtyFlag.hasNotes = true;
                 close();
             }).bounds(0, 0, 25, 12).build();
             buttonExit = Button.builder(Component.translatable("note.exitButton"), button -> close()).bounds(0, 0, 10, 10).build();
@@ -2895,6 +3158,7 @@ public class GuiMusicSheet extends Screen {
             if(!changed) {
                 changed = true;
                 dirtyFlag.hasNotes = true;
+                pushUndo();
             }
         }
 
@@ -2932,6 +3196,8 @@ public class GuiMusicSheet extends Screen {
             }
             changed = false;
             this.draggedSlider = null;
+            x = Math.max(0, Math.min(x, GuiMusicSheet.this.width - width));
+            y = Math.max(0, Math.min(y, GuiMusicSheet.this.height - height));
             this.setX(x);
             this.setY(y);
             this.visible = true;

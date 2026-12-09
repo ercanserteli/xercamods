@@ -75,51 +75,57 @@ public final class Items {
             .icon(() -> new ItemStack(GUITAR))
             .displayItems((params, output) -> {
                 output.accept(MUSIC_SHEET);
-                output.accept(GUITAR);
-                output.accept(LYRE);
-                output.accept(BANJO);
-                output.accept(DRUM);
-                output.accept(CYMBAL);
-                output.accept(DRUM_KIT);
-                output.accept(XYLOPHONE);
-                output.accept(TUBULAR_BELL);
-                output.accept(SANSULA);
-                output.accept(VIOLIN);
-                output.accept(CELLO);
-                output.accept(FLUTE);
-                output.accept(SAXOPHONE);
-                output.accept(GOD);
-                output.accept(PIANO);
-                output.accept(OBOE);
-                output.accept(FRENCH_HORN);
-                output.accept(REDSTONE_GUITAR);
-                output.accept(BASS_GUITAR);
-                output.accept(TRUMPET);
-                output.accept(REDSTONE_PIANO);
-                output.accept(ORGAN);
-                output.accept(HARPSICHORD);
-                output.accept(STEELPAN);
-                output.accept(CUICA);
-                output.accept(ACCORDION);
-                output.accept(TENOR_SAXOPHONE);
-                output.accept(VIBRAPHONE);
-                output.accept(SMALL_MUSIC_BOX);
-                output.accept(KOTO);
-                output.accept(TAIKO);
-                output.accept(HARP);
-                output.accept(SHAKUHACHI);
-                output.accept(SHAMISEN);
-                output.accept(TIN_WHISTLE);
-                output.accept(LUTE);
-                output.accept(BONGOS);
-                output.accept(TIMPANI);
-                output.accept(GLOCKENSPIEL);
-                output.accept(MARIMBA);
-                output.accept(CELESTA);
-                output.accept(HARMONICA);
-                output.accept(LOW_WHISTLE);
                 output.accept(Blocks.MUSIC_BOX);
                 output.accept(Blocks.BLOCK_METRONOME);
+
+                output.accept(GUITAR);
+                output.accept(REDSTONE_GUITAR);
+                output.accept(BASS_GUITAR);
+                output.accept(BANJO);
+                output.accept(LUTE);
+                output.accept(SHAMISEN);
+                output.accept(LYRE);
+                output.accept(HARP);
+                output.accept(KOTO);
+                output.accept(VIOLIN);
+                output.accept(CELLO);
+
+                output.accept(REDSTONE_PIANO);
+                output.accept(PIANO);
+                output.accept(HARPSICHORD);
+                output.accept(CELESTA);
+                output.accept(ORGAN);
+                output.accept(ACCORDION);
+                output.accept(HARMONICA);
+
+                output.accept(FLUTE);
+                output.accept(TIN_WHISTLE);
+                output.accept(LOW_WHISTLE);
+                output.accept(SHAKUHACHI);
+                output.accept(OBOE);
+                output.accept(SAXOPHONE);
+                output.accept(TENOR_SAXOPHONE);
+                output.accept(TRUMPET);
+                output.accept(FRENCH_HORN);
+
+                output.accept(XYLOPHONE);
+                output.accept(MARIMBA);
+                output.accept(VIBRAPHONE);
+                output.accept(GLOCKENSPIEL);
+                output.accept(TUBULAR_BELL);
+                output.accept(STEELPAN);
+                output.accept(SANSULA);
+                output.accept(SMALL_MUSIC_BOX);
+
+                output.accept(TIMPANI);
+                output.accept(TAIKO);
+                output.accept(DRUM);
+                output.accept(BONGOS);
+                output.accept(CUICA);
+                output.accept(DRUM_KIT);
+                output.accept(CYMBAL);
+
+                output.accept(GOD);
             })
             .title(Component.translatable("itemGroup.xercamusic.music_tab"))
             .build();

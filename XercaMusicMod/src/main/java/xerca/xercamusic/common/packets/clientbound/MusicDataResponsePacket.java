@@ -1,5 +1,7 @@
 package xerca.xercamusic.common.packets.clientbound;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,12 +19,25 @@ public record MusicDataResponsePacket(UUID id, int version, List<NoteEvent> note
                                       @Nullable List<VolumeMarker> volumeMarkers) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<MusicDataResponsePacket> PACKET_ID = new CustomPacketPayload.Type<>(Mod.id("music_data_response"));
     public static final StreamCodec<FriendlyByteBuf, MusicDataResponsePacket> PACKET_CODEC = StreamCodec.ofMember(MusicDataResponsePacket::encode, MusicDataResponsePacket::decode);
+    // A note takes at least its fixed fields and its waypoint count byte
+    private static final int MIN_NOTE_BYTES = 7;
+
+    // Whether the song can still be sent to a client that does not have it
+    public static boolean fitsInPayload(UUID id, int version, List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers) {
+        ByteBuf raw = Unpooled.buffer();
+        try {
+            new MusicDataResponsePacket(id, version, notes, volumeMarkers).encode(new FriendlyByteBuf(raw));
+            return raw.writerIndex() <= Mod.MAX_MUSIC_DATA_PAYLOAD_BYTES;
+        } finally {
+            raw.release();
+        }
+    }
 
     public static MusicDataResponsePacket decode(FriendlyByteBuf buf) {
         UUID id = buf.readUUID();
         int version = buf.readInt();
         int eventCount = buf.readInt();
-        if (eventCount < 0) {
+        if (eventCount < 0 || eventCount > buf.readableBytes() / MIN_NOTE_BYTES) {
             Mod.LOGGER.error("Invalid note count in MusicDataResponsePacket: {}", eventCount);
             return new MusicDataResponsePacket(id, version, List.of(), null);
         }

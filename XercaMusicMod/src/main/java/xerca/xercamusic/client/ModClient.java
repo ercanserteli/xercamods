@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.SoundEvents;
@@ -42,9 +43,9 @@ public class ModClient implements ClientModInitializer {
                 int version = heldItem.getOrDefault(Items.SHEET_VERSION, -1);
                 if (id != null && version >= 0) {
                     MusicManagerClient.checkMusicDataAndRun(id, version, () -> {
-                        // The player may have selected another sheet while the notes were loading, and saves go to the held one
+                        // The player may have selected another sheet or opened another screen while the notes were loading, and saves go to the held one
                         ItemStack currentItem = player.getMainHandItem();
-                        if (id.equals(currentItem.get(Items.SHEET_ID))) {
+                        if (id.equals(currentItem.get(Items.SHEET_ID)) && Minecraft.getInstance().screen == null) {
                             Minecraft.getInstance().setScreen(new GuiMusicSheet(player, currentItem, Component.translatable("item.xercamusic.music_sheet")));
                         }
                     });
@@ -55,10 +56,10 @@ public class ModClient implements ClientModInitializer {
         }
     }
 
-    public static void showInstrumentGui() {
+    public static void showInstrumentGui(InteractionHand hand) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            ItemStack heldItem = player.getMainHandItem();
+            ItemStack heldItem = player.getItemInHand(hand);
             if (!heldItem.isEmpty() && heldItem.getItem() instanceof IItemInstrument iItemInstrument) {
                 Minecraft.getInstance().setScreen(new GuiInstrument(player, iItemInstrument, Component.translatable("item.xercamusic.instrument_gui"), null));
             }
@@ -113,11 +114,11 @@ public class ModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(MusicDataResponsePacket.PACKET_ID, new MusicDataResponsePacketHandler());
         ClientPlayNetworking.registerGlobalReceiver(SingleNoteClientPacket.PACKET_ID, new SingleNoteClientPacketHandler());
         ClientPlayNetworking.registerGlobalReceiver(TripleNoteClientPacket.PACKET_ID, new TripleNoteClientPacketHandler());
-        ClientPlayNetworking.registerGlobalReceiver(NotesPartAckFromServerPacket.PACKET_ID, new NotesPartAckFromServerPacketHandler());
 
         ClientPlayConnectionEvents.JOIN.register((ClientPacketListener handler, PacketSender sender, Minecraft client) -> {
             Mod.LOGGER.debug("ClientPacketListener Join Event");
             MusicManagerClient.load();
         });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SingleNoteClientPacketHandler.clear());
     }
 }

@@ -8,7 +8,8 @@ import xerca.xercamusic.common.entity.EntityMusicSpirit;
 public class MusicEndedPacketHandler implements ServerPlayNetworking.PlayPayloadHandler<MusicEndedPacket> {
     private static void processMessage(MusicEndedPacket msg, ServerPlayer pl) {
         Entity ent = pl.level().getEntity(msg.playerId());
-        if (ent instanceof EntityMusicSpirit spirit) {
+        // Only the performer's own playback decides when the song is over, since listeners may have started it earlier
+        if (ent instanceof EntityMusicSpirit spirit && pl.equals(spirit.getBody())) {
             spirit.setPlaying(false);
         }
     }

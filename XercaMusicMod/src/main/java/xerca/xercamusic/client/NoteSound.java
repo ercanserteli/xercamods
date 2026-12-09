@@ -10,6 +10,10 @@ import xerca.xercamusic.common.NoteEvent;
 import javax.annotation.Nullable;
 
 public class NoteSound extends AbstractSoundInstance implements TickableSoundInstance {
+    // Wider than the engine's usual pitch range, so a glissando reaches targets more than an octave from its sample
+    // Eight octaves down, so a slide from a high sample reaches the lowest note an instrument can play
+    public static final float MIN_PITCH = 1.0f / 256.0f;
+    public static final float MAX_PITCH = 8.0f;
     private static final float[] FADE_VOLUMES = {0.0f, 0.02f, 0.12f, 0.3f};
     private static final float TICKS_PER_SECOND = 20.0f;
     private final float originalVolume;
@@ -121,6 +125,12 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
         }
     }
 
+    // A note under a crescendo can start at zero volume, so it needs its channel before it becomes audible
+    @Override
+    public boolean canStartSilent() {
+        return true;
+    }
+
     @Override
     public boolean isStopped() {
         return this.donePlaying;
@@ -160,7 +170,8 @@ public class NoteSound extends AbstractSoundInstance implements TickableSoundIns
         float localProgress;
 
         if (waypointPositions != null && waypointPositions.length == numWaypoints) {
-            if (progress > waypointPositions[numWaypoints - 1]) {
+            // Long notes can round their last waypoints to the same position, so the end of the slide always lands on the last one
+            if (progress >= waypointPositions[numWaypoints - 1]) {
                 return pitchWaypoints[numWaypoints - 1];
             }
 

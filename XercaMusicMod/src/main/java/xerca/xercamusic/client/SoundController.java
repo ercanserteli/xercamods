@@ -2,6 +2,7 @@ package xerca.xercamusic.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.particles.ParticleTypes;
 
 import javax.annotation.Nullable;
@@ -19,25 +20,37 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 
 public class SoundController extends Thread {
+    // The song clock looks for a pause this often while it waits for a beat
+    private static final long PAUSE_CHECK_MILLIS = 20;
+    private static final long PAUSE_CHECK_NANOS = 30_000_000L;
     private final List<NoteEvent> notes;
     private final List<VolumeMarker> volumeMarkers;
     private final IItemInstrument instrument;
     private final byte bps;
     private final int spiritID;
+    private final int performerID;
     private final float volume;
     private volatile boolean doStop;
     private volatile double x;
     private volatile double y;
     private volatile double z;
     private @Nullable TileEntityMusicBox musicBox;
+    // The level playback started in, since switching levels does not remove the music boxes and spirits of the old one
+    private final @Nullable ClientLevel originLevel;
+    private int elapsedTicks;
+    private long songStartNanos;
+    private long nanosPerBeat;
+    private long pausedNanos;
     private static final AtomicInteger CONTROLLER_COUNTER = new AtomicInteger();
+    // Every note this controller started, so cancelling playback can silence the ones still sounding
+    private final List<NoteSound> startedSounds = new ArrayList<>();
 
     // Tracks sustained notes inside volume markers for dynamic volume updates
     private final List<ActiveSound> activeSounds = new ArrayList<>();
 
     private record ActiveSound(NoteSound sound, NoteEvent event, VolumeMarker marker, int endBeat) {}
 
-    public SoundController(List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers, double x, double y, double z, IItemInstrument instrument, byte bps, float volume, int spiritID) {
+    public SoundController(List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers, double x, double y, double z, IItemInstrument instrument, byte bps, float volume, int spiritID, int performerID) {
         this.notes = notes;
         this.volumeMarkers = volumeMarkers != null ? volumeMarkers : Collections.emptyList();
         this.x = x;
@@ -47,13 +60,21 @@ public class SoundController extends Thread {
         this.bps = bps;
         this.volume = volume;
         this.spiritID = spiritID;
+        this.performerID = performerID;
+        this.originLevel = Minecraft.getInstance().level;
         setDaemon(true);
         setName("XercaMusic-SoundController-" + CONTROLLER_COUNTER.incrementAndGet());
     }
 
-    public SoundController(List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers, double x, double y, double z, IItemInstrument instrument, byte bps, float volume, TileEntityMusicBox musicBox) {
-        this(notes, volumeMarkers, x, y, z, instrument, bps, volume, -1);
+    public SoundController(List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers, double x, double y, double z, IItemInstrument instrument, byte bps, float volume, TileEntityMusicBox musicBox, int elapsedTicks) {
+        this(notes, volumeMarkers, x, y, z, instrument, bps, volume, -1, -1);
         this.musicBox = musicBox;
+        setElapsedTicks(elapsedTicks);
+    }
+
+    // Starts the song this far in, so a client that joins a performance hears it in step with the others
+    public void setElapsedTicks(int elapsedTicks) {
+        this.elapsedTicks = Math.max(0, elapsedTicks);
     }
 
     private int beatsToTicks(int beats) {
@@ -67,11 +88,19 @@ public class SoundController extends Thread {
             return;
         }
 
-        int currentBeat = 0;
+        nanosPerBeat = Math.round(1_000_000_000.0 / bps);
+        long elapsedNanos = elapsedTicks * 50_000_000L;
+        int startBeat = (int) (elapsedNanos / nanosPerBeat);
+        songStartNanos = System.nanoTime() - elapsedNanos;
+        int currentBeat = startBeat;
         int noteIdx = 0;
-        long nanosPerBeat = Math.round(1_000_000_000.0 / bps);
-        long songStartNanos = System.nanoTime();
-        long pausedNanos = 0; // Total time spent paused (excluded from song clock)
+        int endBeat = 0;
+        for (NoteEvent note : notes) {
+            endBeat = Math.max(endBeat, note.time + note.length);
+            if (note.time < startBeat) {
+                noteIdx++;
+            }
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         while (noteIdx < notes.size()) {
@@ -81,19 +110,8 @@ public class SoundController extends Thread {
 
             NoteEvent firstEvent = notes.get(noteIdx);
             while (firstEvent.time > currentBeat) {
-                // Sleep until the absolute target time for the next beat
-                long targetNanos = songStartNanos + (currentBeat + 1) * nanosPerBeat + pausedNanos;
-                sleepUntil(targetNanos);
                 currentBeat++;
-                updateActiveSounds(currentBeat);
-                if (minecraft.isPaused()) {
-                    long pauseStart = System.nanoTime();
-                    while (minecraft.isPaused()) {
-                        inaccurateSleep(1);
-                    }
-                    pausedNanos += System.nanoTime() - pauseStart;
-                }
-                if (doStop || minecraft.level == null) {
+                if (!waitForBeat(minecraft, currentBeat)) {
                     return;
                 }
             }
@@ -108,9 +126,17 @@ public class SoundController extends Thread {
             noteIdx = batchEnd;
         }
 
+        // The last notes sound on to their ends, with their volume still following the markers
+        while (currentBeat < endBeat) {
+            currentBeat++;
+            if (!waitForBeat(minecraft, currentBeat)) {
+                return;
+            }
+        }
+
         // Music over
         if (spiritID >= 0 && minecraft.player != null) {
-            minecraft.submit(() -> ModClient.endMusic(spiritID, minecraft.player.getId()))
+            minecraft.submit(() -> ModClient.endMusic(spiritID, performerID))
                     .whenComplete((v, t) -> {
                         if (t != null) Mod.LOGGER.error("Failed to end music", t);
                     }).isDone();
@@ -124,7 +150,12 @@ public class SoundController extends Thread {
     private void playNotes(int fromIdx, int toIdx) {
         Minecraft.getInstance().submit(() -> {
             ClientLevel level = Minecraft.getInstance().level;
-            if (level == null) return;
+            if (level == null || level != originLevel || doStop) return;
+            // The engine drops a sound once its sample ends, which its own timer does not notice
+            SoundManager soundManager = Minecraft.getInstance().getSoundManager();
+            synchronized (startedSounds) {
+                startedSounds.removeIf(sound -> sound.isStopped() || !soundManager.isActive(sound));
+            }
 
             boolean particleSpawned = false;
             for (int i = fromIdx; i < toIdx; i++) {
@@ -162,6 +193,9 @@ public class SoundController extends Thread {
 
                         if (sound != null) {
                             sound.applyEffects(event, insSound.pitch(), beatsToTicks(event.length));
+                            synchronized (startedSounds) {
+                                startedSounds.add(sound);
+                            }
                         }
 
                         // Track sustained notes inside volume markers for dynamic volume
@@ -203,12 +237,44 @@ public class SoundController extends Thread {
 
     public void setStop() {
         doStop = true;
+        synchronized (startedSounds) {
+            for (NoteSound sound : startedSounds) {
+                if (!sound.isStopped()) {
+                    sound.stopSound();
+                }
+            }
+            startedSounds.clear();
+        }
     }
 
     public void setPos(double x, double y, double z) {
         this.x = x;
         this.y = y;
         this.z = z;
+    }
+
+    // Sleeps until the given beat, holding the song clock still while the game is paused; false once playback should end
+    private boolean waitForBeat(Minecraft minecraft, int beat) {
+        while (true) {
+            if (minecraft.isPaused()) {
+                long pauseStart = System.nanoTime();
+                while (minecraft.isPaused() && !doStop) {
+                    inaccurateSleep(1);
+                }
+                pausedNanos += System.nanoTime() - pauseStart;
+            }
+            if (doStop || minecraft.level == null || minecraft.level != originLevel) {
+                return false;
+            }
+            long targetNanos = songStartNanos + beat * nanosPerBeat + pausedNanos;
+            if (targetNanos - System.nanoTime() <= PAUSE_CHECK_NANOS) {
+                sleepUntil(targetNanos);
+                break;
+            }
+            inaccurateSleep(PAUSE_CHECK_MILLIS);
+        }
+        updateActiveSounds(beat);
+        return !doStop && minecraft.level != null && minecraft.level == originLevel;
     }
 
     /**
@@ -242,7 +308,6 @@ public class SoundController extends Thread {
         }
     }
 
-    @SuppressWarnings("SameParameterValue")
     private void inaccurateSleep(long millis) {
         if (millis == 0) return;
         try {

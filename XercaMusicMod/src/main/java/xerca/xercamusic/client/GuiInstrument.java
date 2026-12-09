@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -16,16 +17,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix3x2fStack;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.block.BlockInstrument;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.packets.serverbound.SingleNotePacket;
 
-import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Locale;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import static xerca.xercamusic.client.ModClient.sendToServer;
 
@@ -48,13 +53,14 @@ public class GuiInstrument extends Screen {
     private static final int OCTAVE_BUTTON_Y = 30;
     private static final int GUI_KEY_WIDTH = 7;
     private static final int GUI_KEY_HEIGHT = 82;
-    // First keys of the number row and the letter row, which play the keyboard octave and the one above it
-    private static final int[] NOTE_ROW_KEYS = {GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_Q};
-    private static final int NOTE_KEY_COUNT = 12;
-    // Holding Shift moves the note keys up past the octaves they play unshifted
-    private static final int NOTE_KEYS = NOTE_ROW_KEYS.length * NOTE_KEY_COUNT;
-    private static final int KEYBOARD_OCTAVES = 2 * NOTE_ROW_KEYS.length;
+    // Glyphs of the bitmap font, which stay sharp at a key's width where fallback glyphs such as ⌥ blur
     private static final String SHIFT_MARKER = "△";
+    private static final String CTRL_MARKER = "^";
+    private static final String ALT_MARKER = "◇";
+    // Periods fit inside a key where the … glyph is wider than one
+    private static final String ELLIPSIS = "...";
+    // The periods sit on the baseline, so the ellipsis is raised to just under the letter it follows
+    private static final int ELLIPSIS_RAISE = 7;
     // Leaves room for accents on capitals such as Ğ, which rise above the key label
     private static final int KEY_LABEL_Y = 4;
     private static final int NOTE_LABEL_Y = 71;
@@ -65,16 +71,17 @@ public class GuiInstrument extends Screen {
     private static final int TOGGLE_GAP = 2;
     private static final Component KEYS_TOGGLE = Component.translatable("ins.keysToggle");
     private static final Component NOTES_TOGGLE = Component.translatable("ins.notesToggle");
-    private static int currentKeyboardOctave;
-    private static boolean showKeys = true;
-    private static boolean showNotes;
-    // Scancodes differ between platforms, so each row's first one is looked up and the rest follow it, as in GuiMusicSheet
-    private final int[] noteRowScancodes = Arrays.stream(NOTE_ROW_KEYS).map(GLFW::glfwGetKeyScancode).toArray();
-    private final String[] keyLabels = new String[NOTE_KEYS];
-    // Notes started by each note key, so releasing it stops the same note even if Shift changed in between
-    private final int[] heldKeyNotes = new int[NOTE_KEYS];
+    private static final Component CONTROLS = Component.translatable("note.controls.title");
+    // Octaves below zero only transpose MIDI input
+    private static final int MIN_OCTAVE = -3;
+    // Notes started by each held key, so releasing it stops the same note even if its modifiers changed in between
+    private final Map<InputConstants.Key, Integer> heldKeyNotes = new HashMap<>();
+    // The on-screen key held by the mouse, so mouse and keyboard only release their own notes
+    private int mouseHeldNote = -1;
+    // How many MIDI keys hold each note, so another input letting go of it does not cut it off
+    private final int[] midiHolds = new int[IItemInstrument.TOTAL_NOTES];
     private final boolean[] buttonPushStates;
-    private final NoteSound[] noteSounds;
+    private final @Nullable NoteSound[] noteSounds;
     private final Player player;
     private final IItemInstrument instrument;
     @Nullable
@@ -84,6 +91,8 @@ public class GuiInstrument extends Screen {
     private int guiBaseY = 80;
     private int octaveButtonX;
     private int previousLockKeyMods;
+    // Set while the controls screen is shown over this GUI, which stays open beneath it
+    private boolean controlsOpen;
 
     GuiInstrument(Player player, IItemInstrument instrument, Component title, @Nullable BlockPos blockInsPos) {
         super(title);
@@ -91,9 +100,8 @@ public class GuiInstrument extends Screen {
         this.instrument = instrument;
         this.buttonPushStates = new boolean[IItemInstrument.TOTAL_NOTES];
         this.noteSounds = new NoteSound[IItemInstrument.TOTAL_NOTES];
-        this.midiHandler = new MidiHandler(this::playSound, this::stopSound);
+        this.midiHandler = new MidiHandler(this::pressMidiNote, this::releaseMidiNote);
         this.blockInsPos = blockInsPos;
-        Arrays.fill(heldKeyNotes, -1);
     }
 
     @Override
@@ -107,12 +115,15 @@ public class GuiInstrument extends Screen {
         guiBaseY = (this.height - GUI_HEIGHT) / 2;
         octaveButtonX = guiBaseX - 10;
 
-        if (currentKeyboardOctave < instrument.getMinOctave()) {
-            currentKeyboardOctave = instrument.getMinOctave();
-        } else if (currentKeyboardOctave > instrument.getMaxOctave()) {
-            currentKeyboardOctave = instrument.getMaxOctave();
+        // A negative octave was chosen to transpose MIDI input, so only a playable keyboard octave is raised to the instrument's range
+        if (ClientConfig.keyboardOctave() < MIN_OCTAVE) {
+            ClientConfig.setKeyboardOctave(MIN_OCTAVE);
+        } else if (ClientConfig.keyboardOctave() >= 0 && ClientConfig.keyboardOctave() < instrument.getMinOctave()) {
+            ClientConfig.setKeyboardOctave(instrument.getMinOctave());
+        } else if (ClientConfig.keyboardOctave() > instrument.getMaxOctave()) {
+            ClientConfig.setKeyboardOctave(instrument.getMaxOctave());
         }
-        midiHandler.setCurrentOctave(currentKeyboardOctave);
+        midiHandler.setCurrentOctave(ClientConfig.keyboardOctave());
 
         this.addRenderableWidget(Button.builder(Component.translatable("note.upButton"), button -> increaseOctave()).
                 bounds(octaveButtonX, OCTAVE_BUTTON_Y, 10, 10).
@@ -126,40 +137,26 @@ public class GuiInstrument extends Screen {
         int notesWidth = toggleWidth(NOTES_TOGGLE);
         int keysWidth = toggleWidth(KEYS_TOGGLE);
         int notesX = guiBaseX + GUI_WIDTH - notesWidth;
-        this.addRenderableWidget(CycleButton.onOffBuilder(showKeys)
+        this.addRenderableWidget(CycleButton.onOffBuilder(ClientConfig.showKeyLabels())
                 .withTooltip(value -> Tooltip.create(Component.translatable("ins.keysTooltip")))
                 .create(notesX - TOGGLE_GAP - keysWidth, toggleY, keysWidth, TOGGLE_HEIGHT, KEYS_TOGGLE,
-                        (button, value) -> showKeys = value));
-        this.addRenderableWidget(CycleButton.onOffBuilder(showNotes)
+                        (button, value) -> ClientConfig.setShowKeyLabels(value)));
+        this.addRenderableWidget(CycleButton.onOffBuilder(ClientConfig.showNoteLabels())
                 .withTooltip(value -> Tooltip.create(Component.translatable("ins.notesTooltip")))
                 .create(notesX, toggleY, notesWidth, TOGGLE_HEIGHT, NOTES_TOGGLE,
-                        (button, value) -> showNotes = value));
-
-        // Names come from the active keyboard layout, so they match what the player presses
-        for (int i = 0; i < keyLabels.length; i++) {
-            String name = GLFW.glfwGetKeyName(GLFW.GLFW_KEY_UNKNOWN, noteRowScancodes[i / NOTE_KEY_COUNT] + i % NOTE_KEY_COUNT);
-            keyLabels[i] = name == null ? "" : name.toUpperCase(Locale.ROOT);
-        }
+                        (button, value) -> ClientConfig.setShowNoteLabels(value)));
+        int controlsWidth = TOGGLE_PADDING + font.width(CONTROLS);
+        this.addRenderableWidget(Button.builder(CONTROLS, button -> openControls())
+                .bounds(notesX - 2 * TOGGLE_GAP - keysWidth - controlsWidth, toggleY, controlsWidth, TOGGLE_HEIGHT).build());
     }
 
     // Negative octaves only transpose MIDI input
     private static int firstKeyboardOctave() {
-        return Math.max(0, currentKeyboardOctave);
+        return Math.max(0, ClientConfig.keyboardOctave());
     }
 
     private static int firstKeyboardNoteId() {
         return 12 * firstKeyboardOctave();
-    }
-
-    // Index of the scancode among the note keys, or -1 if it is not one
-    private int noteKeyIndex(int scanCode) {
-        for (int row = 0; row < noteRowScancodes.length; row++) {
-            int key = scanCode - noteRowScancodes[row];
-            if (key >= 0 && key < NOTE_KEY_COUNT) {
-                return row * NOTE_KEY_COUNT + key;
-            }
-        }
-        return -1;
     }
 
     private int toggleWidth(Component name) {
@@ -171,15 +168,14 @@ public class GuiInstrument extends Screen {
     public void tick() {
         super.tick();
         Minecraft client = minecraft;
-        if (blockInsPos != null && client != null) {
-            if (player.level().getBlockState(blockInsPos).getBlock() instanceof BlockInstrument blockIns) {
-                if (!Objects.equals(blockIns.getItemInstrument(), instrument)) {
-                    client.setScreen(null);
-                }
-            } else {
-                client.setScreen(null);
-            }
+        if (client != null && isBlockInstrumentGone()) {
+            client.setScreen(null);
         }
+    }
+
+    private boolean isBlockInstrumentGone() {
+        return blockInsPos != null && !(player.level().getBlockState(blockInsPos).getBlock() instanceof BlockInstrument blockIns
+                && Objects.equals(blockIns.getItemInstrument(), instrument));
     }
 
     @Override
@@ -197,16 +193,18 @@ public class GuiInstrument extends Screen {
             }
         }
 
-        if (showKeys) {
-            renderKeyLabels(guiGraphics);
+        if (ClientConfig.showKeyLabels()) {
+            renderKeyLabels(guiGraphics, mouseX, mouseY);
         }
-        if (showNotes) {
+        if (ClientConfig.showNoteLabels()) {
             renderNoteLabels(guiGraphics);
         }
 
         int firstKeyboardOctave = firstKeyboardOctave();
-        int endKeyboardOctave = Math.min(firstKeyboardOctave + KEYBOARD_OCTAVES, IItemInstrument.TOTAL_NOTES / 12);
-        for (int octave = firstKeyboardOctave; octave < endKeyboardOctave; octave++) {
+        for (int octave = firstKeyboardOctave; octave < IItemInstrument.TOTAL_NOTES / 12; octave++) {
+            if (!NoteKey.anyBound(NoteKey.INSTRUMENT, octave - firstKeyboardOctave)) {
+                continue;
+            }
             int octaveHighlightX = guiBaseX + GUI_MARGIN_WIDTH + octave * GUI_OCTAVE_WIDTH - 1;
             int octaveHighlightY = guiBaseY + 3;
             if (octave > 3) {
@@ -228,20 +226,59 @@ public class GuiInstrument extends Screen {
             }
         }
 
-        guiGraphics.drawCenteredString(this.font, Integer.toString(currentKeyboardOctave), octaveButtonX + 4, OCTAVE_BUTTON_Y + 14, 0xFFFFFFFF);
+        guiGraphics.drawCenteredString(this.font, Integer.toString(ClientConfig.keyboardOctave()), octaveButtonX + 4, OCTAVE_BUTTON_Y + 14, 0xFFFFFFFF);
         super.render(guiGraphics, mouseX, mouseY, partialTicks);
     }
 
-    private void renderKeyLabels(GuiGraphics guiGraphics) {
-        int firstNoteId = firstKeyboardNoteId();
-        for (int i = 0; i < 2 * NOTE_KEYS && firstNoteId + i < IItemInstrument.TOTAL_NOTES; i++) {
-            int noteId = firstNoteId + i;
+    private void renderKeyLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        int hoveredNoteId = noteIdFromPos(mouseX, mouseY);
+        for (NoteKey noteKey : NoteKey.INSTRUMENT) {
+            int noteId = firstKeyboardNoteId() + noteKey.semitone();
+            ControlBinding binding = noteKey.binding();
+            if (noteId >= IItemInstrument.TOTAL_NOTES || binding.isUnbound()) {
+                continue;
+            }
             int y = keyY(noteId) + KEY_LABEL_Y;
-            drawCentered(guiGraphics, keyLabels[i % NOTE_KEYS], keyX(noteId), GUI_KEY_WIDTH, y);
-            if (i >= NOTE_KEYS) {
-                drawCentered(guiGraphics, SHIFT_MARKER, keyX(noteId), GUI_KEY_WIDTH, y + font.lineHeight + 1);
+            for (String line : keyLabel(binding)) {
+                if (line.equals(ELLIPSIS)) {
+                    y -= ELLIPSIS_RAISE;
+                }
+                drawCentered(guiGraphics, line, keyX(noteId), GUI_KEY_WIDTH, y);
+                y += font.lineHeight + 1;
+            }
+            Component tooltip = noteId == hoveredNoteId ? keyTooltip(binding) : null;
+            if (tooltip != null) {
+                guiGraphics.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
             }
         }
+    }
+
+    // A shortened name and the less familiar Ctrl and Alt markers are spelled out on hover
+    @Nullable Component keyTooltip(ControlBinding binding) {
+        boolean shortened = keyLabel(binding).contains(ELLIPSIS);
+        return shortened || (binding.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) != 0 ? binding.displayName(false) : null;
+    }
+
+    // The key's name, cut to its first letter over an ellipsis when wider than a key, then a marker for each modifier
+    List<String> keyLabel(ControlBinding binding) {
+        List<String> lines = new ArrayList<>();
+        String name = binding.keyName().getString();
+        if (font.width(name) > GUI_KEY_WIDTH + 1 && name.codePointCount(0, name.length()) > 1) {
+            lines.add(name.substring(0, name.offsetByCodePoints(0, 1)));
+            lines.add(ELLIPSIS);
+        } else {
+            lines.add(name);
+        }
+        if ((binding.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) {
+            lines.add(SHIFT_MARKER);
+        }
+        if ((binding.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+            lines.add(CTRL_MARKER);
+        }
+        if ((binding.modifiers() & GLFW.GLFW_MOD_ALT) != 0) {
+            lines.add(ALT_MARKER);
+        }
+        return lines;
     }
 
     // Note names are wider than a key, so they are drawn at a smaller scale with the octave below the pitch
@@ -294,6 +331,10 @@ public class GuiInstrument extends Screen {
 
     private void playSound(MidiHandler.MidiData data) {
         int noteId = data.noteId();
+        // MIDI input still reaches this screen while the controls screen is over it, where the removal check does not tick
+        if (isBlockInstrumentGone()) {
+            return;
+        }
 
         if (noteId >= 0 && noteId < buttonPushStates.length && !buttonPushStates[noteId]) {
             int note = IItemInstrument.idToNote(noteId);
@@ -306,28 +347,71 @@ public class GuiInstrument extends Screen {
             player.level().addParticle(ParticleTypes.NOTE, player.getX(), player.getY() + 2.2D, player.getZ(), note / 24.0D, 0.0D, 0.0D);
             buttonPushStates[noteId] = true;
 
-            SingleNotePacket pack = new SingleNotePacket(note, instrument, false, data.volume());
-            sendToServer(pack);
+            // The preview-only harp has no network id
+            if (instrument.getInstrumentId() >= 0) {
+                SingleNotePacket pack = new SingleNotePacket(note, instrument, false, data.volume(), blockInsPos);
+                sendToServer(pack);
+            }
         }
     }
 
     private void stopSound(int noteId) {
-        if (noteId >= 0 && noteId < buttonPushStates.length && buttonPushStates[noteId] && noteSounds[noteId] != null) {
-            noteSounds[noteId].stopSound();
+        if (noteId >= 0 && noteId < buttonPushStates.length && buttonPushStates[noteId]) {
+            NoteSound sound = noteSounds[noteId];
+            if (sound == null) {
+                return;
+            }
+            sound.stopSound();
             noteSounds[noteId] = null;
             buttonPushStates[noteId] = false;
 
-            int note = IItemInstrument.idToNote(noteId);
-            SingleNotePacket pack = new SingleNotePacket(note, instrument, true, 1f);
-            sendToServer(pack);
+            if (instrument.getInstrumentId() >= 0) {
+                int note = IItemInstrument.idToNote(noteId);
+                SingleNotePacket pack = new SingleNotePacket(note, instrument, true, 1f, blockInsPos);
+                sendToServer(pack);
+            }
         }
+    }
+
+    private boolean isHeldByKeyboard(int noteId) {
+        return heldKeyNotes.containsValue(noteId);
+    }
+
+    private boolean isHeldByMidi(int noteId) {
+        return noteId >= 0 && noteId < midiHolds.length && midiHolds[noteId] > 0;
+    }
+
+    private void pressMidiNote(MidiHandler.MidiData data) {
+        int noteId = data.noteId();
+        if (noteId >= 0 && noteId < midiHolds.length) {
+            midiHolds[noteId]++;
+            playSound(data);
+        }
+    }
+
+    private void releaseMidiNote(int noteId) {
+        if (!isHeldByMidi(noteId)) {
+            return;
+        }
+        midiHolds[noteId]--;
+        if (midiHolds[noteId] == 0 && !isHeldByKeyboard(noteId) && noteId != mouseHeldNote) {
+            stopSound(noteId);
+        }
+    }
+
+    private void releaseMouseNote() {
+        if (!isHeldByKeyboard(mouseHeldNote) && !isHeldByMidi(mouseHeldNote)) {
+            stopSound(mouseHeldNote);
+        }
+        mouseHeldNote = -1;
     }
 
     private void stopAllSounds() {
         for (int noteId = 0; noteId < buttonPushStates.length; noteId++) {
             stopSound(noteId);
         }
-        Arrays.fill(heldKeyNotes, -1);
+        heldKeyNotes.clear();
+        Arrays.fill(midiHolds, 0);
     }
 
     @Override
@@ -335,19 +419,15 @@ public class GuiInstrument extends Screen {
         int mouseX = (int) Math.round(event.x());
         int mouseY = (int) Math.round(event.y());
 
-        int noteId = noteIdFromPos(mouseX, mouseY);
-        playSound(noteId);
+        releaseMouseNote();
+        mouseHeldNote = noteIdFromPos(mouseX, mouseY);
+        playSound(mouseHeldNote);
         return super.mouseClicked(event, isDoubleClick);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        int mouseX = (int) Math.round(event.x());
-        int mouseY = (int) Math.round(event.y());
-
-        int noteId = noteIdFromPos(mouseX, mouseY);
-        stopSound(noteId);
-
+        releaseMouseNote();
         return super.mouseReleased(event);
     }
 
@@ -355,13 +435,11 @@ public class GuiInstrument extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         int mouseX = (int) Math.round(event.x());
         int mouseY = (int) Math.round(event.y());
-        int prevMouseX = (int) Math.round(event.x() - deltaX);
-        int prevMouseY = (int) Math.round(event.y() - deltaY);
 
-        int prevNoteId = noteIdFromPos(prevMouseX, prevMouseY);
         int currentNoteId = noteIdFromPos(mouseX, mouseY);
-        if (prevNoteId != currentNoteId) {
-            stopSound(prevNoteId);
+        if (currentNoteId != mouseHeldNote) {
+            releaseMouseNote();
+            mouseHeldNote = currentNoteId;
             playSound(currentNoteId);
         }
 
@@ -375,44 +453,62 @@ public class GuiInstrument extends Screen {
         setFocused(null);
         super.keyPressed(event);
 
-        int key = noteKeyIndex(scanCode);
-        if (key >= 0 && heldKeyNotes[key] < 0) {
-            // Caps Lock toggles Shift, so holding Shift with it on plays the unshifted octaves
-            boolean shifted = event.hasShiftDown() != ((event.modifiers() & GLFW.GLFW_MOD_CAPS_LOCK) != 0);
-            heldKeyNotes[key] = firstKeyboardNoteId() + key + (shifted ? NOTE_KEYS : 0);
-            playSound(heldKeyNotes[key]);
+        // A key bound to an octave control changes the octave rather than playing a note
+        if (MusicControl.INSTRUMENT_OCTAVE_DOWN.matchesKey(keyCode, scanCode, event.modifiers())) {
+            decreaseOctave();
+            return true;
+        }
+        if (MusicControl.INSTRUMENT_OCTAVE_UP.matchesKey(keyCode, scanCode, event.modifiers())) {
+            increaseOctave();
+            return true;
         }
 
-        if (keyCode == GLFW.GLFW_KEY_A) {
-            decreaseOctave();
-        } else if (keyCode == GLFW.GLFW_KEY_S) {
-            increaseOctave();
+        // Caps Lock toggles Shift, so holding Shift with it on plays the keys bound without it
+        int modifiers = event.modifiers();
+        if ((modifiers & GLFW.GLFW_MOD_CAPS_LOCK) != 0) {
+            modifiers ^= GLFW.GLFW_MOD_SHIFT;
+        }
+        int semitone = NoteKey.find(NoteKey.INSTRUMENT, keyCode, scanCode, modifiers);
+        InputConstants.Key key = InputConstants.getKey(event);
+        if (semitone >= 0 && !heldKeyNotes.containsKey(key)) {
+            int noteId = firstKeyboardNoteId() + semitone;
+            heldKeyNotes.put(key, noteId);
+            playSound(noteId);
         }
         return true;
     }
 
+    // The GUI keeps its MIDI devices and sounds while the controls screen is over it, and closes once that screen goes
+    private void openControls() {
+        stopAllSounds();
+        controlsOpen = true;
+        minecraft.setScreen(new MusicControlsScreen(this, () -> {
+            controlsOpen = false;
+            removed();
+        }, Stream.<Bindable>concat(MusicControl.INSTRUMENT_CONTROLS.stream(), NoteKey.INSTRUMENT.stream()).toList()));
+    }
+
     private void decreaseOctave() {
-        if (currentKeyboardOctave > -3) {
-            currentKeyboardOctave--;
-            midiHandler.setCurrentOctave(currentKeyboardOctave);
+        if (ClientConfig.keyboardOctave() > MIN_OCTAVE) {
+            ClientConfig.setKeyboardOctave(ClientConfig.keyboardOctave() - 1);
+            midiHandler.setCurrentOctave(ClientConfig.keyboardOctave());
             stopAllSounds();
         }
     }
 
     private void increaseOctave() {
-        if (currentKeyboardOctave < instrument.getMaxOctave()) {
-            currentKeyboardOctave++;
-            midiHandler.setCurrentOctave(currentKeyboardOctave);
+        if (ClientConfig.keyboardOctave() < instrument.getMaxOctave()) {
+            ClientConfig.setKeyboardOctave(ClientConfig.keyboardOctave() + 1);
+            midiHandler.setCurrentOctave(ClientConfig.keyboardOctave());
             stopAllSounds();
         }
     }
 
     @Override
     public boolean keyReleased(KeyEvent event) {
-        int key = noteKeyIndex(event.scancode());
-        if (key >= 0) {
-            stopSound(heldKeyNotes[key]);
-            heldKeyNotes[key] = -1;
+        Integer noteId = heldKeyNotes.remove(InputConstants.getKey(event));
+        if (noteId != null && noteId != mouseHeldNote && !isHeldByMidi(noteId)) {
+            stopSound(noteId);
         }
         return true;
     }
@@ -420,6 +516,10 @@ public class GuiInstrument extends Screen {
     // GLFW reports Caps Lock in key modifiers only while lock key mods are on
     @Override
     public void added() {
+        if (controlsOpen) {
+            controlsOpen = false;
+            return;
+        }
         long window = Minecraft.getInstance().getWindow().handle();
         previousLockKeyMods = GLFW.glfwGetInputMode(window, GLFW.GLFW_LOCK_KEY_MODS);
         GLFW.glfwSetInputMode(window, GLFW.GLFW_LOCK_KEY_MODS, GLFW.GLFW_TRUE);
@@ -427,7 +527,12 @@ public class GuiInstrument extends Screen {
 
     @Override
     public void removed() {
+        if (controlsOpen) {
+            return;
+        }
         GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_LOCK_KEY_MODS, previousLockKeyMods);
         midiHandler.closeDevices();
+        // Keys still held when the screen closes never get their release, so their notes end here
+        stopAllSounds();
     }
 }

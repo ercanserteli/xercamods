@@ -8,6 +8,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -15,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -45,6 +47,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import xerca.xercamusic.client.MusicManagerClient;
 import xerca.xercamusic.common.*;
+import xerca.xercamusic.common.block.BlockInstrument;
 import xerca.xercamusic.common.block.BlockMetronome;
 import xerca.xercamusic.common.block.BlockMusicBox;
 import xerca.xercamusic.common.block.BlockSteelpan;
@@ -56,9 +59,12 @@ import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.common.item.RecipeNoteCloning;
 import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacket;
+import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacket;
 import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacket;
 import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacket;
 import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacket;
+import xerca.xercamusic.common.packets.serverbound.MusicEndedPacket;
+import xerca.xercamusic.common.packets.serverbound.MusicEndedPacketHandler;
 import xerca.xercamusic.common.packets.serverbound.MusicUpdatePacket;
 import xerca.xercamusic.common.packets.serverbound.MusicUpdatePacketHandler;
 import xerca.xercamusic.common.packets.serverbound.SendNotesPartToServerPacket;
@@ -557,16 +563,17 @@ public final class MusicRegressionGameTests {
         part0.add(new NoteEvent((byte) 64, (short) 1, (byte) 80, (byte) 1));
         part1.add(new NoteEvent((byte) 66, (short) 2, (byte) 90, (byte) 1));
 
-        boolean doneAfterFirst = MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, part0));
-        boolean doneAfterSecond = MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, part1));
+        UUID uploader = UUID.randomUUID();
+        boolean doneAfterFirst = MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, part0), uploader);
+        boolean doneAfterSecond = MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, part1), uploader);
 
         assertTrue(helper, !doneAfterFirst, "Expected first notes part to be incomplete");
         assertTrue(helper, doneAfterSecond, "Expected second notes part to complete the buffer");
 
-        List<NoteEvent> joined = MusicManager.getFinishedNotesFromBuffer(id);
+        List<NoteEvent> joined = MusicManager.getFinishedNotesFromBuffer(uploader, id);
         assertTrue(helper, joined.size() == 2, "Expected joined notes from finished temp buffer");
 
-        List<NoteEvent> secondRead = MusicManager.getFinishedNotesFromBuffer(id);
+        List<NoteEvent> secondRead = MusicManager.getFinishedNotesFromBuffer(uploader, id);
         assertTrue(helper, secondRead.isEmpty(), "Expected finished temp buffer to be consumed and removed");
         helper.succeed();
     }
@@ -694,13 +701,13 @@ public final class MusicRegressionGameTests {
     public void musicBoxUpdatePacketRoundTripsSheetTitle(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 3);
         ItemStack titled = createSheetStack(UUID.randomUUID(), 2, 0, 16, 8, 0.5f, "Song Title", "author");
-        MusicBoxUpdatePacket titledPacket = roundTrip(MusicBoxUpdatePacket.create(pos, titled, Items.GUITAR));
+        MusicBoxUpdatePacket titledPacket = roundTrip(MusicBoxUpdatePacket.create(pos, titled, new ItemStack(Items.GUITAR)));
         assertTrue(helper, "Song Title".equals(titledPacket.title()), "Expected the sheet title to survive encoding");
         assertTrue(helper, titledPacket.version() == 2 && titledPacket.length() == 16 && titledPacket.bps() == 8,
                 "Expected the sheet values to survive encoding alongside the title");
 
         ItemStack untitled = createSheetStack(UUID.randomUUID(), 2, 0, 16, 8, 0.5f, null, null);
-        MusicBoxUpdatePacket untitledPacket = roundTrip(MusicBoxUpdatePacket.create(pos, untitled, Items.GUITAR));
+        MusicBoxUpdatePacket untitledPacket = roundTrip(MusicBoxUpdatePacket.create(pos, untitled, new ItemStack(Items.GUITAR)));
         assertTrue(helper, untitledPacket.sheetSent() && !untitledPacket.noSheet() && untitledPacket.title() == null,
                 "Expected an unsigned sheet to decode without a title");
         helper.succeed();
@@ -952,14 +959,14 @@ public final class MusicRegressionGameTests {
         assertTrue(helper, exportedMarkers.size() == markers.size(),
                 "Expected unsigned export to write the sheet volume markers");
 
+        Player importer = makeMockSurvivalPlayer(helper);
         assertTrue(helper, !MusicManager.addNotesPart(new SendNotesPartToServerPacket(originalId, 2, 0,
-                        new ArrayList<>(exportedNotes.subList(0, 1)))),
+                        new ArrayList<>(exportedNotes.subList(0, 1))), importer.getUUID()),
                 "Expected the first multipart note payload to leave the import buffer incomplete");
         assertTrue(helper, MusicManager.addNotesPart(new SendNotesPartToServerPacket(originalId, 2, 1,
-                        new ArrayList<>(exportedNotes.subList(1, exportedNotes.size())))),
+                        new ArrayList<>(exportedNotes.subList(1, exportedNotes.size()))), importer.getUUID()),
                 "Expected the second multipart note payload to complete the import buffer");
 
-        Player importer = makeMockSurvivalPlayer(helper);
         importer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
         CommandImport.doImport(exportedTag, null, originalId, importer);
 
@@ -984,7 +991,7 @@ public final class MusicRegressionGameTests {
                 "Expected unsigned import to restore the multipart note payload");
         assertTrue(helper, importedData.volumeMarkers() != null && importedData.volumeMarkers().size() == markers.size(),
                 "Expected unsigned import to restore exported volume markers");
-        assertTrue(helper, MusicManager.getFinishedNotesFromBuffer(originalId).isEmpty(),
+        assertTrue(helper, MusicManager.getFinishedNotesFromBuffer(importer.getUUID(), originalId).isEmpty(),
                 "Expected unsigned import to consume and clear the multipart note buffer");
 
         deleteIfExists(helper, path);
@@ -1807,6 +1814,581 @@ public final class MusicRegressionGameTests {
         ItemEntity ejected = requireSingleDroppedItemNear(helper, boxPos, Items.GUITAR, "Expected the guitar to be ejected");
         String name = ejected.getItem().getHoverName().getString();
         assertTrue(helper, "Stage Guitar".equals(name), "Expected the ejected guitar to keep its name, got " + name);
+        helper.succeed();
+    }
+
+    private static void processUpdate(MusicUpdatePacket packet, ServerPlayer player) throws ReflectiveOperationException {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        packet.encode(buf);
+        Method process = MusicUpdatePacketHandler.class.getDeclaredMethod("processMessage",
+                MusicUpdatePacket.class, ServerPlayer.class, MinecraftServer.class);
+        process.setAccessible(true);
+        process.invoke(null, MusicUpdatePacket.decode(buf), player, player.level().getServer());
+    }
+
+    private static MusicUpdatePacket updatePacket(MusicUpdatePacket.FieldFlag flag, @Nullable List<NoteEvent> notes, byte bps,
+                                                  @Nullable String title, UUID id, int version) {
+        try {
+            return MusicUpdatePacket.create(flag, notes, null, (short) 9, bps, 1.0f, title != null, title,
+                    (byte) 0, false, id, version, (byte) 12);
+        } catch (ImportMusicSendPacket.NotesTooLargeException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ArrayList<NoteEvent> singleNote(int note, int time) {
+        return new ArrayList<>(List.of(new NoteEvent((byte) note, (short) time, (byte) 100, (byte) 1)));
+    }
+
+    private static CompoundTag signedSheetTag(UUID id, int version) {
+        CompoundTag tag = new CompoundTag();
+        tag.store(ItemMusicSheet.KEY_ID, UUIDUtil.CODEC, id);
+        tag.putInt(ItemMusicSheet.KEY_VERSION, version);
+        tag.putInt(ItemMusicSheet.KEY_GENERATION, 1);
+        tag.putInt(ItemMusicSheet.KEY_LENGTH, 9);
+        tag.putByte(ItemMusicSheet.KEY_BPS, (byte) 8);
+        tag.putString(ItemMusicSheet.KEY_TITLE, "song");
+        tag.putString(ItemMusicSheet.KEY_AUTHOR, "composer");
+        return tag;
+    }
+
+    @GameTest
+    public void signedCopyKeepsItsMusicButTakesPlaybackSettings(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(id, 1, 2, 1, 8, 1.0f, "song", "composer"));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasNotes = true;
+            flag.hasLength = true;
+            flag.hasVersion = true;
+            flag.hasId = true;
+            flag.hasBps = true;
+            processUpdate(updatePacket(flag, singleNote(70, 8), (byte) 16, null, id, 2), player);
+
+            ItemStack held = player.getMainHandItem();
+            assertTrue(helper, held.getOrDefault(Items.SHEET_VERSION, -1) == 1, "Expected a signed copy to keep its version");
+            assertTrue(helper, held.getOrDefault(Items.SHEET_BPS, (byte) 0) == 16, "Expected a signed copy to still take a new tempo");
+            MusicManager.MusicData data = requireMusicData(helper, id, 1, "Expected the signed music to stay on the server");
+            assertTrue(helper, data.version() == 1 && data.notes().size() == 1 && data.notes().getFirst().note == 64,
+                    "Expected a save from a copy not to replace the music every copy of the signed sheet shares");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void saveForAnotherSheetDoesNotLandOnTheHeldSheet(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID heldId = UUID.randomUUID();
+        UUID editedId = UUID.randomUUID();
+        MusicManager.setMusicData(heldId, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(heldId, 1, 0, 1, 8, 1.0f, null, null));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasNotes = true;
+            flag.hasLength = true;
+            flag.hasVersion = true;
+            flag.hasId = true;
+            processUpdate(updatePacket(flag, singleNote(70, 8), (byte) 8, null, editedId, 5), player);
+
+            ItemStack held = player.getMainHandItem();
+            assertTrue(helper, heldId.equals(held.get(Items.SHEET_ID)) && held.getOrDefault(Items.SHEET_VERSION, -1) == 1
+                            && held.getOrDefault(Items.SHEET_LENGTH, -1) == 1,
+                    "Expected a late save of another sheet to leave the held sheet as it was");
+            assertTrue(helper, MusicManager.getMusicData(editedId, 0, helper.getLevel().getServer()) == null,
+                    "Expected the late save to be dropped rather than stored");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void signingWithABlankTitleIsRejected(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(id, 1, 0, 1, 8, 1.0f, null, null));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasSigned = true;
+            flag.hasTitle = true;
+            flag.hasId = true;
+            processUpdate(updatePacket(flag, null, (byte) 8, "   ", id, 1), player);
+
+            ItemStack held = player.getMainHandItem();
+            assertTrue(helper, held.getOrDefault(Items.SHEET_GENERATION, 0) == 0 && held.get(Items.SHEET_TITLE) == null,
+                    "Expected a title of only spaces not to sign the sheet");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void signedImportKeepsTheMusicAlreadyOnTheServer(GameTestHelper helper) {
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 2, singleNote(64, 0), null, helper.getLevel().getServer());
+        Player importer = makeMockSurvivalPlayer(helper);
+        importer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
+        CommandImport.doImport(signedSheetTag(id, 1), singleNote(70, 8), null, importer);
+
+        ItemStack imported = findImportedSheet(importer);
+        assertTrue(helper, id.equals(imported.get(Items.SHEET_ID)) && imported.getOrDefault(Items.SHEET_VERSION, -1) == 2,
+                "Expected the imported copy to point at the version already saved for that song");
+        MusicManager.MusicData data = requireMusicData(helper, id, 2, "Expected the saved song to remain");
+        assertTrue(helper, data.version() == 2 && data.notes().size() == 1 && data.notes().getFirst().note == 64,
+                "Expected an older or edited export not to replace a signed song already on the server");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void importWithoutABlankSheetStoresNoMusic(GameTestHelper helper) {
+        UUID id = UUID.randomUUID();
+        Player importer = makeMockSurvivalPlayer(helper);
+        importer.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(helper, 4, 8));
+        CommandImport.doImport(signedSheetTag(id, 1), singleNote(70, 8), null, importer);
+
+        assertTrue(helper, MusicManager.getMusicData(id, 0, helper.getLevel().getServer()) == null,
+                "Expected a failed import not to store its music on the server");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void creativeImportWithAFullInventoryDropsTheSheet(GameTestHelper helper) {
+        Player importer = helper.makeMockPlayer(GameType.CREATIVE);
+        importer.snapTo(helper.absoluteVec(new Vec3(1, 2, 1)));
+        for (int slot = 0; slot < importer.getInventory().getNonEquipmentItems().size(); slot++) {
+            importer.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.STONE));
+        }
+        CompoundTag tag = new CompoundTag();
+        NoteEvent.fillNBTFromArray(singleNote(64, 0), tag);
+        tag.putInt(ItemMusicSheet.KEY_LENGTH, 1);
+        CommandImport.doImport(tag, singleNote(64, 0), null, importer);
+
+        List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, importer.getBoundingBox().inflate(4.0D),
+                item -> item.getItem().is(Items.MUSIC_SHEET));
+        assertTrue(helper, dropped.size() == 1, "Expected the imported sheet to drop when the creative inventory is full, found " + dropped.size());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicEndsOnlyWhenThePerformerSaysSo(GameTestHelper helper) throws ReflectiveOperationException {
+        ServerPlayer performer = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        ServerPlayer listener = makeServerPlayerAt(helper, new Vec3(3, 2, 1));
+        try {
+            performer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GUITAR));
+            performer.setItemSlot(EquipmentSlot.OFFHAND, createSheetStack(helper, 8, 8));
+            EntityMusicSpirit spirit = new EntityMusicSpirit(helper.getLevel(), performer, (IItemInstrument) Items.GUITAR);
+            helper.getLevel().addFreshEntity(spirit);
+            Method process = MusicEndedPacketHandler.class.getDeclaredMethod("processMessage", MusicEndedPacket.class, ServerPlayer.class);
+            process.setAccessible(true);
+
+            process.invoke(null, new MusicEndedPacket(spirit.getId()), listener);
+            spirit.tick();
+            assertTrue(helper, !spirit.isRemoved(), "Expected a listener finishing the song first not to end the performance");
+
+            process.invoke(null, new MusicEndedPacket(spirit.getId()), performer);
+            spirit.tick();
+            assertTrue(helper, spirit.isRemoved(), "Expected the performer finishing the song to end the performance");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(performer);
+            helper.getLevel().getServer().getPlayerList().remove(listener);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void blockInstrumentStopsWhenThePlayerSwitchesToAnotherSheet(GameTestHelper helper) {
+        BlockPos pianoPos = new BlockPos(2, 2, 2);
+        placePiano(helper, pianoPos, Direction.NORTH);
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(3.5D, 2.0D, 2.5D));
+        try {
+            ItemStack played = createSheetStack(helper, 8, 8);
+            player.setItemSlot(EquipmentSlot.MAINHAND, played);
+            BlockInstrument piano = (BlockInstrument) helper.getLevel().getBlockState(helper.absolutePos(pianoPos)).getBlock();
+            piano.playMusic(helper.getLevel(), player, helper.absolutePos(pianoPos), true);
+            EntityMusicSpirit spirit = requireSingleSpiritNear(helper, pianoPos, "Expected the piano to start playing");
+
+            player.setItemSlot(EquipmentSlot.MAINHAND, played.copy());
+            spirit.tick();
+            assertTrue(helper, !spirit.isRemoved(), "Expected a copy of the same song to keep the performance going");
+
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(helper, 8, 8));
+            spirit.tick();
+            assertTrue(helper, spirit.isRemoved(), "Expected switching to another song to stop the performance");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void blockInstrumentSecondUseStopsPlaybackFromTheEdgeOfItsRange(GameTestHelper helper) {
+        BlockPos pianoPos = new BlockPos(1, 2, 1);
+        placePiano(helper, pianoPos, Direction.NORTH);
+        // 3.8 blocks from the piano's centre, within its four block range but beyond three blocks of the player's box
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(5.3D, 2.0D, 1.5D));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(helper, 8, 8));
+            BlockInstrument piano = (BlockInstrument) helper.getLevel().getBlockState(helper.absolutePos(pianoPos)).getBlock();
+            piano.playMusic(helper.getLevel(), player, helper.absolutePos(pianoPos), true);
+            piano.playMusic(helper.getLevel(), player, helper.absolutePos(pianoPos), true);
+
+            List<EntityMusicSpirit> spirits = spiritsNear(helper, pianoPos);
+            assertTrue(helper, spirits.size() == 1, "Expected the second use to stop the song rather than start another, found " + spirits.size());
+            spirits.getFirst().tick();
+            assertTrue(helper, spirits.getFirst().isRemoved(), "Expected the second use to stop the performance");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicBoxLoadedMidPulseEndsThePulse(GameTestHelper helper) {
+        BlockPos boxPos = new BlockPos(1, 2, 1);
+        placeMusicBox(helper, boxPos, Direction.NORTH);
+        BlockPos absolutePos = helper.absolutePos(boxPos);
+        BlockState pulsing = helper.getLevel().getBlockState(absolutePos).setValue(BlockMusicBox.POWERING, true);
+        helper.getLevel().setBlockAndUpdate(absolutePos, pulsing);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        BlockEntity reloaded = BlockEntity.loadStatic(absolutePos, pulsing,
+                requireMusicBox(helper, boxPos).saveWithFullMetadata(registries), registries);
+        assertTrue(helper, reloaded instanceof TileEntityMusicBox, "Expected the saved music box to load again");
+        if (reloaded != null) {
+            helper.getLevel().setBlockEntity(reloaded);
+        }
+
+        for (int i = 0; i < 11; i++) {
+            tickMusicBox(helper, boxPos);
+        }
+        assertTrue(helper, !helper.getLevel().getBlockState(absolutePos).getValue(BlockMusicBox.POWERING),
+                "Expected a music box saved during its output pulse to end the pulse after loading");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicBoxUpdateTagLetsALateClientJoinPlayback(GameTestHelper helper) {
+        BlockPos boxPos = new BlockPos(1, 2, 1);
+        placeMusicBox(helper, boxPos, Direction.NORTH);
+        TileEntityMusicBox musicBox = requireMusicBox(helper, boxPos);
+        musicBox.setInstrument(new ItemStack(Items.GUITAR));
+        musicBox.setSheetStack(createSheetStack(helper, 200, 8), false);
+        BlockPos absolutePos = helper.absolutePos(boxPos);
+        helper.getLevel().setBlockAndUpdate(absolutePos, helper.getLevel().getBlockState(absolutePos)
+                .setValue(BlockMusicBox.HAS_INSTRUMENT, true)
+                .setValue(BlockMusicBox.HAS_MUSIC, true));
+        tickMusicBox(helper, boxPos);
+        setMusicBoxPowered(helper, boxPos, true);
+        for (int i = 0; i < 5; i++) {
+            tickMusicBox(helper, boxPos);
+        }
+        assertTrue(helper, isMusicBoxPlaying(helper, musicBox), "Expected the music box to be playing");
+
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        assertTrue(helper, !musicBox.saveWithFullMetadata(registries).contains("playing_age"),
+                "Expected playback progress to stay out of the saved block entity");
+        BlockEntity joined = BlockEntity.loadStatic(absolutePos, helper.getLevel().getBlockState(absolutePos),
+                musicBox.getUpdateTag(registries), registries);
+        assertTrue(helper, joined instanceof TileEntityMusicBox box && isMusicBoxPlaying(helper, box),
+                "Expected a client loading a playing box from its update tag to be playing too");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void abandonedUploadsAreDroppedWhenTheirPlayerLeaves(GameTestHelper helper) {
+        UUID uploader = UUID.randomUUID();
+        UUID otherUploader = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        UUID otherId = UUID.randomUUID();
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, singleNote(64, 0)), uploader);
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(otherId, 2, 0, singleNote(64, 0)), otherUploader);
+
+        MusicManager.clearTransfersFrom(uploader);
+        assertTrue(helper, !MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, singleNote(65, 1)), uploader),
+                "Expected the leaving player's unfinished upload to be dropped");
+        assertTrue(helper, MusicManager.addNotesPart(new SendNotesPartToServerPacket(otherId, 2, 1, singleNote(65, 1)), otherUploader),
+                "Expected other players' uploads to be kept");
+        MusicManager.clearTransfersFrom(uploader);
+        MusicManager.getFinishedNotesFromBuffer(otherUploader, otherId);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void clipboardDecodeAcceptsMoreNotesThanOnePacketCarries(GameTestHelper helper) {
+        NoteEvent[] notes = new NoteEvent[Mod.MAX_NOTES_IN_PACKET + 1];
+        for (int i = 0; i < notes.length; i++) {
+            notes[i] = new NoteEvent((byte) (IItemInstrument.MIN_NOTE + i % 48), (short) (i / 48), (byte) 100, (byte) 1);
+        }
+        MusicClipboard.ParsedMusic parsed = MusicClipboard.decodeBytes(clipboardBytes(notes));
+        assertTrue(helper, parsed != null && parsed.notes().size() == notes.length,
+                "Expected a copied selection larger than one network packet to paste");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void noteCloningKeepsThePreviewLockAndMeasureInterval(GameTestHelper helper) {
+        RecipeNoteCloning recipe = new RecipeNoteCloning(CraftingBookCategory.MISC);
+        ItemStack original = createSheetStack(UUID.randomUUID(), 1, 1, 8, 8, 1.0f, "song", "composer");
+        original.set(Items.SHEET_PREV_INSTRUMENT_LOCKED, true);
+        original.set(Items.SHEET_HIGHLIGHT_INTERVAL, (byte) 7);
+        List<ItemStack> items = new ArrayList<>(Collections.nCopies(9, ItemStack.EMPTY));
+        items.set(0, original);
+        items.set(1, new ItemStack(Items.MUSIC_SHEET));
+        ItemStack copy = recipe.assemble(CraftingInput.of(3, 3, items), helper.getLevel().registryAccess());
+
+        assertTrue(helper, Boolean.TRUE.equals(copy.get(Items.SHEET_PREV_INSTRUMENT_LOCKED)),
+                "Expected a copy to keep the original's preview instrument lock");
+        assertTrue(helper, copy.getOrDefault(Items.SHEET_HIGHLIGHT_INTERVAL, (byte) 12) == 7,
+                "Expected a copy to keep the original's measure interval");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void exportFallsBackToTheOffhandWhenTheMainHandSheetIsBlank(GameTestHelper helper) {
+        String exportName = "offhand_fallback_export";
+        Path path = exportPath(exportName);
+        deleteIfExists(helper, path);
+        UUID id = UUID.randomUUID();
+        MusicManagerClient.setMusicData(id, 1, singleNote(64, 0), null);
+        Player exporter = makeMockSurvivalPlayer(helper);
+        exporter.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
+        exporter.setItemSlot(EquipmentSlot.OFFHAND, createSheetStack(id, 1, 0, 1, 8, 1.0f, null, null));
+
+        assertTrue(helper, CommandExport.doExport(exporter, exportName), "Expected the export to report success");
+        assertTrue(helper, Files.exists(path), "Expected the offhand sheet to be written when the main hand sheet is blank");
+        deleteIfExists(helper, path);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void blankSheetCannotTakeOverAnExistingSong(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID existingId = UUID.randomUUID();
+        MusicManager.setMusicData(existingId, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasNotes = true;
+            flag.hasLength = true;
+            flag.hasVersion = true;
+            flag.hasId = true;
+            processUpdate(updatePacket(flag, singleNote(70, 8), (byte) 8, null, existingId, 2), player);
+
+            assertTrue(helper, player.getMainHandItem().get(Items.SHEET_ID) == null,
+                    "Expected a blank sheet not to take the id of a song that already exists");
+            MusicManager.MusicData data = requireMusicData(helper, existingId, 1, "Expected the existing song to stay");
+            assertTrue(helper, data.version() == 1 && data.notes().getFirst().note == 64,
+                    "Expected the existing song's notes not to be replaced from a blank sheet");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void multipartSaveSentRightAfterItsPartsLandsOnTheHeldSheet(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID id = UUID.randomUUID();
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
+            MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, singleNote(64, 0)), player.getUUID());
+            MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, singleNote(65, 1)), player.getUUID());
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasNotes = true;
+            flag.hasLength = true;
+            flag.hasVersion = true;
+            flag.hasId = true;
+            processUpdate(updatePacket(flag, null, (byte) 8, null, id, 1), player);
+
+            assertTrue(helper, id.equals(player.getMainHandItem().get(Items.SHEET_ID)),
+                    "Expected the multipart save to land on the sheet held when it was sent");
+            MusicManager.MusicData data = requireMusicData(helper, id, 1, "Expected the multipart notes to be stored");
+            assertTrue(helper, data.notes().size() == 2, "Expected both uploaded parts in the saved song");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void multipartSaveWithoutItsPartsLeavesTheSheetUnchanged(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(id, 1, 0, 1, 8, 1.0f, null, null));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasNotes = true;
+            flag.hasLength = true;
+            flag.hasVersion = true;
+            flag.hasId = true;
+            flag.hasSigned = true;
+            flag.hasTitle = true;
+            processUpdate(updatePacket(flag, null, (byte) 8, "song", id, 2), player);
+
+            ItemStack held = player.getMainHandItem();
+            assertTrue(helper, held.getOrDefault(Items.SHEET_VERSION, -1) == 1 && held.getOrDefault(Items.SHEET_LENGTH, -1) == 1,
+                    "Expected a save whose parts never arrived not to point the sheet at a version that was never stored");
+            assertTrue(helper, held.getOrDefault(Items.SHEET_GENERATION, 0) == 0,
+                    "Expected a save whose parts never arrived not to sign the sheet with its old notes");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void uploadsFromTwoPlayersForTheSameSongStayApart(GameTestHelper helper) {
+        UUID id = UUID.randomUUID();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, singleNote(64, 0)), first);
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 0, singleNote(70, 0)), second);
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, singleNote(65, 1)), first);
+        MusicManager.addNotesPart(new SendNotesPartToServerPacket(id, 2, 1, singleNote(71, 1)), second);
+
+        List<NoteEvent> firstNotes = MusicManager.getFinishedNotesFromBuffer(first, id);
+        List<NoteEvent> secondNotes = MusicManager.getFinishedNotesFromBuffer(second, id);
+        assertTrue(helper, firstNotes.size() == 2 && firstNotes.getFirst().note == 64 && firstNotes.get(1).note == 65,
+                "Expected the first player's upload to keep only its own parts");
+        assertTrue(helper, secondNotes.size() == 2 && secondNotes.getFirst().note == 70 && secondNotes.get(1).note == 71,
+                "Expected the second player's upload to survive the first one finishing");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void signedOriginalKeepsItsAuthorsPlaybackSettings(GameTestHelper helper) throws ReflectiveOperationException {
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, singleNote(64, 0), null, helper.getLevel().getServer());
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        try {
+            player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(id, 1, 1, 1, 8, 1.0f, "song", "composer"));
+            MusicUpdatePacket.FieldFlag flag = new MusicUpdatePacket.FieldFlag();
+            flag.hasBps = true;
+            processUpdate(updatePacket(flag, null, (byte) 16, null, id, 1), player);
+
+            assertTrue(helper, player.getMainHandItem().getOrDefault(Items.SHEET_BPS, (byte) 0) == 8,
+                    "Expected someone else's signed original to keep its author's tempo");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void importWithANegativeGenerationIsRejected(GameTestHelper helper) {
+        UUID id = UUID.randomUUID();
+        Player importer = makeMockSurvivalPlayer(helper);
+        importer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.MUSIC_SHEET));
+        CompoundTag tag = signedSheetTag(id, 1);
+        tag.putInt(ItemMusicSheet.KEY_GENERATION, -1);
+        CommandImport.doImport(tag, singleNote(70, 8), null, importer);
+
+        assertTrue(helper, importer.getMainHandItem().get(Items.SHEET_ID) == null
+                        && !importer.getMainHandItem().has(Items.SHEET_GENERATION),
+                "Expected a sheet file with a negative generation not to be imported");
+        assertTrue(helper, MusicManager.getMusicData(id, 0, helper.getLevel().getServer()) == null,
+                "Expected a rejected import not to store its music");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void sheetFileNamesStayInsideTheSheetFolder(GameTestHelper helper) {
+        assertTrue(helper, CommandExport.isValidSheetName("my_song-2.v+1"), "Expected a name the commands accept to be valid");
+        assertTrue(helper, !CommandExport.isValidSheetName("../escape") && !CommandExport.isValidSheetName("dir\\song")
+                        && !CommandExport.isValidSheetName("C:song") && !CommandExport.isValidSheetName(""),
+                "Expected names with path separators or drive letters to be rejected");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicDataResponseRejectsANoteCountLargerThanItsPayload(GameTestHelper helper) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeUUID(UUID.randomUUID());
+        buf.writeInt(1);
+        buf.writeInt(Integer.MAX_VALUE - 8);
+        MusicDataResponsePacket packet = MusicDataResponsePacket.decode(buf);
+        assertTrue(helper, packet.notes().isEmpty(), "Expected a count the payload cannot hold to decode as no notes");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void metronomeKeepsTempoAboveFortyBeatsPerSecond(GameTestHelper helper) {
+        BlockPos metronomePos = new BlockPos(1, 2, 1);
+        placeMetronome(helper, metronomePos, Direction.NORTH, 50, false);
+        TileEntityMetronome metronome = requireMetronome(helper, metronomePos);
+        setMetronomePowered(helper, metronomePos, true);
+        for (int i = 0; i < 20; i++) {
+            tickMetronome(helper, metronomePos);
+        }
+        // One click every other beat: the first at power on, then 50 beats over the next 19 ticks give 23 more
+        int countDown = getMetronomeCountDown(helper, metronome);
+        assertTrue(helper, countDown == 24, "Expected 24 clicks in the first second at 50 bps, got " + countDown);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicBoxFilledWhilePoweredWaitsForTheNextPulse(GameTestHelper helper) {
+        BlockPos boxPos = new BlockPos(1, 2, 1);
+        placeMusicBox(helper, boxPos, Direction.NORTH);
+        TileEntityMusicBox musicBox = requireMusicBox(helper, boxPos);
+        setMusicBoxPowered(helper, boxPos, true);
+        tickMusicBox(helper, boxPos);
+
+        musicBox.setInstrument(new ItemStack(Items.GUITAR));
+        musicBox.setSheetStack(createSheetStack(helper, 20, 1), false);
+        tickMusicBox(helper, boxPos);
+        assertTrue(helper, !isMusicBoxPlaying(helper, musicBox),
+                "Expected a box that was already powered not to start when it is filled, as a client loading it would not");
+
+        setMusicBoxPowered(helper, boxPos, false);
+        tickMusicBox(helper, boxPos);
+        setMusicBoxPowered(helper, boxPos, true);
+        tickMusicBox(helper, boxPos);
+        assertTrue(helper, isMusicBoxPlaying(helper, musicBox), "Expected the next pulse to start the box");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicSpiritEndsWhenItsPerformerLeaves(GameTestHelper helper) {
+        ServerPlayer player = makeServerPlayerAt(helper, new Vec3(1, 2, 1));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GUITAR));
+        player.setItemSlot(EquipmentSlot.OFFHAND, createSheetStack(helper, 20, 8));
+        EntityMusicSpirit spirit = new EntityMusicSpirit(helper.getLevel(), player, (IItemInstrument) Items.GUITAR);
+        helper.getLevel().addFreshEntity(spirit);
+        spirit.tick();
+        assertTrue(helper, !spirit.isRemoved(), "Expected the performance to go on while its performer is there");
+
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        spirit.tick();
+        assertTrue(helper, spirit.isRemoved(), "Expected the performance to end once its performer left");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void signedSheetStackSizeIsDataFixedOnWorldUpgrade(GameTestHelper helper) {
+        int dataVersion1204 = 3700;
+        CompoundTag sheetTag = new CompoundTag();
+        sheetTag.store(ItemMusicSheet.KEY_ID, UUIDUtil.CODEC, UUID.randomUUID());
+        sheetTag.putInt(ItemMusicSheet.KEY_GENERATION, 1);
+        sheetTag.putInt(ItemMusicSheet.KEY_VERSION, 1);
+        CompoundTag stackTag = new CompoundTag();
+        stackTag.putString("id", "xercamusic:music_sheet");
+        stackTag.putByte("Count", (byte) 1);
+        stackTag.put("tag", sheetTag);
+
+        int currentVersion = SharedConstants.getCurrentVersion().dataVersion().version();
+        Tag fixed = DataFixers.getDataFixer().update(References.ITEM_STACK,
+                new Dynamic<>(NbtOps.INSTANCE, (Tag) stackTag), dataVersion1204, currentVersion).getValue();
+        ItemStack stack = ItemStack.CODEC.parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), fixed)
+                .getOrThrow();
+        assertTrue(helper, stack.getMaxStackSize() == ItemMusicSheet.SIGNED_STACK_SIZE,
+                "Expected an upgraded signed sheet to stack like a newly signed one, got " + fixed);
         helper.succeed();
     }
 }

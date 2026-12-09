@@ -41,6 +41,10 @@ public final class CommandImport {
 
     private static int musicImport(CommandSourceStack stack, String name) {
         Mod.LOGGER.debug("Music import called. name: {}", name);
+        if (name.length() > ImportMusicPacket.MAX_NAME_LENGTH) {
+            stack.sendFailure(translatable("xercamusic.import.fail.4", name));
+            return 0;
+        }
 
         ImportMusicPacket pack = new ImportMusicPacket(name);
         try {
@@ -65,14 +69,18 @@ public final class CommandImport {
             return;
         }
 
+        // Checked before the music is stored, so a failed import leaves the saved songs as they were
+        if (!canReceiveImportedSheet(player)) {
+            discardUploadedNotes(tag, notes, importBufferId, player);
+            return;
+        }
+
         if (!loadAndSendMusicData(tag, notes, importBufferId, player)) {
             // load failed / broken / partial
             return;
         }
 
-        if (!giveImportedSheetToPlayer(tag, player)) {
-            return;
-        }
+        giveImportedSheetToPlayer(tag, player);
 
         player.displayClientMessage(translatable("xercamusic.import.success").withStyle(ChatFormatting.GREEN), false);
     }
@@ -116,6 +124,12 @@ public final class CommandImport {
         }
 
         int generation = tag.getIntOr(KEY_GENERATION, 0);
+        // The sheet's generation component cannot hold a negative value, so the item could not be saved
+        if (generation < 0) {
+            player.displayClientMessage(translatable("xercamusic.import.fail.5").withStyle(ChatFormatting.RED), false);
+            Mod.LOGGER.warn("Broken sheet file: invalid generation {}", generation);
+            return false;
+        }
         if (generation > 0 && generation < 3) {
             tag.putInt(KEY_GENERATION, generation + 1);
         }
@@ -145,17 +159,31 @@ public final class CommandImport {
             if (notes == null) {
                 // maybe it was sent in parts
                 UUID bufferId = importBufferId != null ? importBufferId : tagId;
-                notes = MusicManager.getFinishedNotesFromBuffer(bufferId);
+                notes = MusicManager.getFinishedNotesFromBuffer(player.getUUID(), bufferId);
                 if (notes.isEmpty()) {
                     return false;
                 }
             }
 
-            if (!validateNotes(notes, player)) {
-                return false;
+            // A signed song already on the server keeps its music, so an old or edited file cannot replace every copy of it
+            MusicManager.MusicData existing = tag.getString(KEY_TITLE).isPresent() ? MusicManager.getMusicData(tagId, 0, server) : null;
+            if (existing != null) {
+                notes = existing.notes();
+                volumeMarkers = existing.volumeMarkers();
+                ver = existing.version();
+                tag.putInt(KEY_VERSION, ver);
+                tag.putInt(KEY_LENGTH, lengthOf(notes));
+            } else {
+                if (!validateNotes(notes, player)) {
+                    return false;
+                }
+                if (!MusicDataResponsePacket.fitsInPayload(tagId, ver, notes, volumeMarkers)) {
+                    player.displayClientMessage(translatable("xercamusic.import.fail.5").withStyle(ChatFormatting.RED), false);
+                    Mod.LOGGER.warn("Sheet file is too large to send to clients");
+                    return false;
+                }
+                MusicManager.setMusicData(tagId, ver, notes, volumeMarkers, server);
             }
-
-            MusicManager.setMusicData(tagId, ver, notes, volumeMarkers, server);
             if (player instanceof ServerPlayer serverPlayer) {
                 sendToClient(serverPlayer, new MusicDataResponsePacket(tagId, ver, notes, volumeMarkers));
             }
@@ -216,22 +244,45 @@ public final class CommandImport {
         return true;
     }
 
-    private static boolean giveImportedSheetToPlayer(CompoundTag tag, Player player) {
+    private static int lengthOf(List<NoteEvent> notes) {
+        int length = 0;
+        for (NoteEvent note : notes) {
+            length = Math.max(length, note.time + note.length);
+        }
+        return length;
+    }
+
+    private static boolean canReceiveImportedSheet(Player player) {
         if (player.isCreative()) {
-            ItemStack itemStack = new ItemStack(Items.MUSIC_SHEET);
-            importIntoStack(itemStack, tag);
-            player.addItem(itemStack);
             return true;
         }
-
         ItemStack mainHandItem = player.getMainHandItem();
         if (!(mainHandItem.getItem() instanceof ItemMusicSheet) || !isEmptySheet(mainHandItem)) {
             player.displayClientMessage(translatable("xercamusic.import.fail.1").withStyle(ChatFormatting.RED), false);
             return false;
         }
-
-        importIntoStack(mainHandItem, tag);
         return true;
+    }
+
+    private static void discardUploadedNotes(CompoundTag tag, @Nullable List<NoteEvent> notes, @Nullable UUID importBufferId, Player player) {
+        UUID bufferId = importBufferId != null ? importBufferId : tag.read(KEY_ID, UUIDUtil.CODEC).orElse(null);
+        if (notes == null && bufferId != null) {
+            MusicManager.getFinishedNotesFromBuffer(player.getUUID(), bufferId);
+        }
+    }
+
+    private static void giveImportedSheetToPlayer(CompoundTag tag, Player player) {
+        if (player.isCreative()) {
+            ItemStack itemStack = new ItemStack(Items.MUSIC_SHEET);
+            importIntoStack(itemStack, tag);
+            // A creative inventory with no room deletes what it is given, so the sheet is dropped instead
+            if (player.getInventory().getFreeSlot() < 0 || !player.addItem(itemStack)) {
+                player.drop(itemStack, false);
+            }
+            return;
+        }
+
+        importIntoStack(player.getMainHandItem(), tag);
     }
 
 

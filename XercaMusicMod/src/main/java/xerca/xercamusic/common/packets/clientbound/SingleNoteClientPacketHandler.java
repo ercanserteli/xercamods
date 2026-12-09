@@ -3,6 +3,7 @@ package xerca.xercamusic.common.packets.clientbound;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -52,16 +53,24 @@ public class SingleNoteClientPacketHandler implements ClientPlayNetworking.PlayP
                     return;
                 }
                 if (noteSound != null) {
+                    // A release that never arrives, as when the performer leaves or walks out of range, would keep its entry
+                    SoundManager soundManager = Minecraft.getInstance().getSoundManager();
+                    NOTE_SOUNDS.values().removeIf(entry -> entry.playerEntity.isRemoved() || !soundManager.isActive(entry.noteSound));
                     NOTE_SOUNDS.put(Pair.of(playerEntity, msg.note()), new NoteSoundEntry(noteSound, playerEntity));
                     playerEntity.level().addParticle(ParticleTypes.NOTE, x, y + 2.2D, z, msg.note() / 24.0D, 0.0D, 0.0D);
                 }
             } else {
-                NoteSoundEntry oldNoteSoundEntry = NOTE_SOUNDS.get(Pair.of(playerEntity, msg.note()));
+                NoteSoundEntry oldNoteSoundEntry = NOTE_SOUNDS.remove(Pair.of(playerEntity, msg.note()));
                 if (oldNoteSoundEntry != null && !oldNoteSoundEntry.noteSound.isStopped()) {
                     oldNoteSoundEntry.noteSound.stopSound();
                 }
             }
         }
+    }
+
+    // Entries hold their players, so they are dropped with the world those players were in
+    public static void clear() {
+        NOTE_SOUNDS.clear();
     }
 
     @Override

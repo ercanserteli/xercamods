@@ -7,6 +7,7 @@ import xerca.xercamusic.common.Mod;
 
 import javax.sound.midi.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 public class MidiHandler {
@@ -16,6 +17,8 @@ public class MidiHandler {
     final Consumer<Integer> noteOffHandler;
     final @Nullable Consumer<GuiMusicSheet.MidiControl> midiControlHandler;
     private volatile int currentOctave;
+    // Input already queued for the client thread is dropped once the screen closed its devices
+    private volatile boolean closed;
 
     public MidiHandler(Consumer<MidiData> noteOnHandler, Consumer<Integer> noteOffHandler, @Nullable Consumer<GuiMusicSheet.MidiControl> midiControlHandler) {
         this.noteOnHandler = noteOnHandler;
@@ -53,6 +56,7 @@ public class MidiHandler {
     }
 
     public void closeDevices() {
+        closed = true;
         for (Transmitter t : transmitters) {
             t.close();
         }
@@ -82,9 +86,14 @@ public class MidiHandler {
         static final float B = (1.f / YM - 1) * (1.f / YM - 1);
         @SuppressWarnings("unused")
         public final String name;
+        // The note each held MIDI key started on each channel, since the octave can change before the key is released
+        private final int[][] heldKeys = new int[16][128];
 
         public MidiInputReceiver(String name) {
             this.name = name;
+            for (int[] channelKeys : heldKeys) {
+                Arrays.fill(channelKeys, -1);
+            }
         }
 
         private static float volumeCurve(float x) {
@@ -92,8 +101,12 @@ public class MidiHandler {
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
-        private static void submitAndCheck(Runnable r) {
-            Minecraft.getInstance().submit(r)
+        private void submitAndCheck(Runnable r) {
+            Minecraft.getInstance().submit(() -> {
+                        if (!closed) {
+                            r.run();
+                        }
+                    })
                     .whenComplete((v, t) -> {
                         if (t != null) {
                             Mod.LOGGER.error("Midi controller task failed", t);
@@ -127,19 +140,26 @@ public class MidiHandler {
                     return;
                 }
 
-                int key = sm.getData1() - 21 + 12 * currentOctave;
+                int[] channelKeys = heldKeys[sm.getChannel()];
+                int midiNote = sm.getData1();
+                int key = midiNote - 21 + 12 * currentOctave;
                 int velocity = sm.getData2();
                 Mod.LOGGER.debug("Note message {} key: {} vel: {}", command == NOTE_ON ? "on" : "off", key, velocity);
-                if (key < 0 || key > 95) {
-                    return;
-                }
 
                 if (command == NOTE_ON && velocity > 0) {
+                    if (key < 0 || key > 95) {
+                        return;
+                    }
+                    channelKeys[midiNote] = key;
                     float vel = velocity / 128.0f;
                     float vol = volumeCurve(vel);
                     submitAndCheck(() -> noteOnHandler.accept(new MidiData(key, vol)));
                 } else if (command == NOTE_OFF || (command == NOTE_ON && velocity == 0)) {
-                    submitAndCheck(() -> noteOffHandler.accept(key));
+                    int heldKey = channelKeys[midiNote];
+                    channelKeys[midiNote] = -1;
+                    if (heldKey >= 0) {
+                        submitAndCheck(() -> noteOffHandler.accept(heldKey));
+                    }
                 }
             }
         }

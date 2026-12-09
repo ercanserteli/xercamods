@@ -45,6 +45,11 @@ public abstract class BlockInstrument extends Block {
         if (new Vec3(pos.getX() + 0.5, pos.getY() - 0.5, pos.getZ() + 0.5).distanceTo(player.position()) > 4) {
             return InteractionResult.PASS;
         }
+        // The main hand is tried first and lands here, so a sheet held in the other hand would never be played
+        if (player.getOffhandItem().getItem() instanceof ItemMusicSheet) {
+            playMusic(level, player, pos, true);
+            return InteractionResult.SUCCESS;
+        }
         if (level.isClientSide()) {
             onlyRunOnClient(() -> () -> ModClient.showInstrumentGui(getItemInstrument(), pos));
         }
@@ -52,7 +57,8 @@ public abstract class BlockInstrument extends Block {
     }
 
     public void playMusic(Level worldIn, Player playerIn, BlockPos pos, boolean canStop) {
-        List<EntityMusicSpirit> musicSpirits = worldIn.getEntitiesOfClass(EntityMusicSpirit.class, playerIn.getBoundingBox().inflate(3.0), entity -> playerIn.equals(entity.getBody()));
+        // Reaches as far as a block performance may be from the player, so a second use stops it rather than starting another
+        List<EntityMusicSpirit> musicSpirits = worldIn.getEntitiesOfClass(EntityMusicSpirit.class, playerIn.getBoundingBox().inflate(EntityMusicSpirit.MAX_BLOCK_PLAY_DISTANCE), entity -> playerIn.equals(entity.getBody()));
         if (musicSpirits.isEmpty()) {
             worldIn.addFreshEntity(new EntityMusicSpirit(worldIn, playerIn, pos, getItemInstrument()));
         } else if (canStop) {

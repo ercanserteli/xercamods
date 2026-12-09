@@ -12,9 +12,7 @@ public class ExportMusicPacketHandler implements ClientPlayNetworking.PlayPayloa
     private static void processMessage(ExportMusicPacket msg) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            if (CommandExport.doExport(player, msg.name())) {
-                player.displayClientMessage(Component.translatable("xercamusic.export.success", msg.name()).withStyle(ChatFormatting.GREEN), false);
-            } else {
+            if (!CommandExport.doExport(player, msg.name())) {
                 player.displayClientMessage(Component.translatable("xercamusic.export.fail").withStyle(ChatFormatting.RED), false);
             }
         }

@@ -53,7 +53,7 @@ public class ItemInstrument extends Item implements IItemInstrument {
             }
         } else {
             if (worldIn.isClientSide()) {
-                onlyRunOnClient(() -> ModClient::showInstrumentGui);
+                onlyRunOnClient(() -> () -> ModClient.showInstrumentGui(handIn));
             }
         }
         return InteractionResult.SUCCESS;

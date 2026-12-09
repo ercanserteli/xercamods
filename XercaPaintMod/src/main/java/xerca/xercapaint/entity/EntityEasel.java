@@ -186,7 +186,7 @@ public class EntityEasel extends Entity {
     }
 
     @Override
-    public SlotAccess getSlot(int i) {
+    public @Nullable SlotAccess getSlot(int i) {
         return i == 0 ? new SlotAccess() {
             @Override
             public ItemStack get() {

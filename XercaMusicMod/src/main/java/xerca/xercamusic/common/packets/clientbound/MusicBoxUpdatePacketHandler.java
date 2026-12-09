@@ -3,7 +3,9 @@ package xerca.xercamusic.common.packets.clientbound;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -46,7 +48,11 @@ public class MusicBoxUpdatePacketHandler implements ClientPlayNetworking.PlayPay
             }
 
             if (!msg.instrumentId().isEmpty()) {
-                tileEntityMusicBox.setInstrument(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(msg.instrumentId()))));
+                ItemStack instrument = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(msg.instrumentId())));
+                if (msg.instrumentName() != null) {
+                    instrument.set(DataComponents.CUSTOM_NAME, Component.literal(msg.instrumentName()));
+                }
+                tileEntityMusicBox.setInstrument(instrument);
             } else {
                 tileEntityMusicBox.removeInstrument();
             }

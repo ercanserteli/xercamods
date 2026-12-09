@@ -3,8 +3,10 @@ package xerca.xercamusic.common;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
@@ -35,6 +37,7 @@ public class Mod implements ModInitializer {
     public static final Logger LOGGER = LogManager.getLogger();
     public static final int MAX_NOTES_IN_PACKET = 5000;
     public static final int MAX_VOLUME_MARKERS_IN_PACKET = 2000;
+    public static final int MAX_MUSIC_DATA_PAYLOAD_BYTES = 16 * 1024 * 1024;
 
     public static void sendToClient(ServerPlayer player, CustomPacketPayload packet) {
         ServerPlayNetworking.send(player, packet);
@@ -62,8 +65,8 @@ public class Mod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ExportMusicPacket.PACKET_ID, ExportMusicPacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(ImportMusicPacket.PACKET_ID, ImportMusicPacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(MusicBoxUpdatePacket.PACKET_ID, MusicBoxUpdatePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacket.PACKET_CODEC);
-        PayloadTypeRegistry.playS2C().register(NotesPartAckFromServerPacket.PACKET_ID, NotesPartAckFromServerPacket.PACKET_CODEC);
+        // Large, so a dense song too big for one payload is split rather than failing to reach the client
+        PayloadTypeRegistry.playS2C().registerLarge(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacket.PACKET_CODEC, MAX_MUSIC_DATA_PAYLOAD_BYTES);
         PayloadTypeRegistry.playS2C().register(SingleNoteClientPacket.PACKET_ID, SingleNoteClientPacket.PACKET_CODEC);
         PayloadTypeRegistry.playS2C().register(TripleNoteClientPacket.PACKET_ID, TripleNoteClientPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(MusicUpdatePacket.PACKET_ID, MusicUpdatePacket.PACKET_CODEC);
@@ -79,6 +82,9 @@ public class Mod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(MusicDataRequestPacket.PACKET_ID, new MusicDataRequestPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(SingleNotePacket.PACKET_ID, new SingleNotePacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(SendNotesPartToServerPacket.PACKET_ID, new SendNotesPartToServerPacketHandler());
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> MusicManager.clearTransfersFrom(handler.getPlayer().getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> MusicManager.clearTransfers());
     }
 
     private void registerTriggers() {

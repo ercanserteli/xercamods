@@ -174,6 +174,7 @@ class CookingRecipe(Recipe):
             return "campfire_cooking_" + item_name
         if "smoking" in self.type:
             return "smoking_" + item_name
+        raise ValueError(f"Unsupported cooking recipe type: {self.type}")
 
 
 class SpecialRecipe(Recipe):

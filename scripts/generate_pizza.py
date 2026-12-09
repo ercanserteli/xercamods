@@ -290,6 +290,8 @@ class Pizza:
 }}
 """.format(self.slot1, self.slot2, self.slot3)
 
+        raise ValueError(f"Unsupported pizza bite count: {bites}")
+
     def blockstate_json(self):
         return """
 {{

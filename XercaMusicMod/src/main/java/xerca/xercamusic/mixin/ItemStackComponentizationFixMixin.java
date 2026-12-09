@@ -7,6 +7,7 @@ import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.util.datafix.fixes.ItemStackComponentizationFix;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,7 +25,7 @@ public abstract class ItemStackComponentizationFixMixin {
     @Inject(at = @At("TAIL"), method = "fixItemStack(Lnet/minecraft/util/datafix/fixes/ItemStackComponentizationFix$ItemStackData;Lcom/mojang/serialization/Dynamic;)V")
     private static void fixItemStackMixin(ItemStackComponentizationFix.ItemStackData itemStackData, Dynamic<?> tag, CallbackInfo info) {
         if (itemStackData.is("xercamusic:music_sheet")) {
-            Function<Dynamic<?>, UUID> getUuidFromDynamic = (Dynamic<?> dynamic) -> {
+            Function<Dynamic<?>, @Nullable UUID> getUuidFromDynamic = (Dynamic<?> dynamic) -> {
                 if (dynamic.getOps() == NbtOps.INSTANCE) {
                     Tag nbtElement = (Tag) dynamic.getValue();
                     if (nbtElement instanceof IntArrayTag intArrayTag) {
@@ -44,7 +45,13 @@ public abstract class ItemStackComponentizationFixMixin {
                 }
             });
 
-            itemStackData.moveTagToComponent(KEY_GENERATION, "xercamusic:sheet_generation");
+            itemStackData.removeTag(KEY_GENERATION).result().ifPresent(generation -> {
+                itemStackData.setComponent("xercamusic:sheet_generation", generation);
+                // Signed sheets stack, which the item now records on the stack itself
+                if (generation.asInt(0) > 0) {
+                    itemStackData.setComponent("minecraft:max_stack_size", tag.createInt(SIGNED_STACK_SIZE));
+                }
+            });
             itemStackData.moveTagToComponent(KEY_VERSION, "xercamusic:sheet_version");
             itemStackData.moveTagToComponent(KEY_LENGTH, "xercamusic:sheet_length");
             itemStackData.moveTagToComponent(KEY_BPS, "xercamusic:sheet_bps");
