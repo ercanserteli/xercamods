@@ -74,6 +74,9 @@
 
   "item.xercafood.cola_powder": "可乐秘方",
   "item.xercafood.cola_extract": "可乐原浆",
+  "item.minecraft.potion.effect.cola_extract": "可乐原浆",
+  "item.minecraft.splash_potion.effect.cola_extract": "喷溅型可乐原浆",
+  "item.minecraft.lingering_potion.effect.cola_extract": "滞留型可乐原浆",
   "item.xercafood.cola": "可乐",
   "item.xercafood.soda": "苏打水",
   "item.xercafood.carbonated_water": "气泡水",
@@ -123,7 +126,7 @@
   "item.xercafood.teacup": "茶杯",
 
   "block.xercafood.block_tomato_plant": "番茄种子",
-  "block.xercafood.block_rice_plant": "米饭",
+  "block.xercafood.block_rice_plant": "水稻",
   "block.xercafood.block_tea_plant": "茶籽",
   "block.xercafood.block_doner": "肉串块",
   "block.xercafood.block_teapot": "茶壶",
@@ -133,6 +136,22 @@
   "block.xercafood.cheese_wheel": "奶酪轮",
 
   "itemGroup.xercafood.tea_tab": "茶",
+  "tag.item.xercafood.hot_teapot": "烫茶壶",
+  "tag.item.c.tools.knife": "匕首",
+  "advancements.xercafood.achievements.root.title": "Xerca的厨房",
+  "advancements.xercafood.achievements.root.description": "唯一重要的进度",
+  "advancements.xercafood.achievements.cupcake.title": "混沌杯子蛋糕",
+  "advancements.xercafood.achievements.cupcake.description": "合成禁忌之物",
+  "advancements.xercafood.achievements.hooligan.title": "流氓",
+  "advancements.xercafood.achievements.hooligan.description": "以不文明的方式给某人喝倒彩",
+  "advancements.xercafood.achievements.teatime.title": "五点钟",
+  "advancements.xercafood.achievements.teatime.description": "人生中很少有比专门用于下午茶这一仪式的时光更惬意的时刻——亨利·詹姆斯",
+  "advancements.xercafood.achievements.saturated.title": "饱腹感",
+  "advancements.xercafood.achievements.saturated.description": "把一个大东西塞进嘴里",
+  "advancements.xercafood.achievements.diabetes.title": "2型糖尿病",
+  "advancements.xercafood.achievements.diabetes.description": "为了满足你那可疑的欲望，毁掉一杯好好的饮料",
+  "advancements.xercafood.achievements.diabetes2.title": "99型糖尿病",
+  "advancements.xercafood.achievements.diabetes2.description": "把你的胰岛素抵抗提升到你从未想象过的程度",
 
   "xercafood.empty_teapot_tooltip": "倒入干茶叶和水，放进熔炼里煮成茶",
 
