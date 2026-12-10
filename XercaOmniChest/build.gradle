@@ -100,6 +100,7 @@ loom {
         clientGameTest {
             client()
             name "Client Game Test"
+            environmentVars.put('ALSOFT_DRIVERS', 'null')
             vmArg "-Dfabric.client.gametest"
             vmArg "-Dfabric.client.gametest.testModResourcesPath=${file("src/test/resources").absolutePath.replace('\\', '/')}"
             source(mainSourceSet)
