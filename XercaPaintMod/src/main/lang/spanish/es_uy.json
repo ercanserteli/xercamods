@@ -1,0 +1,8 @@
+{
+  "canvas.editTitle": "Ingresá el título de la pintura:",
+  "xercapaint.import.fail.1": "Tenés que tener un lienzo vacío en tu mano principal para importar una pintura en modo supervivencia",
+  "xercapaint.import.fail.3": "Tenés que tener una paleta con todos los colores básicos en tu mano secundaria para importar una pintura en modo supervivencia",
+  "canvas.help.colorPicker.desc": "Seleccioná la herramienta, tomá un color del lienzo y arrastralo a una ranura de color personalizado.",
+  "canvas.help.colorRemover.desc": "Tomá un poco de agua y arrastrala a una ranura de color personalizado para vaciarla.",
+  "canvas.help.canvasHolder.desc": "Tomá el lienzo y movelo. Podés mover la paleta de la misma forma."
+}

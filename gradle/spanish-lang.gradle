@@ -1,0 +1,34 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+def spanishSources = layout.projectDirectory.dir('src/main/lang/spanish')
+def spanishBase = spanishSources.file('base.json')
+def spanishLocales = ['es_ar', 'es_es', 'es_mx', 'es_uy', 'es_ve']
+def spanishOverrides = spanishLocales.collect { spanishSources.file("${it}.json") }
+def generatedSpanish = layout.buildDirectory.dir('generated/spanish-resources')
+def langPath = "assets/${project.archives_base_name}/lang"
+
+def generateSpanishLang = tasks.register('generateSpanishLang') {
+    group = 'build'
+    description = 'Generates the Spanish locale files from the shared base and regional overrides.'
+    inputs.file(spanishBase).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(spanishOverrides).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property('langPath', langPath)
+    outputs.dir(generatedSpanish)
+
+    doLast {
+        def json = new JsonSlurper()
+        def base = json.parse(spanishBase.asFile, 'UTF-8')
+        def output = generatedSpanish.get().dir(langPath).asFile
+        output.mkdirs()
+        spanishOverrides.each { source ->
+            def overrides = json.parse(source.asFile, 'UTF-8')
+            def merged = JsonOutput.toJson(base + overrides)
+            new File(output, source.asFile.name).setText(JsonOutput.prettyPrint(merged) + '\n', 'UTF-8')
+        }
+    }
+}
+
+tasks.named('processResources') {
+    from(generateSpanishLang)
+}

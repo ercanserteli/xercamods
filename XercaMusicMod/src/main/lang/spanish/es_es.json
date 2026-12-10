@@ -1,0 +1,13 @@
+{
+  "item.xercamusic.french_horn": "Trompa",
+  "note.length": "Duración: %1$s pulsos",
+  "note.helpSection.mouse": "Ratón",
+  "note.helpNav1a": "Rueda arriba/abajo",
+  "note.helpNav2a": "Mayús + Rueda",
+  "note.helpNav2b": "Desplazamiento lateral",
+  "note.helpNav6a": "Ctrl + Rueda",
+  "note.controls.pressDrag": "Pulsa un botón del ratón con o sin Mayús, Ctrl o Alt. Esc desvincula",
+  "note.controls.pressKey": "Pulsa una tecla con o sin Mayús, Ctrl o Alt. Esc desvincula",
+  "note.glissando.target": "GLISSANDO - Haz clic en la nota y el pulso de destino (Clic derecho para cancelar)",
+  "note.glissando.point": "Pulso %1$s → %2$s (%3$s)"
+}

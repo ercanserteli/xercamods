@@ -1,0 +1,20 @@
+{
+  "item.xercacushion.black_cushion": "Almohadón Negro",
+  "item.xercacushion.blue_cushion": "Almohadón Azul",
+  "item.xercacushion.brown_cushion": "Almohadón Marrón",
+  "item.xercacushion.cyan_cushion": "Almohadón Cian",
+  "item.xercacushion.gray_cushion": "Almohadón Gris",
+  "item.xercacushion.green_cushion": "Almohadón Verde",
+  "item.xercacushion.light_blue_cushion": "Almohadón Celeste",
+  "item.xercacushion.light_gray_cushion": "Almohadón Gris Claro",
+  "item.xercacushion.lime_cushion": "Almohadón Verde Lima",
+  "item.xercacushion.magenta_cushion": "Almohadón Magenta",
+  "item.xercacushion.orange_cushion": "Almohadón Naranja",
+  "item.xercacushion.pink_cushion": "Almohadón Rosa",
+  "item.xercacushion.purple_cushion": "Almohadón Violeta",
+  "item.xercacushion.red_cushion": "Almohadón Rojo",
+  "item.xercacushion.white_cushion": "Almohadón Blanco",
+  "item.xercacushion.yellow_cushion": "Almohadón Amarillo",
+  "entity.xercacushion.cushion": "Almohadón",
+  "xercacushion.cushion_tooltip": "Podés sentarte en él"
+}

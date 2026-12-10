@@ -1,0 +1,13 @@
+{
+  "advancements.xercamusic.achievements.musician.description": "Componé tu primera pieza",
+  "note.brushEffectTooltip": "Efecto del pincel de notas, se añade a cada nota nueva que colocás",
+  "note.helpMouse3b": "Setear posición del cursor",
+  "note.helpTempo1a": "Shift+Tempo ▲",
+  "note.helpTempo2a": "Shift+Tempo ▼",
+  "note.control.shift": "Shift",
+  "note.glissando.start": "GLISSANDO - Hacé clic en una nota para empezar",
+  "note.glissando.points": "GLISSANDO - %1$s punto(s) - Hacé clic en más o Clic derecho para terminar",
+  "note.selectionMove.tooltip": "Arrastrá para mover las notas seleccionadas",
+  "ins.keysTooltip": "Mostrar qué tecla del teclado toca cada nota; las marcadas con △ requieren Shift o Bloq Mayús",
+  "xercamusic.import.fail.1": "Tenés que tener una partitura vacía en tu mano principal para importar una partitura en modo supervivencia"
+}
