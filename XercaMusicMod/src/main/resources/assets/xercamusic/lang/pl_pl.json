@@ -1,5 +1,6 @@
 {
   "itemGroup.xercamusic.music_tab": "Muzyka",
+  "item.xercamusic.instrument_gui": "Instrument",
   "item.xercamusic.music_sheet": "Nuty",
   "item.xercamusic.guitar": "Gitara",
   "item.xercamusic.flute": "Flet",
@@ -23,7 +24,7 @@
   "item.xercamusic.trumpet": "trąbka",
   "item.xercamusic.redstone_piano": "Pianino Redstone",
   "item.xercamusic.organ": "Organy",
-  "block.xercamusic.block_metronome": "Metronome",
+  "block.xercamusic.block_metronome": "Metronom",
   "block.xercamusic.music_box": "Pozytywka",
   "block.xercamusic.piano": "Piano",
   "block.xercamusic.drum_kit": "Perkusja",
