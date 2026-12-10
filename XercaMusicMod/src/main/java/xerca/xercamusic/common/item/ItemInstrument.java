@@ -53,7 +53,7 @@ public class ItemInstrument extends Item implements IItemInstrument {
             }
         } else {
             if (worldIn.isClientSide()) {
-                onlyRunOnClient(() -> ModClient::showInstrumentGui);
+                onlyRunOnClient(() -> () -> ModClient.showInstrumentGui(handIn));
             }
         }
         return InteractionResult.SUCCESS;
@@ -68,7 +68,7 @@ public class ItemInstrument extends Item implements IItemInstrument {
                 !blockState.getValue(BlockMusicBox.HAS_INSTRUMENT)) {
             ItemStack itemstack = context.getItemInHand();
             if (!world.isClientSide()) {
-                BlockMusicBox.insertInstrument(world, blockpos, blockState, itemstack.getItem());
+                BlockMusicBox.insertInstrument(world, blockpos, blockState, itemstack);
                 Player player = context.getPlayer();
                 if (player != null && !player.getAbilities().instabuild) {
                     itemstack.shrink(1);

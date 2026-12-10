@@ -8,6 +8,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
+import xerca.xercamusic.common.NoteEvent;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 
@@ -53,12 +55,15 @@ public final class MusicSheetPlaybackClientTest implements FabricClientGameTest 
             context.runOnClient(client -> ((GuiMusicSheet) client.gui.screen()).previewButton());
             check(!boolField(context, s -> s.previewing), "Expected a second press to stop preview");
 
-            // Record toggles on (pre-recording) and off.
-            context.runOnClient(client -> ((GuiMusicSheet) client.gui.screen()).recordButton());
-            check(boolField(context, s -> s.preRecording), "Expected the record button to enter pre-recording");
-            context.runOnClient(client -> ((GuiMusicSheet) client.gui.screen()).recordButton());
+            // Record toggles on (pre-recording) and off with the X key.
+            pressKey(context, GLFW.GLFW_KEY_X, 0, 0);
+            check(boolField(context, s -> s.preRecording), "Expected the X key to enter pre-recording");
+            pressKey(context, GLFW.GLFW_KEY_X, 0, 0);
             check(!boolField(context, s -> s.preRecording) && !boolField(context, s -> s.recording),
-                    "Expected a second record press to stop recording");
+                    "Expected a second X press to stop recording");
+
+            assertLongNoteLastsItsLength(context);
+            assertRecordingNoteStaysCappedAfterLongFrame(context);
 
             // Lock the previous instrument.
             pressButton(context, "buttonLockPrevIns");
@@ -74,6 +79,49 @@ public final class MusicSheetPlaybackClientTest implements FabricClientGameTest 
             pressButton(context, "buttonFinalize");
             context.waitForScreen(null);
         }
+    }
+
+    // Regression: note lengths in ticks went through a byte, so a 103-beat note at 8 bps stopped after 5 ticks
+    private static void assertLongNoteLastsItsLength(ClientGameTestContext context) {
+        int[] ticks = context.computeOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.gui.screen();
+            int bps = MusicClientTests.<Byte>readField(sheet, GuiMusicSheet.class, "bps");
+            NoteSound sound = sheet.playSound(new NoteEvent((byte) 60, (short) 0, (byte) 64, (byte) 103), sheet.previewInstrument);
+            check(sound != null, "Expected the preview instrument to play the long note");
+            int remaining = MusicClientTests.<Integer>readField(sound, NoteSound.class, "remainingTicks");
+            sound.stopSound();
+            return new int[]{Math.round(103 * 20.0f / bps), remaining};
+        });
+        // NoteSound fades out over 3 ticks after the note's length
+        check(ticks[1] == ticks[0] + 3,
+                "Expected a 103-beat note to last " + ticks[0] + " ticks plus its fade, got " + ticks[1] + " remaining ticks");
+    }
+
+    // Regression: a frame that advanced 8+ beats wrapped a recording note held at the length cap to a negative length
+    private static void assertRecordingNoteStaysCappedAfterLongFrame(ClientGameTestContext context) {
+        NoteEvent held = new NoteEvent((byte) 60, (short) 0, (byte) 100, (byte) GuiMusicSheet.MAX_NOTE_LENGTH);
+        context.runOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.gui.screen();
+            sheet.notes.add(held);
+            sheet.recordingNotes.add(held);
+            writeField(sheet, GuiMusicSheet.class, "previewCursorStart", 0);
+            writeField(sheet, GuiMusicSheet.class, "previewCursor", 0);
+            writeField(sheet, GuiMusicSheet.class, "cumMillis", 0L);
+            // The next frame sees two seconds pass, which is 16 beats at the default 8 bps
+            writeField(sheet, GuiMusicSheet.class, "lastMillis", System.currentTimeMillis() - 2000L);
+            sheet.recording = true;
+        });
+        context.waitTick();
+        int[] result = context.computeOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.gui.screen();
+            sheet.recording = false;
+            sheet.recordingNotes.clear();
+            sheet.notes.remove(held);
+            return new int[]{MusicClientTests.<Integer>readField(sheet, GuiMusicSheet.class, "previewCursor"), held.length};
+        });
+        check(result[0] >= 8, "Expected the long frame to advance the cursor by at least 8 beats, got " + result[0]);
+        check(result[1] == GuiMusicSheet.MAX_NOTE_LENGTH,
+                "Expected the held note to stay at " + GuiMusicSheet.MAX_NOTE_LENGTH + " beats, got " + result[1]);
     }
 
     private static void pressButton(ClientGameTestContext context, String fieldName) {

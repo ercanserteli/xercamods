@@ -2,7 +2,6 @@ package xerca.xercamusic.tests;
 
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonAlgorithm;
 import org.joml.Vector2i;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,6 +40,15 @@ public record SsimComparisonAlgorithm(double threshold, int window) implements T
             }
         }
         return null;
+    }
+
+    /**
+     * Compares two equal-sized RGB images directly, reporting whether mean SSIM meets the threshold.
+     */
+    public boolean matchesEqualSize(int[] imageA, int[] imageB, int width, int height) {
+        double[] lumA = toLuminance(imageA, 0, 0, width, width, height);
+        double[] lumB = toLuminance(imageB, 0, 0, width, width, height);
+        return meanSsim(lumA, lumB, width, height) >= threshold;
     }
 
     /**

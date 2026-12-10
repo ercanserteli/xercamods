@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "ggg"
+  ],
+  "key": {
+    "s": "minecraft:stick",
+    "g": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "xercamusic:glockenspiel"
+  }
+}

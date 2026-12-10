@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bbb"
+  ],
+  "key": {
+    "b": "minecraft:bamboo"
+  },
+  "result": {
+    "id": "xercamusic:shakuhachi"
+  }
+}

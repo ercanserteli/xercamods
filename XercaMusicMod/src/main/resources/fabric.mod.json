@@ -17,7 +17,7 @@
       "xerca.xercamusic.common.Mod"
     ],
     "fabric-datagen": [
-      "xerca.xercamusic.common.data.BlockTags"
+      "xerca.xercamusic.common.data.DataGenerators"
     ]
   },
   "mixins": [

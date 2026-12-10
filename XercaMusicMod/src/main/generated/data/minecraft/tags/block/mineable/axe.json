@@ -3,6 +3,9 @@
     "xercamusic:block_metronome",
     "xercamusic:music_box",
     "xercamusic:drum_kit",
-    "xercamusic:piano"
+    "xercamusic:piano",
+    "xercamusic:organ",
+    "xercamusic:harpsichord",
+    "xercamusic:celesta"
   ]
 }

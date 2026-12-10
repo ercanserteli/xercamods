@@ -62,9 +62,9 @@ public abstract class BetterSlider extends AbstractSliderButton {
         this.updateFromMouse(event.x());
     }
 
+    // Skips the vanilla drag, which applies the unsnapped value before this snaps it
     @Override
     protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
-        super.onDrag(event, dragX, dragY);
         this.updateFromMouse(event.x());
     }
 

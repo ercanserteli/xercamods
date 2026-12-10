@@ -94,6 +94,14 @@ public final class MusicRecipeGameTests {
                 key('p', Items.SPRUCE_PLANKS, 's', Items.STICK, 'i', Items.STRING, 'r', Items.REDSTONE));
         assertShaped(helper, "redstone_guitar", new String[]{" s ", "pip", "rpr"},
                 key('p', Items.OAK_PLANKS, 's', Items.STICK, 'i', Items.STRING, 'r', Items.REDSTONE));
+        assertShaped(helper, "lute", new String[]{" s ", "pip", " p "},
+                key('p', Items.BIRCH_PLANKS, 's', Items.STICK, 'i', Items.STRING));
+        assertShaped(helper, "shamisen", new String[]{" s ", "pip", " p "},
+                key('p', Items.MANGROVE_PLANKS, 's', Items.STICK, 'i', Items.STRING));
+        assertShaped(helper, "koto", new String[]{"sss", "ppp"},
+                key('s', Items.STRING, 'p', Items.CHERRY_PLANKS));
+        assertShaped(helper, "harp", new String[]{"pss", "pss", "pss"},
+                key('p', Items.OAK_PLANKS, 's', Items.STRING));
         helper.succeed();
     }
 
@@ -111,6 +119,18 @@ public final class MusicRecipeGameTests {
                 key('i', Items.IRON_NUGGET, 'p', Items.OAK_PLANKS));
         assertShaped(helper, "drum_kit", new String[]{"c c", "ddd"},
                 key('c', xerca.xercamusic.common.item.Items.CYMBAL, 'd', xerca.xercamusic.common.item.Items.DRUM));
+        assertShaped(helper, "taiko", new String[]{" p ", "plp", " p "},
+                key('p', Items.DARK_OAK_PLANKS, 'l', Items.LEATHER));
+        assertShaped(helper, "bongos", new String[]{" p ", "plp", " p "},
+                key('p', Items.JUNGLE_PLANKS, 'l', Items.LEATHER));
+        assertShaped(helper, "timpani", new String[]{"lll", "i i", " i "},
+                key('l', Items.LEATHER, 'i', Items.IRON_INGOT));
+        assertShaped(helper, "glockenspiel", new String[]{"sss", "ggg"},
+                key('s', Items.STICK, 'g', Items.GOLD_NUGGET));
+        assertShaped(helper, "marimba", new String[]{"sss", "ppp", "iii"},
+                key('s', Items.STICK, 'p', Items.OAK_PLANKS, 'i', Items.IRON_NUGGET));
+        assertShaped(helper, "vibraphone", new String[]{"sss", "ggg", "iri"},
+                key('s', Items.STICK, 'g', Items.GOLD_NUGGET, 'i', Items.IRON_NUGGET, 'r', Items.REDSTONE));
         helper.succeed();
     }
 
@@ -126,6 +146,14 @@ public final class MusicRecipeGameTests {
                 key('g', Items.GOLD_NUGGET));
         assertShaped(helper, "french_horn", new String[]{"  g", "ggg", "gg "},
                 key('g', Items.GOLD_NUGGET));
+        assertShaped(helper, "shakuhachi", new String[]{"bbb"},
+                key('b', Items.BAMBOO));
+        assertShaped(helper, "tin_whistle", new String[]{"iii"},
+                key('i', Items.IRON_NUGGET));
+        assertShaped(helper, "low_whistle", new String[]{"iii"},
+                key('i', Items.IRON_INGOT));
+        assertShaped(helper, "harmonica", new String[]{"ggg", "ggg"},
+                key('g', Items.GOLD_NUGGET));
         helper.succeed();
     }
 
@@ -137,6 +165,8 @@ public final class MusicRecipeGameTests {
                 key('p', Items.OAK_PLANKS, 's', Items.STRING, 'r', Items.REDSTONE));
         assertShaped(helper, "organ", new String[]{"ppp", "sgs", "ppp"},
                 key('p', Items.OAK_PLANKS, 's', Items.STRING, 'g', Items.GOLD_NUGGET));
+        assertShaped(helper, "celesta", new String[]{"ppp", "iii", "ppp"},
+                key('p', Items.OAK_PLANKS, 'i', Items.IRON_NUGGET));
         helper.succeed();
     }
 
@@ -146,6 +176,8 @@ public final class MusicRecipeGameTests {
                 key('w', Items.OAK_PLANKS, 'e', Items.GOLD_INGOT, 'r', Items.REDSTONE));
         assertShapeless(helper, "music_sheet", Items.PAPER, Items.INK_SAC, Items.FEATHER);
         assertShapeless(helper, "metronome", Items.NOTE_BLOCK, Items.CLOCK);
+        assertShaped(helper, "small_music_box", new String[]{" p ", "pgp", " r "},
+                key('p', Items.OAK_PLANKS, 'g', Items.GOLD_NUGGET, 'r', Items.REDSTONE));
         helper.succeed();
     }
 }

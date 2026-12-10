@@ -43,6 +43,8 @@ public class RecipeNoteCloning extends CustomRecipe {
                     }
 
                     freshNote = item;
+                } else {
+                    return false;
                 }
             }
         }
@@ -70,6 +72,8 @@ public class RecipeNoteCloning extends CustomRecipe {
                     }
 
                     freshNote = item;
+                } else {
+                    return ItemStack.EMPTY;
                 }
             }
         }
@@ -83,6 +87,8 @@ public class RecipeNoteCloning extends CustomRecipe {
             resultStack.set(Items.SHEET_LENGTH, orgNote.get(Items.SHEET_LENGTH));
             resultStack.set(Items.SHEET_BPS, orgNote.get(Items.SHEET_BPS));
             resultStack.set(Items.SHEET_PREV_INSTRUMENT, orgNote.get(Items.SHEET_PREV_INSTRUMENT));
+            resultStack.set(Items.SHEET_PREV_INSTRUMENT_LOCKED, orgNote.get(Items.SHEET_PREV_INSTRUMENT_LOCKED));
+            resultStack.set(Items.SHEET_HIGHLIGHT_INTERVAL, orgNote.get(Items.SHEET_HIGHLIGHT_INTERVAL));
             resultStack.set(Items.SHEET_VOLUME, orgNote.get(Items.SHEET_VOLUME));
             resultStack.set(Items.SHEET_AUTHOR, orgNote.get(Items.SHEET_AUTHOR));
             resultStack.set(Items.SHEET_TITLE, orgNote.get(Items.SHEET_TITLE));

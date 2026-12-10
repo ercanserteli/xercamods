@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "xercamusic:low_whistle"
+  }
+}

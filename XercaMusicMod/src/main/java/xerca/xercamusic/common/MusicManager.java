@@ -30,6 +30,7 @@ import static xerca.xercamusic.common.item.ItemMusicSheet.KEY_VERSION;
 public final class MusicManager {
     // Guard against unbounded multipart note uploads while still allowing large imports.
     private static final int MAX_PARTS_IN_TRANSFER = 1024;
+    // Unfinished uploads by the player sending them
     private static final Map<UUID, TempNotesBuffer> TEMP_NOTES_MAP = new HashMap<>();
 
     public static @Nullable MusicData getMusicData(UUID id, int ver, MinecraftServer server) {
@@ -58,25 +59,21 @@ public final class MusicManager {
         savedDataMusic.setDirty();
     }
 
-    public static List<NoteEvent> getFinishedNotesFromBuffer(UUID id) {
-        if (TEMP_NOTES_MAP.containsKey(id)) {
-            MusicManager.TempNotesBuffer buffer = TEMP_NOTES_MAP.get(id);
-            if (buffer.isFinished()) {
-                try {
+    public static List<NoteEvent> getFinishedNotesFromBuffer(UUID uploader, UUID id) {
+        TempNotesBuffer buffer = TEMP_NOTES_MAP.get(uploader);
+        if (buffer == null || !buffer.id.equals(id)) {
+            Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not found");
+        } else if (buffer.isFinished()) {
+            TEMP_NOTES_MAP.remove(uploader);
                     return buffer.joinParts();
-                } finally {
-                    TEMP_NOTES_MAP.remove(id);
-                }
             } else {
                 Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not finished");
             }
-        } else {
-            Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not found");
-        }
         return List.of();
     }
 
-    public static boolean addNotesPart(SendNotesPartToServerPacket pkt) {
+    // Each player keeps one transfer at a time, so a new upload replaces an unfinished one instead of piling up
+    public static boolean addNotesPart(SendNotesPartToServerPacket pkt, UUID uploader) {
         if (pkt.partsCount() <= 0 || pkt.partsCount() > MAX_PARTS_IN_TRANSFER) {
             Mod.LOGGER.warn("Invalid notes part count: {}", pkt.partsCount());
             return false;
@@ -85,27 +82,22 @@ public final class MusicManager {
             Mod.LOGGER.warn("Invalid notes part id: {} for parts count {}", pkt.partId(), pkt.partsCount());
             return false;
         }
-        TempNotesBuffer buffer;
-        if (TEMP_NOTES_MAP.containsKey(pkt.uuid())) {
-            buffer = TEMP_NOTES_MAP.get(pkt.uuid());
-            if (buffer.partsCount != pkt.partsCount()) {
-                Mod.LOGGER.warn("Mismatching part count for id {}. Expected {}, got {}. Resetting temp buffer.",
-                        pkt.uuid(), buffer.partsCount, pkt.partsCount());
-                TEMP_NOTES_MAP.remove(pkt.uuid());
-                buffer = null;
+        TempNotesBuffer buffer = TEMP_NOTES_MAP.get(uploader);
+        if (buffer == null || !buffer.id.equals(pkt.uuid()) || buffer.partsCount != pkt.partsCount()) {
+            buffer = new TempNotesBuffer(pkt.uuid(), pkt.partsCount());
+            TEMP_NOTES_MAP.put(uploader, buffer);
             }
-        } else {
-            buffer = null;
-        }
-
-        if (buffer != null) {
-            buffer.addPart(pkt.partId(), pkt.notes());
-        } else {
-            buffer = new TempNotesBuffer(pkt.partsCount());
-            buffer.addPart(pkt.partId(), pkt.notes());
-            TEMP_NOTES_MAP.put(pkt.uuid(), buffer);
-        }
+        buffer.addPart(pkt.partId(), pkt.notes());
         return buffer.isFinished();
+    }
+
+    // Drops the uploads a player left unfinished, so a disconnect mid-transfer does not keep them for the server's lifetime
+    public static void clearTransfersFrom(UUID uploader) {
+        TEMP_NOTES_MAP.remove(uploader);
+    }
+
+    public static void clearTransfers() {
+        TEMP_NOTES_MAP.clear();
     }
 
     public static void migrateLegacyData(MinecraftServer server) {
@@ -196,11 +188,13 @@ public final class MusicManager {
     }
 
     public static class TempNotesBuffer {
+        final UUID id;
         final int partsCount;
         final boolean[] finishedParts;
         final List<List<NoteEvent>> notesParts;
 
-        public TempNotesBuffer(int partsCount) {
+        public TempNotesBuffer(UUID id, int partsCount) {
+            this.id = id;
             this.partsCount = partsCount;
             finishedParts = new boolean[partsCount];
             notesParts = new ArrayList<>(partsCount);

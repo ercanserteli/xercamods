@@ -9,7 +9,7 @@ import xerca.xercamusic.common.block.Blocks;
 
 public class BlockEntities {
     public static final BlockEntityType<?> METRONOME = FabricBlockEntityTypeBuilder.create(TileEntityMetronome::new, Blocks.BLOCK_METRONOME).build();
-    public static final BlockEntityType<?> MUSIC_BOX = FabricBlockEntityTypeBuilder.create(TileEntityMusicBox::new, Blocks.MUSIC_BOX).build();
+    public static final BlockEntityType<TileEntityMusicBox> MUSIC_BOX = FabricBlockEntityTypeBuilder.create(TileEntityMusicBox::new, Blocks.MUSIC_BOX).build();
 
     private BlockEntities() {
     }
