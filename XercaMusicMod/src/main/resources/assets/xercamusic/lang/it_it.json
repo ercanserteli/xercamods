@@ -1,5 +1,6 @@
 {
   "itemGroup.xercamusic.music_tab": "Musica",
+  "item.xercamusic.instrument_gui": "Strumento",
   "item.xercamusic.music_sheet": "Spartito Musicale",
   "item.xercamusic.guitar": "Chitarra",
   "item.xercamusic.flute": "Flauto",
@@ -42,8 +43,11 @@
   "note.generation.2": "Copia della copia",
   "note.upButton": "▲",
   "note.downButton": "▼",
+  "note.leftButton": "◀",
+  "note.rightButton": "▶",
   "note.startPreviewButton": "►",
   "note.stopPreviewButton": "■",
+  "note.exitButton": "❌",
   "note.hideNeighborsButton": "N",
   "note.toggleTooltip": "Attiva/Disattiva gli spartiti vicini",
   "note.lockTooltip": "Blocca l'anteprima dello strumento",
