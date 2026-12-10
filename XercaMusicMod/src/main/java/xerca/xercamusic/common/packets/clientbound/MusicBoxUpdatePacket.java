@@ -42,7 +42,8 @@ public record MusicBoxUpdatePacket(BlockPos pos, String instrumentId, @Nullable 
             int length = sheetStack.getOrDefault(Items.SHEET_LENGTH, 0);
             float volume = sheetStack.getOrDefault(Items.SHEET_VOLUME, 1.f);
             String title = sheetStack.get(Items.SHEET_TITLE);
-            if (sheetId != null && version >= 0 && bps > 0 && length > 0) {
+            // A sheet whose notes were all erased cannot play but still sits in the box and shows its title
+            if (sheetId != null && version >= 0) {
                 return new MusicBoxUpdatePacket(pos, instrumentId, instrumentName, true, false, sheetId, version, bps, length, volume, title);
             } else {
                 return new MusicBoxUpdatePacket(pos, instrumentId, instrumentName, true, true, sheetId, version, bps, length, volume, title);

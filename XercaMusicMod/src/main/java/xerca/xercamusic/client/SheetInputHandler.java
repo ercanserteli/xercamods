@@ -168,7 +168,7 @@ class SheetInputHandler {
                             }
                         } else {
                             // Subsequent click: add or replace a waypoint snapped to a beat within the note
-                            byte interval = (byte) (note - gui.glissandoSourceNote.note);
+                            byte interval = GuiMusicSheet.glissandoInterval(gui.glissandoSourceNote, note);
                             int beatIndex = getGlissandoBeatIndex(nrx);
                             List<Byte> pendingPositions = requirePendingPositions();
                             List<Byte> pendingWaypoints = requirePendingWaypoints();
@@ -213,9 +213,6 @@ class SheetInputHandler {
                     if (mx >= x - 10 && mx <= x + 10 && my >= y - 4 && my <= y + 12) {
                         GuiMusicSheet.setCurrentOctave(gui.firstVisibleOctave() + i);
                         gui.midiHandler.setCurrentOctave(GuiMusicSheet.getCurrentOctave());
-                        if (gui.recording) {
-                            gui.recordingNotes.clear();
-                        }
                         break;
                     }
                 }
@@ -621,7 +618,7 @@ class SheetInputHandler {
                 gui.helpSearchFocused = false;
                 gui.updateButtons();
             } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && gui.helpSearchFocused && !gui.helpSearch.isEmpty()) {
-                gui.helpSearch = gui.helpSearch.substring(0, gui.helpSearch.length() - 1);
+                gui.helpSearch = withoutLastCodePoint(gui.helpSearch);
                 gui.helpScrollOffset = 0;
             }
             return true;
@@ -659,7 +656,7 @@ class SheetInputHandler {
                 switch (keyCode) {
                     case GLFW.GLFW_KEY_BACKSPACE -> {
                         if (!gui.noteTitle.isEmpty()) {
-                            gui.noteTitle = gui.noteTitle.substring(0, gui.noteTitle.length() - 1);
+                            gui.noteTitle = withoutLastCodePoint(gui.noteTitle);
                             gui.updateButtons();
                         }
                     }
@@ -738,11 +735,18 @@ class SheetInputHandler {
                     case PREVIEW -> {
                         if (gui.glissandoMode && gui.glissandoPendingWaypoints != null && !gui.glissandoPendingWaypoints.isEmpty()) {
                             finishGlissando();
-                        } else {
+                        } else if (gui.isPreviewButtonActive()) {
                             gui.previewButton();
+                            // The preview stops at the end of the selection, so it stays selected
+                            resetEditCursorEnd = false;
                         }
                     }
-                    case RECORD -> gui.recordButton();
+                    case RECORD -> {
+                        // The record button is disabled while a preview plays, and its shortcut follows it
+                        if (gui.recording || gui.preRecording || !gui.previewing) {
+                            gui.recordButton();
+                        }
+                    }
                     case COPY -> encodeToClipboard();
                     case PASTE -> decodeFromClipboard(true);
                     case PASTE_OVERLAY -> decodeFromClipboard(false);
@@ -819,12 +823,14 @@ class SheetInputHandler {
             if (gui.recording) {
                 // Key repeats are ignored, so a held key keeps the pitch it started even after an octave change
                 InputConstants.Key key = InputConstants.getKey(new KeyEvent(keyCode, scanCode, modifiers));
-                if (!heldKeyNoteIds.containsKey(key)) {
-                    int noteId = IItemInstrument.noteToId((byte) ((keyIndex + IItemInstrument.MIN_NOTE) + 12 * GuiMusicSheet.getCurrentOctave()));
+                int noteId = IItemInstrument.noteToId((byte) ((keyIndex + IItemInstrument.MIN_NOTE) + 12 * GuiMusicSheet.getCurrentOctave()));
+                // A note the MIDI keyboard already holds stays its own, so releasing this key does not cut it off
+                if (!heldKeyNoteIds.containsKey(key) && !gui.isNoteHeld(noteId)) {
                     heldKeyNoteIds.put(key, noteId);
                     gui.startSound(noteId, (byte) 100);
                 }
-            } else {
+            } else if (x < GuiMusicSheet.MAX_LENGTH_BEATS) {
+                // Typing advances the cursor, which can then sit one beat past the sheet's last beat
                 boolean shifted = putSpace(x - 1);
                 typeNote((byte) ((keyIndex + IItemInstrument.MIN_NOTE) + 12 * GuiMusicSheet.getCurrentOctave()), (short) x, !shifted);
                 finishAddingNote();
@@ -838,6 +844,11 @@ class SheetInputHandler {
     void releaseHeldKeys() {
         heldKeyNoteIds.values().forEach(gui::endSound);
         heldKeyNoteIds.clear();
+    }
+
+    // Removes a whole surrogate pair, which would otherwise leave half a character behind
+    private static String withoutLastCodePoint(String text) {
+        return text.substring(0, text.offsetByCodePoints(text.length(), -1));
     }
 
     // Whether the key would type a character into a text field
@@ -857,16 +868,17 @@ class SheetInputHandler {
         return true;
     }
 
-    boolean handleCharTyped(char typedChar, int something) {
+    // Takes whole code points, since characters outside the Basic Multilingual Plane do not fit in one char
+    boolean handleCharTyped(int codePoint, int something) {
         if (gui.helpOn) {
-            gui.handleHelpCharacter(typedChar);
+            gui.handleHelpCharacter(codePoint);
             return true;
         }
-        gui.callSuperCharTyped(typedChar, something);
+        gui.callSuperCharTyped(codePoint, something);
 
         if (!gui.isSigned) {
-            if (gui.gettingSigned && gui.noteTitle.length() < 16 && StringUtil.isAllowedChatCharacter(typedChar)) {
-                gui.noteTitle = gui.noteTitle + typedChar;
+            if (gui.gettingSigned && gui.noteTitle.length() + Character.charCount(codePoint) <= 16 && StringUtil.isAllowedChatCharacter(codePoint)) {
+                gui.noteTitle = gui.noteTitle + Character.toString(codePoint);
                 gui.updateButtons();
             }
             return true;
@@ -882,20 +894,16 @@ class SheetInputHandler {
             return false;
         }
         addEditCursor(1);
-        if (gui.contentEnd() <= x) {
+        if (gui.contentEnd() <= x || !fitsAfterInsert(x)) {
             return false;
         }
 
         pushUndo();
         gui.dirtyFlag.hasNotes = true;
         gui.dirtyFlag.hasLength = true;
-        for (int i = gui.notes.size() - 1; i >= 0; i--) {
-            NoteEvent event = gui.notes.get(i);
+        for (NoteEvent event : gui.notes) {
             if (event.time > x) {
                 event.time += (short) 1;
-                if (event.time + event.length > GuiMusicSheet.MAX_LENGTH_BEATS) {
-                    gui.notes.remove(i);
-                }
             }
         }
         // Shift/expand volume markers
@@ -903,12 +911,27 @@ class SheetInputHandler {
             if (m.startTime > x) {
                 m.startTime++;
                 m.endTime++;
-            } else if (m.endTime > x) {
+            } else if (m.endTime > x + 1) {
                 // Marker spans the insertion point: expand it
                 m.endTime++;
             }
         }
         gui.updateLength();
+        return true;
+    }
+
+    // Whether everything a beat inserted after x moves still ends within the sheet, so no music is cut off its end
+    private boolean fitsAfterInsert(int x) {
+        for (NoteEvent event : gui.notes) {
+            if (event.time > x && event.time + event.length >= GuiMusicSheet.MAX_LENGTH_BEATS) {
+                return false;
+            }
+        }
+        for (VolumeMarker m : gui.volumeMarkers) {
+            if (m.endTime > x + 1 && m.endTime >= GuiMusicSheet.MAX_LENGTH_BEATS) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -947,6 +970,8 @@ class SheetInputHandler {
         }
         if (doSort) {
             NoteEvent.sortNotes(gui.notes);
+            // A shifted note can land on the start of a same-pitch note, which the server would drop
+            NoteEvent.removeDuplicates(gui.notes);
         }
         gui.updateLength();
     }
@@ -971,8 +996,8 @@ class SheetInputHandler {
                 event.time = (short) gui.editCursor;
                 doSort = true;
             } else if (event.time < gui.editCursor && event.endTime() > gui.editCursorEnd) {
-                // spans across the whole cut -> trim to before cut
-                event.length = (byte) (gui.editCursor - event.time);
+                // Spans the whole cut, so it loses the cut beats and keeps its tail, as deleting them one at a time does
+                event.length -= (byte) (gui.editCursorEnd - gui.editCursor + 1);
             } else if (event.time > gui.editCursorEnd) {
                 // after cut -> shift left
                 event.time -= (short) (gui.editCursorEnd - gui.editCursor + 1);
@@ -1008,6 +1033,7 @@ class SheetInputHandler {
         }
         if (doSort) {
             NoteEvent.sortNotes(gui.notes);
+            NoteEvent.removeDuplicates(gui.notes);
         }
     }
 
@@ -1020,38 +1046,36 @@ class SheetInputHandler {
     }
 
     /**
-     * Shift the octave of all selected notes by the given amount.
-     * @return true if any note was changed
+     * Shift the pitch of all selected notes and volume markers by the given amount.
+     * @return true if any note or marker was changed
      */
     private boolean shiftSelectedOctave(int semitones) {
-        boolean changed = false;
         List<NoteEvent> shifted = new ArrayList<>();
         for (NoteEvent event : gui.notes) {
-            if (gui.isSelected(event)) {
-                byte newNote = (byte) (event.note + semitones);
-                int newId = IItemInstrument.noteToId(newNote);
-                if (newId >= 0 && newId < IItemInstrument.TOTAL_NOTES) {
-                    if (!changed) {
-                        pushUndo();
-                        gui.dirtyFlag.hasNotes = true;
-                        gui.dirtyFlag.hasLength = true;
-                        changed = true;
-                    }
-                    event.note = newNote;
-                    shifted.add(event);
-                }
+            int newId = IItemInstrument.noteToId((byte) (event.note + semitones));
+            if (gui.isSelected(event) && newId >= 0 && newId < IItemInstrument.TOTAL_NOTES) {
+                shifted.add(event);
             }
         }
-        // Shift volume marker note ranges to follow the shifted notes, then keep the shifted notes and markers over what they landed on
+        List<VolumeMarker> shiftedMarkers = new ArrayList<>();
+        for (VolumeMarker m : gui.volumeMarkers) {
+            // Like a note, a marker that would leave the instrument range stays where it is
+            if (gui.isSelected(m) && m.lowNote + semitones >= IItemInstrument.MIN_NOTE && m.highNote + semitones <= IItemInstrument.MAX_NOTE) {
+                shiftedMarkers.add(m);
+            }
+        }
+        boolean changed = !shifted.isEmpty() || !shiftedMarkers.isEmpty();
+        // Keep the shifted notes and markers over what they landed on
         if (changed) {
-            List<VolumeMarker> shiftedMarkers = new ArrayList<>();
-            for (VolumeMarker m : gui.volumeMarkers) {
-                // Like a note, a marker that would leave the instrument range stays where it is
-                if (gui.isSelected(m) && m.lowNote + semitones >= IItemInstrument.MIN_NOTE && m.highNote + semitones <= IItemInstrument.MAX_NOTE) {
-                    m.lowNote += (byte) semitones;
-                    m.highNote += (byte) semitones;
-                    shiftedMarkers.add(m);
-                }
+            pushUndo();
+            gui.dirtyFlag.hasNotes = true;
+            gui.dirtyFlag.hasLength = true;
+            for (NoteEvent event : shifted) {
+                event.note += (byte) semitones;
+            }
+            for (VolumeMarker m : shiftedMarkers) {
+                m.lowNote += (byte) semitones;
+                m.highNote += (byte) semitones;
             }
             gui.removeStackedNotes(shifted);
             gui.removeOverlappedMarkers(shiftedMarkers);
@@ -1074,7 +1098,8 @@ class SheetInputHandler {
         for (NoteEvent event : gui.notes) {
             if (event.time >= gui.editCursor && event.time <= gui.editCursorEnd && event.endTime() >= gui.editCursor && event.endTime() <= gui.editCursorEnd) {
                 // For rectangular selection, also filter by note pitch; a lone cursor copies its whole chord even when its right click began a rectangle
-                if (gui.rectSelection && gui.editCursor != gui.editCursorEnd
+                boolean lonePoint = gui.editCursor == gui.editCursorEnd && gui.rectSelectNoteTop == gui.rectSelectNoteBottom;
+                if (gui.rectSelection && !lonePoint
                         && (event.note < gui.rectSelectNoteBottom || event.note > gui.rectSelectNoteTop)) {
                     continue;
                 }
@@ -1285,7 +1310,7 @@ class SheetInputHandler {
         if (gui.currentlyAddedNote == null) {
             return;
         }
-        gui.playSound(gui.currentlyAddedNote, gui.previewInstrument);
+        gui.auditionNote(gui.currentlyAddedNote);
         gui.currentlyAddedNote = null;
         gui.updateLength();
     }
@@ -1298,7 +1323,7 @@ class SheetInputHandler {
         }
         noteDrag = null;
         if (drag.noteMoved) {
-            gui.playSound(drag.event, gui.previewInstrument);
+            gui.auditionNote(drag.event);
         } else if (!drag.cursorMoved && !drag.copying) {
             pushUndo();
             gui.notes.remove(drag.event);
@@ -1348,8 +1373,9 @@ class SheetInputHandler {
                 int previousPct = 0;
                 for (int i = 0; i < positions.length; i++) {
                     int beatIndex = gui.glissandoPendingPositions.get(i) & 0xFF;
-                    // Whole percents of a long note can round neighbouring beats together, which would make the slide jump
-                    int posPct = Math.clamp(Math.max(Math.round(beatIndex * 100.0f / noteLength), previousPct + 1), 1, 100);
+                    // Whole percents of a long note can round neighbouring beats together, so each point keeps one apiece for the points after it
+                    int maxPct = Math.min(100, Math.max(100 - (positions.length - 1 - i), previousPct + 1));
+                    int posPct = Math.clamp(Math.max(Math.round(beatIndex * 100.0f / noteLength), previousPct + 1), 1, maxPct);
                     positions[i] = (byte) posPct;
                     previousPct = posPct;
                 }

@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.ReportedNbtException;
 import net.minecraft.network.chat.Component;
 import xerca.xercamusic.common.CommandExport;
 import xerca.xercamusic.common.Mod;
@@ -34,7 +35,8 @@ public class ImportMusicPacketHandler implements ClientPlayNetworking.PlayPayloa
                 throw new IOException("File not found!");
             }
             sendMusic(tag);
-        } catch (IOException | ImportMusicSendPacket.NotesTooLargeException e) {
+        } catch (IOException | ReportedNbtException | ImportMusicSendPacket.NotesTooLargeException e) {
+            // A cut-off file fails inside the NBT reader, which reports it as a ReportedNbtException
             Mod.LOGGER.error("Exception while reading music sheet: ", e);
             player.displayClientMessage(Component.translatable("xercamusic.import.fail.4", filepath).withStyle(ChatFormatting.RED), false);
         }

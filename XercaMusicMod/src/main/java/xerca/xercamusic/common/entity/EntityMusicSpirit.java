@@ -44,6 +44,8 @@ public class EntityMusicSpirit extends Entity {
     private static final int HAND_SYNC_WAIT_TICKS = 20;
     // The game time the performance began, so a client that starts tracking it later joins where it is
     private static final EntityDataAccessor<Long> START_TIME = SynchedEntityData.defineId(EntityMusicSpirit.class, EntityDataSerializers.LONG);
+    // A placed instrument plays a sheet from either hand, so clients are told which one holds the sheet being played
+    private static final EntityDataAccessor<Boolean> SHEET_IN_OFFHAND = SynchedEntityData.defineId(EntityMusicSpirit.class, EntityDataSerializers.BOOLEAN);
     // Anything younger is network delay, and starting from the first beat keeps its opening notes
     private static final int LATE_JOIN_TICKS = 20;
     private final ArrayList<NoteEvent> notes = new ArrayList<>();
@@ -174,6 +176,7 @@ public class EntityMusicSpirit extends Entity {
             return;
         }
         this.sheetId = this.note.get(Items.SHEET_ID);
+        this.entityData.set(SHEET_IN_OFFHAND, this.note != mainStack);
     }
 
     @Override
@@ -246,7 +249,8 @@ public class EntityMusicSpirit extends Entity {
             setBlockPosAndInstrument(new BlockPos(bx, by, bz), bIns);
         }
 
-        if (!startFromBody() && level().isClientSide()) {
+        // The hands, and which of them holds the sheet, sync after the spawn, so they are read on the first ticks
+        if (level().isClientSide()) {
             handSyncTicks = HAND_SYNC_WAIT_TICKS;
         }
     }
@@ -256,8 +260,7 @@ public class EntityMusicSpirit extends Entity {
         if (this.blockInstrument != null && blockInsPos != null) {
             this.instrument = this.blockInstrument.getItemInstrument();
             if (body != null) {
-                ItemStack mainStack = body.getMainHandItem();
-                this.note = mainStack.getItem() == Items.MUSIC_SHEET ? mainStack : body.getOffhandItem();
+                this.note = entityData.get(SHEET_IN_OFFHAND) ? body.getOffhandItem() : body.getMainHandItem();
             }
         } else if (body != null) {
             Item item = body.getMainHandItem().getItem();
@@ -306,6 +309,7 @@ public class EntityMusicSpirit extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(START_TIME, 0L);
+        builder.define(SHEET_IN_OFFHAND, false);
     }
 
     private void startPendingController() {
@@ -345,6 +349,8 @@ public class EntityMusicSpirit extends Entity {
         }
         BlockPos insPos = this.blockInsPos;
         if (insPos != null && this.blockInstrument != null) {
+            // The sheet can move to the other hand mid-song, and a client that joins later reads it from there
+            this.entityData.set(SHEET_IN_OFFHAND, !isPlayedSheet(this.body.getMainHandItem()));
             if (!Objects.equals(level().getBlockState(insPos).getBlock(), this.blockInstrument)) {
                 this.remove(RemovalReason.DISCARDED);
                 return true;

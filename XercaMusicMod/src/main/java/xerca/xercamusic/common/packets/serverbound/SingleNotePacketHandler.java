@@ -13,9 +13,10 @@ import java.util.Collection;
 import static xerca.xercamusic.common.Mod.sendToClient;
 
 public class SingleNotePacketHandler implements ServerPlayNetworking.PlayPayloadHandler<SingleNotePacket> {
-    private static final double RELAY_RADIUS = 24.0D;
+    // The attenuation distance of the instrument sounds, which sheet performances are heard from too
+    private static final double RELAY_RADIUS = 48.0D;
     // Wider than the relay, so a listener who walked out of it while a note sounded still hears it end
-    private static final double STOP_RELAY_RADIUS = 48.0D;
+    private static final double STOP_RELAY_RADIUS = 64.0D;
     // A placed instrument's GUI stays open while its player walks around it
     private static final double MAX_BLOCK_DISTANCE = 8.0D;
 

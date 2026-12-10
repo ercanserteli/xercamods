@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundSource;
 
 import javax.annotation.Nullable;
 import xerca.xercamusic.common.Mod;
@@ -174,12 +175,8 @@ public class SoundController extends Thread {
                             }
                         }
 
-                        NoteSound sound;
-                        if (musicBox == null) {
-                            sound = ModClient.playNote(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), beatsToTicks(event.length));
-                        } else {
-                            sound = ModClient.playNoteTE(insSound.sound(), x, y, z, volume * noteVolume, insSound.pitch(), beatsToTicks(event.length));
-                        }
+                        SoundSource category = musicBox == null ? SoundSource.PLAYERS : SoundSource.RECORDS;
+                        NoteSound sound = ModClient.playNoteInRange(insSound.sound(), x, y, z, category, volume * noteVolume, insSound.pitch(), beatsToTicks(event.length));
 
                         // Spawn at most one particle per beat per controller
                         if (!particleSpawned) {
@@ -196,12 +193,11 @@ public class SoundController extends Thread {
                             synchronized (startedSounds) {
                                 startedSounds.add(sound);
                             }
-                        }
-
-                        // Track sustained notes inside volume markers for dynamic volume
-                        if (activeMarker != null && event.length > 1) {
-                            synchronized (activeSounds) {
-                                activeSounds.add(new ActiveSound(sound, event, activeMarker, event.time + event.length));
+                            // Track sustained notes inside volume markers for dynamic volume
+                            if (activeMarker != null && event.length > 1) {
+                                synchronized (activeSounds) {
+                                    activeSounds.add(new ActiveSound(sound, event, activeMarker, event.time + event.length));
+                                }
                             }
                         }
                     }

@@ -252,6 +252,9 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             // The add glissando button closes the box and starts a glissando from its note, like clicking it in glissando mode.
             assertNoteEditBoxAddsGlissando(context);
 
+            // Glissando points clicked more than three octaves from their note are held to three octaves.
+            assertGlissandoStaysWithinThreeOctaves(context);
+
             // A vibrato note's edit box draws a sample wave that follows the vibrato sliders as they move.
             assertNoteEditBoxShowsVibratoPreview(context);
 
@@ -722,6 +725,54 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
             sheet.notes.remove(note);
+            sheet.updateButtons();
+            sheet.updateLength();
+        });
+    }
+
+    private static void assertGlissandoStaysWithinThreeOctaves(ClientGameTestContext context) {
+        final short time = 60;
+        // The top and bottom grid rows, and the row 30 semitones above the bottom one.
+        final int topRowY = 1;
+        final int bottomRowY = 47 * PX_PER_BEAT + 1;
+        final int nearRowY = 17 * PX_PER_BEAT + 1;
+        Object[] setup = context.computeOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+            sheet.setSliderPos(0);
+            NoteEvent low = new NoteEvent((byte) sheet.noteFromPixelY(bottomRowY), time, (byte) 64, (byte) 4);
+            NoteEvent high = new NoteEvent((byte) sheet.noteFromPixelY(topRowY), (short) (time + 10), (byte) 64, (byte) 4);
+            sheet.insertNoteSorted(low);
+            sheet.insertNoteSorted(high);
+            sheet.updateLength();
+            return new Object[]{low, high, new int[]{sheet.noteImageLeftX, sheet.noteImageY,
+                    high.note - low.note, sheet.noteFromPixelY(nearRowY) - low.note}};
+        });
+        NoteEvent low = (NoteEvent) setup[0];
+        NoteEvent high = (NoteEvent) setup[1];
+        int[] origin = (int[]) setup[2];
+        check(origin[2] == 47 && origin[3] == 30, "Expected the grid to show 48 rows, got a span of " + origin[2]
+                + " and a near row " + origin[3] + " semitones up");
+
+        // Up from the bottom row: the top row point is held to 36 semitones while the nearer last point keeps its 30.
+        pressKey(context, GLFW.GLFW_KEY_G, 0, 0);
+        clickAt(context, beatX(origin, time), rowY(origin, bottomRowY), 0);
+        clickAt(context, beatX(origin, time + 1), rowY(origin, topRowY), 0);
+        clickAt(context, beatX(origin, time + 3), rowY(origin, nearRowY), 0);
+        String up = context.computeOnClient(client -> Arrays.toString(low.getEffectiveWaypoints()));
+        check(up.equals("[36, 30]"), "Expected glissando points up to stay within 36 semitones, got " + up);
+
+        // Down from the top row: the bottom row point is held to -36 semitones.
+        pressKey(context, GLFW.GLFW_KEY_G, 0, 0);
+        clickAt(context, beatX(origin, time + 10), rowY(origin, topRowY), 0);
+        clickAt(context, beatX(origin, time + 13), rowY(origin, bottomRowY), 0);
+        String down = context.computeOnClient(client ->
+                ((GuiMusicSheet) client.screen).glissandoMode + " " + Arrays.toString(high.getEffectiveWaypoints()));
+        check(down.equals("false [-36]"), "Expected a glissando point down to stay within 36 semitones, got " + down);
+
+        context.runOnClient(client -> {
+            GuiMusicSheet sheet = (GuiMusicSheet) client.screen;
+            sheet.notes.remove(low);
+            sheet.notes.remove(high);
             sheet.updateButtons();
             sheet.updateLength();
         });

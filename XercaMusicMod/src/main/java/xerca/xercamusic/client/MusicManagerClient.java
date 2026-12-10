@@ -4,6 +4,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.ReportedNbtException;
 
 import javax.annotation.Nullable;
 import xerca.xercamusic.common.Mod;
@@ -68,7 +69,8 @@ public final class MusicManagerClient {
                     } else {
                         deleteInvalidCacheFile(file, "invalid music sheet file");
                     }
-                } catch (IllegalArgumentException | IOException e) {
+                } catch (IllegalArgumentException | IOException | ReportedNbtException e) {
+                    // A cache file cut off by a crash mid-write fails inside the NBT reader as a ReportedNbtException
                     deleteInvalidCacheFile(file, "music sheet file on exception " + e);
                 }
             }

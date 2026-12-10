@@ -18,6 +18,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.SoundEvents;
 import xerca.xercamusic.common.entity.Entities;
@@ -81,13 +82,22 @@ public class ModClient implements ClientModInitializer {
         return playNote(event, x, y, z, SoundSource.PLAYERS, volume, pitch, -1);
     }
 
-    public static NoteSound playNoteTE(SoundEvent event, double x, double y, double z, float volume, float pitch, int lengthTicks) {
-        return playNote(event, x, y, z, SoundSource.RECORDS, volume, pitch, lengthTicks);
-    }
-
     public static NoteSound playNote(SoundEvent event, double x, double y, double z, SoundSource category, float volume, float pitch, int lengthTicks) {
         NoteSound sound = new NoteSound(event, category, (float) x, (float) y, (float) z, volume, pitch, lengthTicks);
         Minecraft.getInstance().getSoundManager().play(sound);
+        return sound;
+    }
+
+    // The engine gives every sound a channel, even one too far away to hear, so a note out of range is not played
+    public static @Nullable NoteSound playNoteInRange(SoundEvent event, double x, double y, double z, SoundSource category, float volume, float pitch, int lengthTicks) {
+        Minecraft minecraft = Minecraft.getInstance();
+        NoteSound sound = new NoteSound(event, category, (float) x, (float) y, (float) z, volume, pitch, lengthTicks);
+        sound.resolve(minecraft.getSoundManager());
+        float range = Math.max(volume, 1.0f) * sound.getSound().getAttenuationDistance();
+        if (minecraft.gameRenderer.getMainCamera().position().distanceToSqr(x, y, z) > range * range) {
+            return null;
+        }
+        minecraft.getSoundManager().play(sound);
         return sound;
     }
 

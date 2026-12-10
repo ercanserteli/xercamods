@@ -11,9 +11,9 @@ import javax.annotation.Nullable;
 
 public class NoteSound extends AbstractSoundInstance implements TickableSoundInstance {
     // Wider than the engine's usual pitch range, so a glissando reaches targets more than an octave from its sample
-    // Eight octaves down, so a slide from a high sample reaches the lowest note an instrument can play
+    // Eight octaves either way, so a slide from any sample reaches every note an instrument can play
     public static final float MIN_PITCH = 1.0f / 256.0f;
-    public static final float MAX_PITCH = 8.0f;
+    public static final float MAX_PITCH = 256.0f;
     private static final float[] FADE_VOLUMES = {0.0f, 0.02f, 0.12f, 0.3f};
     private static final float TICKS_PER_SECOND = 20.0f;
     private final float originalVolume;

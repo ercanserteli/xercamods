@@ -24,6 +24,10 @@ public record MusicDataResponsePacket(UUID id, int version, List<NoteEvent> note
 
     // Whether the song can still be sent to a client that does not have it
     public static boolean fitsInPayload(UUID id, int version, List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers) {
+        // Clients reject more markers than this, which sheet files from older versions can hold
+        if (volumeMarkers != null && volumeMarkers.size() > Mod.MAX_VOLUME_MARKERS_IN_PACKET) {
+            return false;
+        }
         ByteBuf raw = Unpooled.buffer();
         try {
             new MusicDataResponsePacket(id, version, notes, volumeMarkers).encode(new FriendlyByteBuf(raw));
@@ -39,6 +43,7 @@ public record MusicDataResponsePacket(UUID id, int version, List<NoteEvent> note
         int eventCount = buf.readInt();
         if (eventCount < 0 || eventCount > buf.readableBytes() / MIN_NOTE_BYTES) {
             Mod.LOGGER.error("Invalid note count in MusicDataResponsePacket: {}", eventCount);
+            buf.skipBytes(buf.readableBytes());
             return new MusicDataResponsePacket(id, version, List.of(), null);
         }
         List<NoteEvent> notes = new ArrayList<>(eventCount);
@@ -49,6 +54,8 @@ public record MusicDataResponsePacket(UUID id, int version, List<NoteEvent> note
             return new MusicDataResponsePacket(id, version, notes, readVolumeMarkers(buf));
         } catch (IllegalArgumentException e) {
             Mod.LOGGER.error("Invalid MusicDataResponsePacket volume markers", e);
+            // Unread bytes would make the connection drop the player
+            buf.skipBytes(buf.readableBytes());
             return new MusicDataResponsePacket(id, version, notes, null);
         }
     }

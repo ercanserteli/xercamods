@@ -20,7 +20,8 @@
       "xerca.xercamusic.client.MusicBoxRenderClientTest",
       "xerca.xercamusic.client.MusicRegressionClientTest",
       "xerca.xercamusic.client.MusicFixesClientTest",
-      "xerca.xercamusic.client.MusicControlsClientTest"
+      "xerca.xercamusic.client.MusicControlsClientTest",
+      "xerca.xercamusic.client.MusicEditAndPlaybackClientTest"
     ]
   },
   "depends": {

@@ -122,6 +122,10 @@ public class ItemMusicSheet extends Item {
 
     @Override
     public InteractionResult use(Level worldIn, Player playerIn, InteractionHand hand) {
+        // Sheets are edited and saved from the main hand only
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
         if (worldIn.isClientSide()) {
             onlyRunOnClient(() -> ModClient::showMusicGui);
         }

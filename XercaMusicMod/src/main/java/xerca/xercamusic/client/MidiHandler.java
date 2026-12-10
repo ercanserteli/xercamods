@@ -82,6 +82,8 @@ public class MidiHandler {
         public static final int DATA_STOP = 105;
         public static final int DATA_END = 104;
         public static final int DATA_BEGINNING = 103;
+        static final int ALL_SOUND_OFF = 120;
+        static final int ALL_NOTES_OFF = 123;
         static final float YM = 0.7f;
         static final float B = (1.f / YM - 1) * (1.f / YM - 1);
         @SuppressWarnings("unused")
@@ -118,6 +120,11 @@ public class MidiHandler {
         public void send(MidiMessage msg, long timeStamp) {
             if (msg instanceof ShortMessage sm) {
                 int command = sm.getCommand();
+                // Sequencers send these on stop or panic instead of a note off for each held key
+                if (command == CONTROL && (sm.getData1() == ALL_SOUND_OFF || sm.getData1() == ALL_NOTES_OFF)) {
+                    releaseChannel(heldKeys[sm.getChannel()]);
+                    return;
+                }
                 if (command == CONTROL && midiControlHandler != null) {
                     int data = sm.getData1();
                     int value = sm.getData2();
@@ -150,17 +157,29 @@ public class MidiHandler {
                     if (key < 0 || key > 95) {
                         return;
                     }
+                    // A second note on for a key still held restarts it, and its single note off must release it
+                    releaseKey(channelKeys, midiNote);
                     channelKeys[midiNote] = key;
                     float vel = velocity / 128.0f;
                     float vol = volumeCurve(vel);
                     submitAndCheck(() -> noteOnHandler.accept(new MidiData(key, vol)));
                 } else if (command == NOTE_OFF || (command == NOTE_ON && velocity == 0)) {
-                    int heldKey = channelKeys[midiNote];
-                    channelKeys[midiNote] = -1;
-                    if (heldKey >= 0) {
-                        submitAndCheck(() -> noteOffHandler.accept(heldKey));
-                    }
+                    releaseKey(channelKeys, midiNote);
                 }
+            }
+        }
+
+        private void releaseKey(int[] channelKeys, int midiNote) {
+            int heldKey = channelKeys[midiNote];
+            channelKeys[midiNote] = -1;
+            if (heldKey >= 0) {
+                submitAndCheck(() -> noteOffHandler.accept(heldKey));
+            }
+        }
+
+        private void releaseChannel(int[] channelKeys) {
+            for (int midiNote = 0; midiNote < channelKeys.length; midiNote++) {
+                releaseKey(channelKeys, midiNote);
             }
         }
 

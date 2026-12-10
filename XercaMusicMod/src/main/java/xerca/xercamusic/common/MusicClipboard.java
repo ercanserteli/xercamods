@@ -78,7 +78,8 @@ public final class MusicClipboard {
         }
 
         List<NoteEvent> notes = ItemMusicSheet.oldMusicToNotes(byteArray);
-        if (notes.isEmpty()) {
+        // Old music has a note per byte, so a long enough one has beats past the sheet that do not fit in a note's time
+        if (notes.isEmpty() || !notes.stream().allMatch(MusicClipboard::isValidNote)) {
             return null;
         }
         int length = 0;

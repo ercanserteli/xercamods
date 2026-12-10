@@ -2391,4 +2391,108 @@ public final class MusicRegressionGameTests {
                 "Expected an upgraded signed sheet to stack like a newly signed one, got " + fixed);
         helper.succeed();
     }
+
+    @GameTest
+    public void musicDataResponseLeavesOutMoreMarkersThanClientsTake(GameTestHelper helper) {
+        List<VolumeMarker> markers = new ArrayList<>();
+        for (int i = 0; i <= Mod.MAX_VOLUME_MARKERS_IN_PACKET; i++) {
+            markers.add(new VolumeMarker((short) (i * 2), (short) (i * 2 + 2), (byte) 32, (byte) 96, (byte) 60, (byte) 70));
+        }
+        List<NoteEvent> notes = List.of(new NoteEvent((byte) 64, (short) 0, (byte) 100, (byte) 1));
+        UUID id = UUID.randomUUID();
+        assertTrue(helper, !MusicDataResponsePacket.fitsInPayload(id, 1, notes, markers),
+                "Expected a song with more markers than clients take not to be stored or sent");
+
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        new MusicDataResponsePacket(id, 1, notes, markers).encode(buf);
+        MusicDataResponsePacket decoded = MusicDataResponsePacket.decode(buf);
+        assertTrue(helper, buf.readableBytes() == 0 && decoded.volumeMarkers() == null && decoded.notes().size() == 1,
+                "Expected a response with too many markers to decode without them and leave no bytes unread, "
+                        + buf.readableBytes() + " left");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicBoxUpdateKeepsASheetWithNoNotes(GameTestHelper helper) {
+        ItemStack erased = createSheetStack(UUID.randomUUID(), 3, 1, 0, 8, 1.0f, "Erased", "author");
+        MusicBoxUpdatePacket packet = roundTrip(MusicBoxUpdatePacket.create(new BlockPos(1, 2, 3), erased, new ItemStack(Items.GUITAR)));
+        assertTrue(helper, packet.sheetSent() && !packet.noSheet() && "Erased".equals(packet.title()),
+                "Expected a box holding a sheet whose notes were erased to still show that sheet and its title");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void musicSheetInTheOffhandPassesItsUse(GameTestHelper helper) {
+        Player player = makeMockSurvivalPlayer(helper);
+        ItemStack sheet = new ItemStack(Items.MUSIC_SHEET);
+        player.setItemSlot(EquipmentSlot.OFFHAND, sheet);
+        InteractionResult offhand = sheet.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        assertTrue(helper, offhand == InteractionResult.PASS, "Expected using a sheet from the offhand, which cannot be edited, to pass, got " + offhand);
+
+        player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        player.setItemSlot(EquipmentSlot.MAINHAND, sheet);
+        InteractionResult mainHand = sheet.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        assertTrue(helper, mainHand.consumesAction(), "Expected using a sheet from the main hand to open it, got " + mainHand);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void handheldInstrumentStopsAPlacedPerformanceInReach(GameTestHelper helper) {
+        BlockPos pianoPos = new BlockPos(1, 2, 1);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        placePiano(helper, pianoPos, Direction.NORTH);
+        BlockPos absolutePos = helper.absolutePos(pianoPos);
+        // Within the four blocks a placed performance reaches, but more than three from its spirit under the piano
+        player.snapTo(new Vec3(absolutePos.getX() + 0.5D + 3.7D, absolutePos.getY() - 0.5D, absolutePos.getZ() + 0.5D));
+        useBlockWithItem(helper, player, createSheetStack(helper, 8, 8), pianoPos, Direction.UP);
+        EntityMusicSpirit spirit = requireSingleSpiritNear(helper, pianoPos, "Expected the piano to start playing");
+
+        ItemStack played = player.getMainHandItem();
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GUITAR));
+        player.setItemSlot(EquipmentSlot.OFFHAND, played);
+        IItemInstrument.playMusic(helper.getLevel(), player, true);
+        spirit.tick();
+
+        List<EntityMusicSpirit> spirits = helper.getLevel().getEntitiesOfClass(EntityMusicSpirit.class,
+                new AABB(absolutePos).inflate(8.0D), Entity::isAlive);
+        assertTrue(helper, spirits.isEmpty(),
+                "Expected a handheld instrument to stop the player's placed performance in reach rather than play alongside it, "
+                        + spirits.size() + " still playing");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void clipboardRejectsOldMusicPastTheSheetEnd(GameTestHelper helper) {
+        byte[] music = new byte[32770];
+        music[32769] = 1;
+        assertTrue(helper, MusicClipboard.decodeBytes(music) == null,
+                "Expected old clipboard music with a note past the last beat a note can start on to be rejected");
+        helper.succeed();
+    }
+
+    @GameTest
+    @SuppressWarnings("unchecked")
+    public void blockPerformanceTellsClientsWhichHandHoldsItsSheet(GameTestHelper helper) throws ReflectiveOperationException {
+        BlockPos pianoPos = new BlockPos(1, 2, 1);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        placePiano(helper, pianoPos, Direction.NORTH);
+        player.snapTo(Vec3.atCenterOf(helper.absolutePos(pianoPos)).add(1.0D, 0.0D, 0.0D));
+        useBlockWithItem(helper, player, createSheetStack(helper, 8, 8), pianoPos, Direction.UP);
+        EntityMusicSpirit spirit = requireSingleSpiritNear(helper, pianoPos, "Expected the piano to start playing");
+        Field field = EntityMusicSpirit.class.getDeclaredField("SHEET_IN_OFFHAND");
+        field.setAccessible(true);
+        net.minecraft.network.syncher.EntityDataAccessor<Boolean> sheetInOffhand =
+                (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) field.get(null);
+        boolean before = spirit.getEntityData().get(sheetInOffhand);
+
+        // The played sheet moves to the offhand and another song takes the main hand
+        player.setItemSlot(EquipmentSlot.OFFHAND, player.getMainHandItem());
+        player.setItemSlot(EquipmentSlot.MAINHAND, createSheetStack(helper, 8, 8));
+        spirit.tick();
+        boolean after = spirit.getEntityData().get(sheetInOffhand);
+        assertTrue(helper, !spirit.isRemoved() && !before && after,
+                "Expected a placed performance to keep playing and tell clients its sheet moved to the offhand, got "
+                        + before + " then " + after);
+        helper.succeed();
+    }
 }
