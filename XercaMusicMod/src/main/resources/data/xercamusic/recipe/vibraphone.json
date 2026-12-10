@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "ggg",
+    "iri"
+  ],
+  "key": {
+    "s": "minecraft:stick",
+    "g": "minecraft:gold_nugget",
+    "i": "minecraft:iron_nugget",
+    "r": "minecraft:redstone"
+  },
+  "result": {
+    "id": "xercamusic:vibraphone"
+  }
+}

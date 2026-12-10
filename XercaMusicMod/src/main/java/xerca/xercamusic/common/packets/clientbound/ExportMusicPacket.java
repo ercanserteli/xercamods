@@ -11,7 +11,7 @@ public record ExportMusicPacket(String name) implements CustomPacketPayload {
     public static final StreamCodec<FriendlyByteBuf, ExportMusicPacket> PACKET_CODEC = StreamCodec.ofMember(ExportMusicPacket::encode, ExportMusicPacket::decode);
 
     public static ExportMusicPacket decode(FriendlyByteBuf buf) {
-        String name = buf.readUtf(64);
+        String name = buf.readUtf(ImportMusicPacket.MAX_NAME_LENGTH);
         return new ExportMusicPacket(name);
     }
 

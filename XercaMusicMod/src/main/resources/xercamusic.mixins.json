@@ -8,6 +8,7 @@
     "V1460Mixin"
   ],
   "client": [
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

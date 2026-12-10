@@ -56,10 +56,8 @@ public final class MusicCommandsClientTest implements FabricClientGameTest {
 
             // Export: the client sends the command, the server bounces it back, the client writes the file.
             context.runOnClient(client -> {
-                File exportFile = new File(EXPORT_FILE);
-                if (exportFile.exists() && !exportFile.delete()) {
-                    throw new IllegalStateException("Could not remove stale music export");
-                }
+                File staleExport = new File(EXPORT_FILE);
+                check(!staleExport.exists() || staleExport.delete(), "Could not remove stale export " + EXPORT_FILE);
             });
             sendCommand(context, "musicexport " + EXPORT_NAME);
             check(pollClient(context, client -> new File(EXPORT_FILE).exists()),

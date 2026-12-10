@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "plp",
+    "plp"
+  ],
+  "key": {
+    "p": "#minecraft:planks",
+    "l": "minecraft:leather"
+  },
+  "result": {
+    "id": "xercamusic:accordion"
+  }
+}

@@ -18,10 +18,14 @@ import java.lang.reflect.Field;
  * <p>Input is driven by invoking the screens' overridden handlers on the client thread. The fabric
  * client-gametest input layer always passes scancode/modifiers as {@code 0} and cannot make
  * {@code GLFW.glfwGetKey} observe simulated keys, so directly calling the handlers is the only way to
- * exercise scancode-based note keys and the ctrl-modified editing shortcuts.
+ * exercise the note keys and the ctrl-modified editing shortcuts.
  */
 @SuppressWarnings("PMD.AvoidAccessibilityAlteration")
 final class MusicClientTests {
+    // The letter row from Q, the sheet's default note keys
+    private static final int[] NOTE_KEY_CODES = {GLFW.GLFW_KEY_Q, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_E, GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_T,
+            GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_U, GLFW.GLFW_KEY_I, GLFW.GLFW_KEY_O, GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_RIGHT_BRACKET};
+
     private MusicClientTests() {
     }
 
@@ -55,15 +59,18 @@ final class MusicClientTests {
      * Presses a note on the on-screen keyboard by its offset from the first note key (Q).
      */
     static void pressNoteKey(ClientGameTestContext context, int noteKeyOffset, int modifiers) {
-        pressKey(context, GLFW.GLFW_KEY_UNKNOWN, firstNoteScanCode(context) + noteKeyOffset, modifiers);
+        int keyCode = NOTE_KEY_CODES[noteKeyOffset];
+        pressKey(context, keyCode, scanCode(context, keyCode), modifiers);
     }
 
     static void releaseNoteKey(ClientGameTestContext context, int noteKeyOffset, int modifiers) {
-        releaseKey(context, GLFW.GLFW_KEY_UNKNOWN, firstNoteScanCode(context) + noteKeyOffset, modifiers);
+        int keyCode = NOTE_KEY_CODES[noteKeyOffset];
+        releaseKey(context, keyCode, scanCode(context, keyCode), modifiers);
     }
 
-    static int firstNoteScanCode(ClientGameTestContext context) {
-        return context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_Q));
+    // Real key events carry both codes, and the note keys are matched by the key code
+    static int scanCode(ClientGameTestContext context, int keyCode) {
+        return context.computeOnClient(client -> GLFW.glfwGetKeyScancode(keyCode));
     }
 
     static void clickAt(ClientGameTestContext context, double x, double y, int button) {
@@ -126,6 +133,17 @@ final class MusicClientTests {
             return (T) field.get(target);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Failed to read field " + owner.getSimpleName() + "." + name, e);
+        }
+    }
+
+    @SuppressWarnings("RethrowReflectiveOperationExceptionAsLinkageError")
+    static void writeField(Object target, Class<?> owner, String name, Object value) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Failed to write field " + owner.getSimpleName() + "." + name, e);
         }
     }
 }

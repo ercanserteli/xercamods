@@ -1,13 +1,16 @@
 package xerca.xercamusic.common;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -16,11 +19,13 @@ import xerca.xercamusic.client.MusicManagerClient;
 import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.common.packets.clientbound.ExportMusicPacket;
+import xerca.xercamusic.common.packets.clientbound.ImportMusicPacket;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static xerca.xercamusic.common.Mod.sendToClient;
 import static xerca.xercamusic.common.item.ItemMusicSheet.*;
@@ -54,6 +59,10 @@ public final class CommandExport {
 
     private static int musicExport(CommandSourceStack stack, String name) {
         Mod.LOGGER.debug("Music export called. name: {}", name);
+        if (name.length() > ImportMusicPacket.MAX_NAME_LENGTH) {
+            stack.sendFailure(Component.translatable("xercamusic.export.fail"));
+            return 0;
+        }
         if (stack.getEntity() == null) {
             Mod.LOGGER.error("Command entity is not found");
             return 0;
@@ -69,7 +78,17 @@ public final class CommandExport {
         return 1;
     }
 
-    public static boolean doExport(Player player, String name) {
+    // Only names the commands accept, so a file name from the server cannot reach outside the sheet folder
+    public static boolean isValidSheetName(String name) {
+        return !name.isEmpty() && name.length() <= ImportMusicPacket.MAX_NAME_LENGTH
+                && name.chars().allMatch(c -> StringReader.isAllowedInUnquotedString((char) c));
+    }
+
+    // Whether a sheet to export was found; feedback gets the result once the file is written
+    public static boolean doExport(Player player, String name, Consumer<Component> feedback) {
+        if (!isValidSheetName(name)) {
+            return false;
+        }
         File directory = new File("music_sheets");
         if (!ensureDirectoryExists(directory)) {
             return false;
@@ -77,8 +96,7 @@ public final class CommandExport {
         Path filePath = directory.toPath().resolve(name + ".sheet");
 
         for (ItemStack stack : java.util.List.of(player.getMainHandItem(), player.getOffhandItem())) {
-            if (stack.getItem() instanceof ItemMusicSheet) {
-                exportSheetIfValid(stack, filePath);
+            if (stack.getItem() instanceof ItemMusicSheet && exportSheetIfValid(name, stack, filePath, feedback)) {
                 return true;
             }
         }
@@ -86,22 +104,28 @@ public final class CommandExport {
         return false;
     }
 
-    private static void exportSheetIfValid(ItemStack stack, Path filePath) {
+    private static boolean exportSheetIfValid(String name, ItemStack stack, Path filePath, Consumer<Component> feedback) {
         UUID id = stack.get(Items.SHEET_ID);
         int ver = stack.getOrDefault(Items.SHEET_VERSION, -1);
         int length = stack.getOrDefault(Items.SHEET_LENGTH, 0);
 
         if (id == null || ver < 0 || length <= 0) {
-            return;
+            return false;
         }
 
-        MusicManagerClient.checkMusicDataAndRun(id, ver, () -> writeSheetFile(stack, id, ver, length, filePath));
+        MusicManagerClient.checkMusicDataAndRun(id, ver, () -> {
+            boolean written = writeSheetFile(stack, id, ver, length, filePath);
+            feedback.accept(written
+                    ? Component.translatable("xercamusic.export.success", name).withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("xercamusic.export.fail").withStyle(ChatFormatting.RED));
+        });
+        return true;
     }
 
-    private static void writeSheetFile(ItemStack stack, UUID id, int ver, int length, Path filePath) {
+    private static boolean writeSheetFile(ItemStack stack, UUID id, int ver, int length, Path filePath) {
         MusicManager.MusicData data = MusicManagerClient.getMusicData(id, ver);
         if (data == null) {
-            return;
+            return false;
         }
 
         CompoundTag tag = new CompoundTag();
@@ -125,8 +149,10 @@ public final class CommandExport {
 
         try {
             NbtIo.write(tag, filePath);
+            return true;
         } catch (IOException e) {
             Mod.LOGGER.error("Failed to write music sheet file {}: {}", filePath, e);
+            return false;
         }
     }
 

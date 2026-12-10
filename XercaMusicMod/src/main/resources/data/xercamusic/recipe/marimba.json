@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "ppp",
+    "iii"
+  ],
+  "key": {
+    "s": "minecraft:stick",
+    "p": "#minecraft:planks",
+    "i": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "xercamusic:marimba"
+  }
+}

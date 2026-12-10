@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": ["gui", "firstperson_righthand", "firstperson_lefthand", "thirdperson_righthand", "thirdperson_lefthand"],
+        "model": {
+          "type": "minecraft:model",
+          "model": "xercamusic:item/celesta"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "xercamusic:block/celesta"
+    }
+  }
+}

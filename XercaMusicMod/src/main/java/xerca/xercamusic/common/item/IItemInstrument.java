@@ -11,8 +11,8 @@ import java.util.Objects;
 
 public interface IItemInstrument {
     int MIN_NOTE = 21;
-    int MAX_NOTE = 117;
     int TOTAL_NOTES = 96;
+    int MAX_NOTE = MIN_NOTE + TOTAL_NOTES - 1;
 
     static int idToNote(int id) {
         return id + MIN_NOTE;
@@ -23,7 +23,8 @@ public interface IItemInstrument {
     }
 
     static void playMusic(Level worldIn, Player playerIn, boolean canStop) {
-        List<EntityMusicSpirit> musicSpirits = worldIn.getEntitiesOfClass(EntityMusicSpirit.class, playerIn.getBoundingBox().inflate(3.0), entity -> Objects.equals(playerIn, entity.getBody()));
+        // Reaches a placed instrument's performance too, so the two never play at once
+        List<EntityMusicSpirit> musicSpirits = worldIn.getEntitiesOfClass(EntityMusicSpirit.class, playerIn.getBoundingBox().inflate(EntityMusicSpirit.MAX_BLOCK_PLAY_DISTANCE), entity -> Objects.equals(playerIn, entity.getBody()));
         if (musicSpirits.isEmpty()) {
             worldIn.addFreshEntity(new EntityMusicSpirit(worldIn, playerIn, (IItemInstrument) playerIn.getMainHandItem().getItem()));
         } else if (canStop) {
