@@ -23,6 +23,8 @@ public record MusicUpdatePacket(FieldFlag availability, @Nullable List<NoteEvent
                                 @Nullable UUID id, int version, byte highlightInterval) implements CustomPacketPayload {
     public static final Type<MusicUpdatePacket> PACKET_ID = new Type<>(Mod.id("music_update"));
     public static final StreamCodec<FriendlyByteBuf, MusicUpdatePacket> PACKET_CODEC = StreamCodec.ofMember(MusicUpdatePacket::encode, MusicUpdatePacket::decode);
+    // Marks a save without notes, since a zero note count alone means the notes were sent in parts
+    private static final int EMPTY_NOTES_FLAG = 1 << 12;
 
     public static MusicUpdatePacket createEmpty() {
         return new MusicUpdatePacket(new FieldFlag(), null, null, (short) 0, (byte) 0, 0.0f, false, null, (byte) 0, false, null, 0, (byte) 0);
@@ -37,7 +39,8 @@ public record MusicUpdatePacket(FieldFlag availability, @Nullable List<NoteEvent
 
     public static MusicUpdatePacket decode(FriendlyByteBuf buf) {
         try {
-            FieldFlag flag = FieldFlag.fromInt(buf.readInt());
+            int packedFlags = buf.readInt();
+            FieldFlag flag = FieldFlag.fromInt(packedFlags);
 
             List<NoteEvent> notes = null;
             List<VolumeMarker> volumeMarkers = null;
@@ -67,6 +70,8 @@ public record MusicUpdatePacket(FieldFlag availability, @Nullable List<NoteEvent
                     for (int i = 0; i < eventCount; i++) {
                         notes.add(NoteEvent.fromBuffer(buf));
                     }
+                } else if ((packedFlags & EMPTY_NOTES_FLAG) != 0) {
+                    notes = new ArrayList<>();
                 }
             }
             if (flag.hasPrevIns) prevInstrument = buf.readByte();
@@ -116,7 +121,8 @@ public record MusicUpdatePacket(FieldFlag availability, @Nullable List<NoteEvent
 
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeInt(availability.toInt());
+        boolean emptyNotes = availability.hasNotes && notes != null && notes.isEmpty();
+        buf.writeInt(availability.toInt() | (emptyNotes ? EMPTY_NOTES_FLAG : 0));
         if (availability.hasTitle) buf.writeUtf(Objects.requireNonNull(title, "title"));
         if (availability.hasSigned) buf.writeBoolean(signed);
         if (availability.hasBps) buf.writeByte(bps);

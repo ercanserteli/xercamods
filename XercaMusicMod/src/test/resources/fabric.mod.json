@@ -6,7 +6,8 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
-      "xerca.xercamusic.tests.MusicRegressionGameTests"
+      "xerca.xercamusic.tests.MusicRegressionGameTests",
+      "xerca.xercamusic.tests.MusicRecipeGameTests"
     ]
   },
   "depends": {

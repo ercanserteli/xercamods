@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " s ",
+    "pip",
+    " p "
+  ],
+  "key": {
+    "p": {
+      "item": "minecraft:mangrove_planks"
+    },
+    "s": {
+      "item": "minecraft:stick"
+    },
+    "i": {
+      "item": "minecraft:string"
+    }
+  },
+  "result": {
+    "id": "xercamusic:shamisen"
+  }
+}

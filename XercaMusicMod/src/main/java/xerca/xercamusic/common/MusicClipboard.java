@@ -55,11 +55,12 @@ public final class MusicClipboard {
         header.readByte();
         int copiedLength = header.readInt() + 1;
         int count = header.readInt();
-        if (copiedLength <= 0 || copiedLength > MAX_LENGTH_BEATS || count < 0 || count > Mod.MAX_NOTES_IN_PACKET) {
+        int payloadBytes = byteArray.length - 9;
+        // The clipboard holds whole sheets, which can exceed one packet's notes, so the bytes present bound the count
+        if (copiedLength <= 0 || copiedLength > MAX_LENGTH_BEATS || count < 0 || count > payloadBytes / FIXED_NOTE_BYTES) {
             return null;
         }
 
-        int payloadBytes = byteArray.length - 9;
         if (payloadBytes == count * FIXED_NOTE_BYTES) {
             return decodeFixedNoteBytes(byteArray, copiedLength, count);
         }
@@ -76,7 +77,8 @@ public final class MusicClipboard {
         }
 
         List<NoteEvent> notes = ItemMusicSheet.oldMusicToNotes(byteArray);
-        if (notes.isEmpty()) {
+        // Old music has a note per byte, so a long enough one has beats past the sheet that do not fit in a note's time
+        if (notes.isEmpty() || !notes.stream().allMatch(MusicClipboard::isValidNote)) {
             return null;
         }
         int length = 0;
@@ -170,6 +172,12 @@ public final class MusicClipboard {
                 }
             }
         }
+        if (event.hasVibrato()) {
+            if (buffer.readableBytes() < NoteEvent.VIBRATO_BUFFER_BYTES) {
+                return null;
+            }
+            event.decodeVibratoFromBuffer(buffer);
+        }
         return isValidNote(event) ? event : null;
     }
 
@@ -193,7 +201,7 @@ public final class MusicClipboard {
                 || event.length <= 0
                 || event.time + event.length > MAX_LENGTH_BEATS
                 || !isValidVolume(event.volume)
-                || (event.flags & ~NoteEvent.FLAG_GLISSANDO) != 0) {
+                || (event.flags & ~(NoteEvent.FLAG_GLISSANDO | NoteEvent.FLAG_VIBRATO)) != 0) {
             return false;
         }
         byte[] waypoints = event.glissandoWaypoints;
@@ -204,19 +212,16 @@ public final class MusicClipboard {
         if ((event.flags & NoteEvent.FLAG_GLISSANDO) == 0) {
             return false;
         }
-        if (positions != null && positions.length != waypoints.length) {
+        if (positions == null) {
+            return true;
+        }
+        if (positions.length != waypoints.length) {
             return false;
         }
-        for (int i = 0; i < waypoints.length; i++) {
-            int targetNote = event.note + waypoints[i];
-            if (targetNote < IItemInstrument.MIN_NOTE || targetNote > IItemInstrument.MAX_NOTE) {
+        // Glissando targets are not range-checked, since the editor lets them leave the note range
+        for (byte position : positions) {
+            if ((position & 0xFF) < 1 || (position & 0xFF) > 100) {
                 return false;
-            }
-            if (positions != null) {
-                int position = positions[i] & 0xFF;
-                if (position < 1 || position > 100) {
-                    return false;
-                }
             }
         }
         return true;

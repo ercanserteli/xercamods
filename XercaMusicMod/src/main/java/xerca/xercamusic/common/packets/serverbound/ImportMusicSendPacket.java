@@ -29,7 +29,7 @@ public record ImportMusicSendPacket(@Nullable UUID uuid, @Nullable CompoundTag t
     public static ImportMusicSendPacket create(CompoundTag tag) throws NotesTooLargeException {
         UUID uuid = null;
         List<NoteEvent> notes = null;
-        if (tag.contains(KEY_ID)) {
+        if (tag.hasUUID(KEY_ID)) {
             uuid = tag.getUUID(KEY_ID);
         }
         if (tag.contains(KEY_NOTES)) {
@@ -46,7 +46,7 @@ public record ImportMusicSendPacket(@Nullable UUID uuid, @Nullable CompoundTag t
 
     public static ImportMusicSendPacket create(CompoundTag tag, @Nullable List<NoteEvent> notes) {
         UUID uuid = null;
-        if (tag.contains(KEY_ID)) {
+        if (tag.hasUUID(KEY_ID)) {
             uuid = tag.getUUID(KEY_ID);
         }
         return new ImportMusicSendPacket(uuid, tag, notes);

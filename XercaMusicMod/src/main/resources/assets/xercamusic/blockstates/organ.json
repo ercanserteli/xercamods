@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "xercamusic:block/organ" },
+    "facing=west": { "model": "xercamusic:block/organ", "y": 90 },
+    "facing=north": { "model": "xercamusic:block/organ", "y": 180 },
+    "facing=east": { "model": "xercamusic:block/organ", "y": 270 }
+  }
+}

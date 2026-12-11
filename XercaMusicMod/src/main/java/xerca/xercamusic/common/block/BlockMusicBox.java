@@ -9,11 +9,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
@@ -53,7 +51,7 @@ public class BlockMusicBox extends HorizontalDirectionalBlock implements EntityB
         }
     }
 
-    public static void insertInstrument(LevelAccessor worldIn, BlockPos pos, BlockState state, Item instrument) {
+    public static void insertInstrument(LevelAccessor worldIn, BlockPos pos, BlockState state, ItemStack instrument) {
         BlockEntity blockEntity = worldIn.getBlockEntity(pos);
         if (blockEntity instanceof TileEntityMusicBox tileEntityMusicBox) {
             tileEntityMusicBox.setInstrument(instrument);
@@ -116,8 +114,7 @@ public class BlockMusicBox extends HorizontalDirectionalBlock implements EntityB
         if (isMusic) {
             return te.getSheetStack();
         }
-        IItemInstrument instrument = te.getInstrument();
-        return instrument != null ? new ItemStack((ItemLike) instrument) : ItemStack.EMPTY;
+        return te.getInstrumentStack();
     }
 
     private void updateBlockAndInventory(Level world, BlockPos pos, BlockState state, TileEntityMusicBox te, boolean isMusic) {
