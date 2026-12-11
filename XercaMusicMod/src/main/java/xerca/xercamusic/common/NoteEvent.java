@@ -4,7 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.item.IItemInstrument;
 
 import java.io.Serial;
@@ -18,6 +18,19 @@ public class NoteEvent implements Serializable {
     // Articulation flags (bit flags)
     public static final byte FLAG_NONE = 0;
     public static final byte FLAG_GLISSANDO = 1;    // Smooth pitch slide to target note
+    public static final byte FLAG_VIBRATO = 1 << 1; // Periodic pitch modulation around the note
+    public static final byte DEFAULT_VIBRATO_DEPTH_CENTS = 25;
+    public static final byte DEFAULT_VIBRATO_RATE_TENTHS_HZ = 50;
+    public static final byte DEFAULT_VIBRATO_DELAY_PERCENT = 20;
+    public static final byte DEFAULT_VIBRATO_FADE_PERCENT = 40;
+    public static final int MIN_VIBRATO_DEPTH_CENTS = 5;
+    public static final int MAX_VIBRATO_DEPTH_CENTS = 100;
+    public static final int MIN_VIBRATO_RATE_TENTHS_HZ = 20;
+    public static final int MAX_VIBRATO_RATE_TENTHS_HZ = 80;
+    public static final int MAX_VIBRATO_ENVELOPE_PERCENT = 100;
+    public static final int VIBRATO_BUFFER_BYTES = 4;
+    // The buffer encoding stores the waypoint count in 7 bits
+    public static final int MAX_GLISSANDO_WAYPOINTS = 0x7F;
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -29,6 +42,10 @@ public class NoteEvent implements Serializable {
     public byte glissandoInterval;  // Signed semitones to slide for glissando (+up, -down); used for single-point
     public byte @Nullable [] glissandoWaypoints; // Multi-point glissando: array of semitone offsets. null = use glissandoInterval
     public byte @Nullable [] glissandoWaypointPositions; // Parallel to glissandoWaypoints: beat position as % of note length (1-100). null = evenly spaced.
+    private byte vibratoDepthCents;
+    private byte vibratoRateTenthsHz;
+    private byte vibratoDelayPercent;
+    private byte vibratoFadePercent;
 
     public NoteEvent(byte note, short time, byte volume, byte length) {
         this(note, time, volume, length, FLAG_NONE, (byte) 0);
@@ -43,9 +60,11 @@ public class NoteEvent implements Serializable {
         this.glissandoInterval = glissandoInterval;
         this.glissandoWaypoints = null;
         this.glissandoWaypointPositions = null;
+        resetVibratoSettings();
     }
 
     public NoteEvent() {
+        resetVibratoSettings();
     }
 
     public NoteEvent(NoteEvent noteEvent) {
@@ -61,6 +80,10 @@ public class NoteEvent implements Serializable {
         this.glissandoWaypointPositions = noteEvent.glissandoWaypointPositions != null
                 ? noteEvent.glissandoWaypointPositions.clone()
                 : null;
+        this.vibratoDepthCents = noteEvent.vibratoDepthCents;
+        this.vibratoRateTenthsHz = noteEvent.vibratoRateTenthsHz;
+        this.vibratoDelayPercent = noteEvent.vibratoDelayPercent;
+        this.vibratoFadePercent = noteEvent.vibratoFadePercent;
     }
 
     public static NoteEvent fromNBT(CompoundTag tag) {
@@ -157,6 +180,84 @@ public class NoteEvent implements Serializable {
         return (flags & FLAG_GLISSANDO) != 0;
     }
 
+    public boolean hasVibrato() {
+        return (flags & FLAG_VIBRATO) != 0;
+    }
+
+    public void setVibratoEnabled(boolean enabled) {
+        if (enabled) {
+            flags |= FLAG_VIBRATO;
+            sanitizeVibratoSettings();
+        } else {
+            flags &= ~FLAG_VIBRATO;
+        }
+    }
+
+    // Gives this note the vibrato of source, on or off, along with all its settings
+    public void copyVibratoFrom(NoteEvent source) {
+        flags = (byte) ((flags & ~FLAG_VIBRATO) | (source.flags & FLAG_VIBRATO));
+        vibratoDepthCents = source.vibratoDepthCents;
+        vibratoRateTenthsHz = source.vibratoRateTenthsHz;
+        vibratoDelayPercent = source.vibratoDelayPercent;
+        vibratoFadePercent = source.vibratoFadePercent;
+    }
+
+    public void setVibratoDepthCents(int cents) {
+        vibratoDepthCents = (byte) Math.max(MIN_VIBRATO_DEPTH_CENTS, Math.min(MAX_VIBRATO_DEPTH_CENTS, cents));
+    }
+
+    public void setVibratoRateTenthsHz(int tenthsHz) {
+        vibratoRateTenthsHz = (byte) Math.max(MIN_VIBRATO_RATE_TENTHS_HZ, Math.min(MAX_VIBRATO_RATE_TENTHS_HZ, tenthsHz));
+    }
+
+    public void setVibratoDelayPercent(int percent) {
+        vibratoDelayPercent = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_PERCENT, percent));
+    }
+
+    public void setVibratoFadePercent(int percent) {
+        vibratoFadePercent = (byte) Math.max(0, Math.min(MAX_VIBRATO_ENVELOPE_PERCENT, percent));
+    }
+
+    public float vibratoDepthSemitones() {
+        return (vibratoDepthCents & 0xFF) / 100.0f;
+    }
+
+    public int vibratoDepthCents() {
+        return vibratoDepthCents & 0xFF;
+    }
+
+    public float vibratoRateHz() {
+        return (vibratoRateTenthsHz & 0xFF) / 10.0f;
+    }
+
+    // Share of the note's length that stays steady before the vibrato starts
+    public int vibratoDelayPercent() {
+        return vibratoDelayPercent & 0xFF;
+    }
+
+    // Share of the note's length the vibrato takes to grow to full depth after the delay
+    public int vibratoFadePercent() {
+        return vibratoFadePercent & 0xFF;
+    }
+
+    private void resetVibratoSettings() {
+        vibratoDepthCents = DEFAULT_VIBRATO_DEPTH_CENTS;
+        vibratoRateTenthsHz = DEFAULT_VIBRATO_RATE_TENTHS_HZ;
+        vibratoDelayPercent = DEFAULT_VIBRATO_DELAY_PERCENT;
+        vibratoFadePercent = DEFAULT_VIBRATO_FADE_PERCENT;
+    }
+
+    private void sanitizeVibratoSettings() {
+        int depth = vibratoDepthCents & 0xFF;
+        int rate = vibratoRateTenthsHz & 0xFF;
+        int delay = vibratoDelayPercent & 0xFF;
+        int fade = vibratoFadePercent & 0xFF;
+        setVibratoDepthCents(depth == 0 ? DEFAULT_VIBRATO_DEPTH_CENTS : depth);
+        setVibratoRateTenthsHz(rate == 0 ? DEFAULT_VIBRATO_RATE_TENTHS_HZ : rate);
+        setVibratoDelayPercent(delay);
+        setVibratoFadePercent(fade);
+    }
+
     public void setGlissando(boolean enabled, byte interval) {
         if (enabled) {
             flags |= FLAG_GLISSANDO;
@@ -233,6 +334,12 @@ public class NoteEvent implements Serializable {
         } else if (glissandoInterval != 0) {
             tag.putByte("ti", glissandoInterval);
         }
+        if (hasVibrato()) {
+            tag.putByte("vd", vibratoDepthCents);
+            tag.putByte("vr", vibratoRateTenthsHz);
+            tag.putByte("vy", vibratoDelayPercent);
+            tag.putByte("vf", vibratoFadePercent);
+        }
         return tag;
     }
 
@@ -242,20 +349,28 @@ public class NoteEvent implements Serializable {
         this.volume = tag.getByte("v");
         this.length = tag.getByte("l");
         // Load flags and glissandoInterval with defaults for backwards compatibility
-        this.flags = tag.contains("f") ? tag.getByte("f") : FLAG_NONE;
-        if (tag.contains("gw")) {
+        this.flags = tag.contains("f", Tag.TAG_ANY_NUMERIC) ? tag.getByte("f") : FLAG_NONE;
+        if (tag.contains("gw", Tag.TAG_BYTE_ARRAY)) {
             this.glissandoWaypoints = tag.getByteArray("gw");
             this.glissandoInterval = this.glissandoWaypoints.length > 0 ? this.glissandoWaypoints[this.glissandoWaypoints.length - 1] : 0;
-            if (tag.contains("gp")) {
+            if (tag.contains("gp", Tag.TAG_BYTE_ARRAY)) {
                 byte[] gp = tag.getByteArray("gp");
                 this.glissandoWaypointPositions = (gp.length == this.glissandoWaypoints.length) ? gp : null;
             } else {
                 this.glissandoWaypointPositions = null;
             }
         } else {
-            this.glissandoInterval = tag.contains("ti") ? tag.getByte("ti") : 0;
+            this.glissandoInterval = tag.contains("ti", Tag.TAG_ANY_NUMERIC) ? tag.getByte("ti") : 0;
             this.glissandoWaypoints = null;
             this.glissandoWaypointPositions = null;
+        }
+        resetVibratoSettings();
+        if (hasVibrato()) {
+            this.vibratoDepthCents = tag.contains("vd", Tag.TAG_ANY_NUMERIC) ? tag.getByte("vd") : this.vibratoDepthCents;
+            this.vibratoRateTenthsHz = tag.contains("vr", Tag.TAG_ANY_NUMERIC) ? tag.getByte("vr") : this.vibratoRateTenthsHz;
+            this.vibratoDelayPercent = tag.contains("vy", Tag.TAG_ANY_NUMERIC) ? tag.getByte("vy") : this.vibratoDelayPercent;
+            this.vibratoFadePercent = tag.contains("vf", Tag.TAG_ANY_NUMERIC) ? tag.getByte("vf") : this.vibratoFadePercent;
+            sanitizeVibratoSettings();
         }
     }
 
@@ -281,6 +396,12 @@ public class NoteEvent implements Serializable {
             for (byte p : pos) {
                 buf.writeByte(p);
             }
+        }
+        if (hasVibrato()) {
+            buf.writeByte(vibratoDepthCents);
+            buf.writeByte(vibratoRateTenthsHz);
+            buf.writeByte(vibratoDelayPercent);
+            buf.writeByte(vibratoFadePercent);
         }
     }
 
@@ -312,6 +433,19 @@ public class NoteEvent implements Serializable {
             this.glissandoInterval = 0;
             this.glissandoWaypointPositions = null;
         }
+        resetVibratoSettings();
+        if (hasVibrato()) {
+            decodeVibratoFromBuffer(buf);
+        }
+    }
+
+    // Reads the VIBRATO_BUFFER_BYTES trailing bytes written by encodeToBuffer for vibrato notes
+    void decodeVibratoFromBuffer(FriendlyByteBuf buf) {
+        this.vibratoDepthCents = buf.readByte();
+        this.vibratoRateTenthsHz = buf.readByte();
+        this.vibratoDelayPercent = buf.readByte();
+        this.vibratoFadePercent = buf.readByte();
+        sanitizeVibratoSettings();
     }
 
     public float floatVolume() {

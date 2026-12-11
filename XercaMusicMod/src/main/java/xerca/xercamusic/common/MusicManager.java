@@ -7,10 +7,14 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.packets.serverbound.SendNotesPartToServerPacket;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static xerca.xercamusic.common.Mod.MAX_NOTES_IN_PACKET;
 import static xerca.xercamusic.common.item.ItemMusicSheet.KEY_ID;
@@ -19,6 +23,7 @@ import static xerca.xercamusic.common.item.ItemMusicSheet.KEY_VERSION;
 public final class MusicManager {
     // Guard against unbounded multipart note uploads while still allowing large imports.
     private static final int MAX_PARTS_IN_TRANSFER = 1024;
+    // Unfinished uploads by the player sending them
     private static final Map<UUID, TempNotesBuffer> TEMP_NOTES_MAP = new HashMap<>();
 
     public static @Nullable MusicData getMusicData(UUID id, int ver, MinecraftServer server) {
@@ -47,25 +52,21 @@ public final class MusicManager {
         savedDataMusic.setDirty();
     }
 
-    public static List<NoteEvent> getFinishedNotesFromBuffer(UUID id) {
-        if (TEMP_NOTES_MAP.containsKey(id)) {
-            MusicManager.TempNotesBuffer buffer = TEMP_NOTES_MAP.get(id);
-            if (buffer.isFinished()) {
-                try {
-                    return buffer.joinParts();
-                } finally {
-                    TEMP_NOTES_MAP.remove(id);
-                }
-            } else {
-                Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not finished");
-            }
-        } else {
+    public static List<NoteEvent> getFinishedNotesFromBuffer(UUID uploader, UUID id) {
+        TempNotesBuffer buffer = TEMP_NOTES_MAP.get(uploader);
+        if (buffer == null || !buffer.id.equals(id)) {
             Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not found");
+        } else if (buffer.isFinished()) {
+            TEMP_NOTES_MAP.remove(uploader);
+            return buffer.joinParts();
+        } else {
+            Mod.LOGGER.warn("Packet did not have notes, and temp buffer was not finished");
         }
         return List.of();
     }
 
-    public static boolean addNotesPart(SendNotesPartToServerPacket pkt) {
+    // Each player keeps one transfer at a time, so a new upload replaces an unfinished one instead of piling up
+    public static boolean addNotesPart(SendNotesPartToServerPacket pkt, UUID uploader) {
         if (pkt.partsCount() <= 0 || pkt.partsCount() > MAX_PARTS_IN_TRANSFER) {
             Mod.LOGGER.warn("Invalid notes part count: {}", pkt.partsCount());
             return false;
@@ -74,27 +75,22 @@ public final class MusicManager {
             Mod.LOGGER.warn("Invalid notes part id: {} for parts count {}", pkt.partId(), pkt.partsCount());
             return false;
         }
-        TempNotesBuffer buffer;
-        if (TEMP_NOTES_MAP.containsKey(pkt.uuid())) {
-            buffer = TEMP_NOTES_MAP.get(pkt.uuid());
-            if (buffer.partsCount != pkt.partsCount()) {
-                Mod.LOGGER.warn("Mismatching part count for id {}. Expected {}, got {}. Resetting temp buffer.",
-                        pkt.uuid(), buffer.partsCount, pkt.partsCount());
-                TEMP_NOTES_MAP.remove(pkt.uuid());
-                buffer = null;
-            }
-        } else {
-            buffer = null;
+        TempNotesBuffer buffer = TEMP_NOTES_MAP.get(uploader);
+        if (buffer == null || !buffer.id.equals(pkt.uuid()) || buffer.partsCount != pkt.partsCount()) {
+            buffer = new TempNotesBuffer(pkt.uuid(), pkt.partsCount());
+            TEMP_NOTES_MAP.put(uploader, buffer);
         }
-
-        if (buffer != null) {
-            buffer.addPart(pkt.partId(), pkt.notes());
-        } else {
-            buffer = new TempNotesBuffer(pkt.partsCount());
-            buffer.addPart(pkt.partId(), pkt.notes());
-            TEMP_NOTES_MAP.put(pkt.uuid(), buffer);
-        }
+        buffer.addPart(pkt.partId(), pkt.notes());
         return buffer.isFinished();
+    }
+
+    // Drops the uploads a player left unfinished, so a disconnect mid-transfer does not keep them for the server's lifetime
+    public static void clearTransfersFrom(UUID uploader) {
+        TEMP_NOTES_MAP.remove(uploader);
+    }
+
+    public static void clearTransfers() {
+        TEMP_NOTES_MAP.clear();
     }
 
     public record MusicData(int version, List<NoteEvent> notes, @Nullable List<VolumeMarker> volumeMarkers) {
@@ -121,7 +117,9 @@ public final class MusicManager {
                         NoteEvent.fillArrayFromNBT(notes, musicData);
                         ArrayList<VolumeMarker> markers = new ArrayList<>();
                         VolumeMarker.fillArrayFromNBT(markers, musicData);
-                        musicDataMap.put(musicData.getUUID(KEY_ID), new MusicData(musicData.getInt(KEY_VERSION), notes, markers.isEmpty() ? null : markers));
+                        if (musicData.hasUUID(KEY_ID)) {
+                            musicDataMap.put(musicData.getUUID(KEY_ID), new MusicData(musicData.getInt(KEY_VERSION), notes, markers.isEmpty() ? null : markers));
+                        }
                     }
                 }
 
@@ -154,11 +152,13 @@ public final class MusicManager {
     }
 
     public static class TempNotesBuffer {
+        final UUID id;
         final int partsCount;
         final boolean[] finishedParts;
         final List<List<NoteEvent>> notesParts;
 
-        public TempNotesBuffer(int partsCount) {
+        public TempNotesBuffer(UUID id, int partsCount) {
+            this.id = id;
             this.partsCount = partsCount;
             finishedParts = new boolean[partsCount];
             notesParts = new ArrayList<>(partsCount);

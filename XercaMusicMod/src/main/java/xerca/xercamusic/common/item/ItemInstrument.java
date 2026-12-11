@@ -1,6 +1,5 @@
 package xerca.xercamusic.common.item;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -14,7 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.client.ModClient;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.block.BlockMusicBox;
@@ -56,7 +56,7 @@ public class ItemInstrument extends Item implements IItemInstrument {
             }
         } else {
             if (worldIn.isClientSide) {
-                onlyRunOnClient(() -> ModClient::showInstrumentGui);
+                onlyRunOnClient(() -> () -> ModClient.showInstrumentGui(handIn));
             }
         }
         return new InteractionResultHolder<>(InteractionResult.SUCCESS, heldItem);
@@ -71,7 +71,7 @@ public class ItemInstrument extends Item implements IItemInstrument {
                 !blockState.getValue(BlockMusicBox.HAS_INSTRUMENT)) {
             ItemStack itemstack = context.getItemInHand();
             if (!world.isClientSide) {
-                BlockMusicBox.insertInstrument(world, blockpos, blockState, itemstack.getItem());
+                BlockMusicBox.insertInstrument(world, blockpos, blockState, itemstack);
                 Player player = context.getPlayer();
                 if (player != null && !player.getAbilities().instabuild) {
                     itemstack.shrink(1);

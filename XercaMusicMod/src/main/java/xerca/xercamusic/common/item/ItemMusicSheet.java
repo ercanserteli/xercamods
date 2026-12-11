@@ -16,7 +16,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.NotNull;
 import xerca.xercamusic.client.ModClient;
 import xerca.xercamusic.common.MusicManager;
 import xerca.xercamusic.common.NoteEvent;
@@ -24,14 +23,12 @@ import xerca.xercamusic.common.block.BlockMusicBox;
 import xerca.xercamusic.common.block.Blocks;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
 import static xerca.xercamusic.common.Mod.onlyRunOnClient;
 
 public class ItemMusicSheet extends Item {
-    private static final HashMap<IItemInstrument.Pair<String, String>, UUID> CONVERT_MAP = new HashMap<>();
     private static final int ADD_TO_OLD_END = 8;
     public static final String KEY_NOTES = "notes";
     public static final String KEY_AUTHOR = "author";
@@ -89,22 +86,8 @@ public class ItemMusicSheet extends Item {
 
         nbt.putInt(KEY_LENGTH, length + ADD_TO_OLD_END);
         nbt.putByte(KEY_BPS, bps);
-        UUID id;
-        if (nbt.contains(KEY_AUTHOR) && nbt.contains(KEY_TITLE)) {
-            String author = nbt.getString(KEY_AUTHOR);
-            String title = nbt.getString(KEY_TITLE);
-            IItemInstrument.Pair<String, String> key = new IItemInstrument.Pair<>(author, title);
-            if (CONVERT_MAP.containsKey(key)) {
-                id = CONVERT_MAP.get(key);
-            } else {
-                id = UUID.randomUUID();
-                CONVERT_MAP.put(key, id);
-                MusicManager.setMusicData(id, 1, notes, null, server);
-            }
-        } else {
-            id = UUID.randomUUID();
-            MusicManager.setMusicData(id, 1, notes, null, server);
-        }
+        UUID id = UUID.randomUUID();
+        MusicManager.setMusicData(id, 1, notes, null, server);
 
         nbt.putUUID(KEY_ID, id);
         nbt.putInt(KEY_VERSION, 1);
@@ -138,6 +121,10 @@ public class ItemMusicSheet extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand hand) {
         final ItemStack heldItem = playerIn.getItemInHand(hand);
+        // Sheets are edited and saved from the main hand only
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResultHolder.pass(heldItem);
+        }
         if (worldIn.isClientSide) {
             onlyRunOnClient(() -> ModClient::showMusicGui);
         }
@@ -157,7 +144,7 @@ public class ItemMusicSheet extends Item {
      * allows items to add custom lines of information to the mouseover description
      */
     @Override
-    public void appendHoverText(ItemStack stack, Item.@NotNull TooltipContext context, List<Component> tooltip, TooltipFlag tooltipFlag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag tooltipFlag) {
         String s = stack.get(Items.SHEET_AUTHOR);
 
         if (s != null) {

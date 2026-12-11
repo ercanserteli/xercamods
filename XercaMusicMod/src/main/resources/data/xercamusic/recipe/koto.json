@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "ppp"
+  ],
+  "key": {
+    "s": {
+      "item": "minecraft:string"
+    },
+    "p": {
+      "item": "minecraft:cherry_planks"
+    }
+  },
+  "result": {
+    "id": "xercamusic:koto"
+  }
+}

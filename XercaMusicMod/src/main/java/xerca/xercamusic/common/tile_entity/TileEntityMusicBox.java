@@ -1,22 +1,24 @@
 package xerca.xercamusic.common.tile_entity;
 
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.item.Item;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.client.MusicManagerClient;
 import xerca.xercamusic.client.SoundController;
 import xerca.xercamusic.common.Mod;
@@ -30,20 +32,23 @@ import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacket;
 
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.UUID;
 
 
-public class TileEntityMusicBox extends BlockEntity {
+public class TileEntityMusicBox extends BlockEntity implements Clearable {
     private final ArrayList<NoteEvent> notes = new ArrayList<>();
     private final ArrayList<VolumeMarker> volumeMarkers = new ArrayList<>();
     private @Nullable UUID warnedMissingSheetId;
     private int warnedMissingSheetVersion = -1;
     private boolean isPlaying;
+    // Set once the client asked for the sheet's song, so a slow or missing reply is not requested again every tick
+    private boolean musicRequested;
     private boolean oldPoweredState;
     private boolean isPowering;
     private boolean firstBlockUpdate = true;
     private ItemStack sheetStack = ItemStack.EMPTY;
-    private @Nullable IItemInstrument instrument;
+    private ItemStack instrumentStack = ItemStack.EMPTY;
     private byte bps;
     private float volume;
     private int poweringAge;
@@ -52,6 +57,9 @@ public class TileEntityMusicBox extends BlockEntity {
     private @Nullable SoundController soundController;
     private static final String KEY_NOTE = "note";
     private static final String KEY_INS_ID = "instrument_id";
+    private static final String KEY_INSTRUMENT = "instrument";
+    // Only in the update tag, so a client that starts tracking a playing box joins the song where it is
+    private static final String KEY_PLAYING_AGE = "playing_age";
 
     private static byte sanitizeBps(int bps) {
         return (byte) Math.clamp(bps, 1, 50);
@@ -67,95 +75,138 @@ public class TileEntityMusicBox extends BlockEntity {
         if (powered) {
             oldPoweredState = true;
         }
+        // The pulse timer is not saved, so a box loaded mid pulse restarts it to end the pulse
+        if (blockState.getValue(BlockMusicBox.POWERING)) {
+            isPowering = true;
+        }
     }
 
     public static void tick(Level level, BlockPos blockPos, BlockState state, TileEntityMusicBox t) {
-        if (!t.sheetStack.isEmpty() && t.notes.isEmpty() && !ItemMusicSheet.isEmptySheet(t.sheetStack)) {
-            UUID id = t.sheetStack.get(Items.SHEET_ID);
-            int ver = t.sheetStack.getOrDefault(Items.SHEET_VERSION, -1);
-            byte bps = t.sheetStack.getOrDefault(Items.SHEET_BPS, (byte) 0);
-            int length = t.sheetStack.getOrDefault(Items.SHEET_LENGTH, 0);
-            if (id != null && ver >= 0 && bps > 0 && length > 0) {
-                if (level.isClientSide) {
-                    MusicManagerClient.checkMusicDataAndRun(id, ver, () -> {
-                        MusicManager.MusicData data = MusicManagerClient.getMusicData(id, ver);
-                        if (data != null) {
-                            t.notes.clear();
-                            t.notes.addAll(data.notes());
-                            t.volumeMarkers.clear();
-                            if (data.volumeMarkers() != null) {
-                                t.volumeMarkers.addAll(data.volumeMarkers());
-                            }
-                        }
-                    });
-                } else {
-                    MinecraftServer server = level.getServer();
-                    if (server != null) {
-                        MusicManager.MusicData data = MusicManager.getMusicData(id, ver, server);
-                        if (data != null) {
-                            t.notes.clear();
-                            t.notes.addAll(data.notes());
-                            t.volumeMarkers.clear();
-                            if (data.volumeMarkers() != null) {
-                                t.volumeMarkers.addAll(data.volumeMarkers());
-                            }
-                            t.clearWarnedMissingSheet();
-                        } else {
-                            t.warnMissingSheetOnce(id, ver);
-                        }
-                    }
-                }
-            }
+        t.loadMusicData(level);
+        if (t.finishPoweringPulseIfExpired()) {
+            return;
         }
-
-        // Powering state timer should work in all cases
-        if (t.isPowering) {
-            if (t.poweringAge >= 10) {
-                t.stopPowering();
-                return;
-            } else {
-                t.poweringAge++;
-            }
+        if (!t.hasPlaybackItems()) {
+            t.stopPlayback();
+            // Power changes still count, so inserting the last item into a powered box does not start it on only some clients
+            t.oldPoweredState = state.getValue(BlockMusicBox.POWERED);
+            return;
         }
+        t.handlePowerChange(state, blockPos);
+        t.advancePlayback(state);
+    }
 
-        // Other things only work if a note stack and an instrument are present
-        if (t.sheetStack.isEmpty() || t.instrument == null) {
-            if (t.soundController != null) {
-                t.soundController.setStop();
-            }
-            t.isPlaying = false;
+    private void loadMusicData(Level level) {
+        if (sheetStack.isEmpty() || !notes.isEmpty() || ItemMusicSheet.isEmptySheet(sheetStack)) {
             return;
         }
 
-        boolean powered = state.getValue(BlockMusicBox.POWERED);
-        if (powered) {
-            if (!t.oldPoweredState) {
-                // unpowered to powered
-                t.isPlaying = !t.isPlaying;
-                t.poweringAge = 0;
-                t.oldPoweredState = true;
-                t.playingAge = 0;
-
-                if (t.isPlaying) {
-                    musicStart(t, blockPos);
-                } else {
-                    if (t.soundController != null) {
-                        t.soundController.setStop();
-                    }
-                }
-            }
-        } else {
-            if (t.oldPoweredState) {
-                // powered to unpowered
-                t.oldPoweredState = false;
-            }
+        UUID id = sheetStack.get(Items.SHEET_ID);
+        int version = sheetStack.getOrDefault(Items.SHEET_VERSION, -1);
+        byte sheetBps = sheetStack.getOrDefault(Items.SHEET_BPS, (byte) 0);
+        int sheetLength = sheetStack.getOrDefault(Items.SHEET_LENGTH, 0);
+        if (id == null || version < 0 || sheetBps <= 0 || sheetLength <= 0) {
+            return;
         }
 
-        if (t.isPlaying) {
-            t.playingAge++;
-            if (t.playingAge >= t.beatsToTicks(t.length)) {
-                musicOver(t, state);
+        if (level.isClientSide()) {
+            if (musicRequested) {
+                return;
             }
+            musicRequested = true;
+            MusicManagerClient.checkMusicDataAndRun(id, version, () -> {
+                // The sheet may have been swapped while its music was downloading
+                if (!id.equals(sheetStack.get(Items.SHEET_ID)) || version != sheetStack.getOrDefault(Items.SHEET_VERSION, -1)) {
+                    return;
+                }
+                MusicManager.MusicData data = MusicManagerClient.getMusicData(id, version);
+                if (data != null) {
+                    applyMusicData(data);
+                }
+            });
+            return;
+        }
+
+        MinecraftServer server = level.getServer();
+        if (server == null) {
+            return;
+        }
+        MusicManager.MusicData data = MusicManager.getMusicData(id, version, server);
+        if (data == null) {
+            warnMissingSheetOnce(id, version);
+            return;
+        }
+        applyMusicData(data);
+        clearWarnedMissingSheet();
+    }
+
+    private void applyMusicData(MusicManager.MusicData data) {
+        notes.clear();
+        notes.addAll(data.notes());
+        volumeMarkers.clear();
+        if (data.volumeMarkers() != null) {
+            volumeMarkers.addAll(data.volumeMarkers());
+        }
+        // A client that was still fetching the song when the box got powered starts playing once it arrives
+        if (isPlaying && !isRemoved()) {
+            musicStart(this, worldPosition);
+        }
+    }
+
+    private boolean finishPoweringPulseIfExpired() {
+        if (!isPowering) {
+            return false;
+        }
+        if (poweringAge < 10) {
+            poweringAge++;
+            return false;
+        }
+        stopPowering();
+        return true;
+    }
+
+    private boolean hasPlaybackItems() {
+        return !sheetStack.isEmpty() && getInstrument() != null;
+    }
+
+    private void stopPlayback() {
+        stopSoundController();
+        isPlaying = false;
+    }
+
+    private void handlePowerChange(BlockState state, BlockPos blockPos) {
+        boolean powered = state.getValue(BlockMusicBox.POWERED);
+        if (powered == oldPoweredState) {
+            return;
+        }
+        oldPoweredState = powered;
+        if (!powered) {
+            return;
+        }
+
+        isPlaying = !isPlaying;
+        poweringAge = 0;
+        playingAge = 0;
+        if (isPlaying) {
+            musicStart(this, blockPos);
+        } else {
+            stopSoundController();
+        }
+    }
+
+    private void advancePlayback(BlockState state) {
+        if (!isPlaying) {
+            return;
+        }
+        playingAge++;
+        if (playingAge >= beatsToTicks(length)) {
+            musicOver(this, state);
+        }
+    }
+
+    private void stopSoundController() {
+        if (soundController != null) {
+            soundController.setStop();
         }
     }
 
@@ -176,46 +227,56 @@ public class TileEntityMusicBox extends BlockEntity {
     }
 
     public static void musicStart(TileEntityMusicBox t, BlockPos blockPos) {
-        IItemInstrument instrument = t.instrument;
-        if (t.level != null && t.level.isClientSide && instrument != null) {
+        IItemInstrument instrument = t.getInstrument();
+        if (t.level != null && t.level.isClientSide() && instrument != null) {
             if (t.soundController != null) {
                 t.soundController.setStop();
             }
-            t.soundController = new SoundController(t.notes, t.volumeMarkers, blockPos.getX(), blockPos.getY(), blockPos.getZ(), instrument, t.bps, t.volume, t);
+            // Copies, since loading the block entity again clears these lists while the controller reads them
+            t.soundController = new SoundController(new ArrayList<>(t.notes), new ArrayList<>(t.volumeMarkers),
+                    blockPos.getX(), blockPos.getY(), blockPos.getZ(), instrument, t.bps, t.volume, t, t.playingAge);
             t.soundController.start();
         }
     }
 
     @Override
-    public void saveAdditional(CompoundTag parent, HolderLookup.@NotNull Provider levelRegistry) {
+    public void saveAdditional(CompoundTag parent, HolderLookup.Provider levelRegistry) {
         super.saveAdditional(parent, levelRegistry);
 
         if (!this.sheetStack.isEmpty()) {
-            CompoundTag sheetTag = new CompoundTag();
-            parent.put(KEY_NOTE, sheetStack.save(levelRegistry, sheetTag));
+            parent.put(KEY_NOTE, sheetStack.save(levelRegistry));
         }
-        if (this.instrument != null) {
-            ResourceLocation resourcelocation = BuiltInRegistries.ITEM.getKey((Item) this.instrument);
-            parent.putString(KEY_INS_ID, resourcelocation.toString());
+        if (!this.instrumentStack.isEmpty()) {
+            parent.put(KEY_INSTRUMENT, instrumentStack.save(levelRegistry));
         }
     }
 
     @Override
-    public void loadAdditional(CompoundTag parent, HolderLookup.@NotNull Provider levelRegistry) {
+    public void loadAdditional(CompoundTag parent, HolderLookup.Provider levelRegistry) {
         super.loadAdditional(parent, levelRegistry);
-        if (parent.contains(KEY_NOTE, 10)) {
-            CompoundTag sheetTag = parent.getCompound(KEY_NOTE);
-            ItemStack sheet = ItemStack.parse(levelRegistry, sheetTag).orElse(ItemStack.EMPTY);
-            setSheetStack(sheet, false);
+        if (parent.contains(KEY_NOTE, Tag.TAG_COMPOUND)) {
+            ItemStack.parse(levelRegistry, parent.getCompound(KEY_NOTE)).ifPresent(sheet -> setSheetStack(sheet, false));
         }
-        if (parent.contains(KEY_INS_ID, 8)) {
-            this.setInstrument(BuiltInRegistries.ITEM.get(ResourceLocation.parse(parent.getString(KEY_INS_ID))));
+        Optional<ItemStack> instrument = parent.contains(KEY_INSTRUMENT, Tag.TAG_COMPOUND)
+                ? ItemStack.parse(levelRegistry, parent.getCompound(KEY_INSTRUMENT)) : Optional.empty();
+        if (instrument.isPresent()) {
+            this.setInstrument(instrument.get());
+        } else if (parent.contains(KEY_INS_ID, Tag.TAG_STRING)) {
+            this.setInstrument(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(parent.getString(KEY_INS_ID)))));
+        }
+        if (parent.contains(KEY_PLAYING_AGE, Tag.TAG_INT)) {
+            isPlaying = true;
+            playingAge = parent.getInt(KEY_PLAYING_AGE);
         }
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.@NotNull Provider registries) {
-        return this.saveWithFullMetadata(registries);
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = this.saveWithFullMetadata(registries);
+        if (isPlaying) {
+            tag.putInt(KEY_PLAYING_AGE, playingAge);
+        }
+        return tag;
     }
 
     private void stopPowering() {
@@ -250,12 +311,13 @@ public class TileEntityMusicBox extends BlockEntity {
 
     public void setSheetStack(ItemStack sheetStack, boolean updateClient) {
         if (sheetStack.getItem() instanceof ItemMusicSheet) {
-            if (updateClient && level != null && !level.isClientSide) {
-                updateClient(sheetStack, (Item) instrument);
+            if (updateClient && level != null && !level.isClientSide()) {
+                updateClient(sheetStack, instrumentStack);
             }
 
             this.sheetStack = sheetStack;
             clearWarnedMissingSheet();
+            musicRequested = false;
             this.notes.clear();
             this.volumeMarkers.clear();
             if (!ItemMusicSheet.isEmptySheet(sheetStack)) {
@@ -269,12 +331,13 @@ public class TileEntityMusicBox extends BlockEntity {
 
     public void removeSheetStack() {
         if (!this.sheetStack.isEmpty()) {
-            if (level != null && !level.isClientSide) {
-                updateClient(ItemStack.EMPTY, (Item) instrument);
+            if (level != null && !level.isClientSide()) {
+                updateClient(ItemStack.EMPTY, instrumentStack);
             }
 
             this.sheetStack = ItemStack.EMPTY;
             clearWarnedMissingSheet();
+            musicRequested = false;
             this.notes.clear();
             this.volumeMarkers.clear();
             setChanged();
@@ -283,36 +346,47 @@ public class TileEntityMusicBox extends BlockEntity {
 
     @Nullable
     public IItemInstrument getInstrument() {
-        return instrument;
+        return instrumentStack.getItem() instanceof IItemInstrument instrument ? instrument : null;
     }
 
-    public void setInstrument(Item instrument) {
-        if (instrument instanceof IItemInstrument itemInstrument) {
-            if (level != null && !level.isClientSide) {
+    public ItemStack getInstrumentStack() {
+        return instrumentStack;
+    }
+
+    public void setInstrument(ItemStack instrument) {
+        if (instrument.getItem() instanceof IItemInstrument) {
+            if (level != null && !level.isClientSide()) {
                 updateClient(null, instrument);
             }
 
-            this.instrument = itemInstrument;
+            this.instrumentStack = instrument.copyWithCount(1);
             setChanged();
         }
     }
 
+    // Commands such as /setblock and /clone clear the box before replacing it, so its contents are neither dropped nor duplicated
+    @Override
+    public void clearContent() {
+        sheetStack = ItemStack.EMPTY;
+        instrumentStack = ItemStack.EMPTY;
+    }
+
     public void removeInstrument() {
-        if (this.instrument != null) {
-            if (level != null && !level.isClientSide) {
-                updateClient(null, null);
+        if (!this.instrumentStack.isEmpty()) {
+            if (level != null && !level.isClientSide()) {
+                updateClient(null, ItemStack.EMPTY);
             }
 
-            this.instrument = null;
+            this.instrumentStack = ItemStack.EMPTY;
             setChanged();
         }
     }
 
     // Send update to clients
-    private void updateClient(@Nullable ItemStack sheetStack, @Nullable Item itemInstrument) {
-        MusicBoxUpdatePacket packet = MusicBoxUpdatePacket.create(worldPosition, sheetStack, itemInstrument);
-        if (this.level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new net.minecraft.world.level.ChunkPos(worldPosition), packet);
+    private void updateClient(@Nullable ItemStack sheetStack, ItemStack instrument) {
+        MusicBoxUpdatePacket packet = MusicBoxUpdatePacket.create(worldPosition, sheetStack, instrument);
+        if (level instanceof ServerLevel serverLevel) {
+            PacketDistributor.sendToPlayersTrackingChunk(serverLevel, new ChunkPos(worldPosition), packet);
         }
     }
 

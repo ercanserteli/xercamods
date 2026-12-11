@@ -14,20 +14,42 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.jspecify.annotations.Nullable;
 import xerca.xercamusic.common.block.Blocks;
 import xerca.xercamusic.common.entity.Entities;
 import xerca.xercamusic.common.item.Items;
-import xerca.xercamusic.common.packets.clientbound.*;
-import xerca.xercamusic.common.packets.serverbound.*;
+import xerca.xercamusic.common.packets.clientbound.ExportMusicPacket;
+import xerca.xercamusic.common.packets.clientbound.ExportMusicPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.ImportMusicPacket;
+import xerca.xercamusic.common.packets.clientbound.ImportMusicPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacket;
+import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacketHandler;
+import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacket;
+import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacketHandler;
+import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacket;
+import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacket;
+import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacketHandler;
+import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacket;
+import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacketHandler;
+import xerca.xercamusic.common.packets.serverbound.MusicDataRequestPacket;
+import xerca.xercamusic.common.packets.serverbound.MusicDataRequestPacketHandler;
+import xerca.xercamusic.common.packets.serverbound.MusicEndedPacket;
+import xerca.xercamusic.common.packets.serverbound.MusicEndedPacketHandler;
+import xerca.xercamusic.common.packets.serverbound.MusicUpdatePacket;
+import xerca.xercamusic.common.packets.serverbound.MusicUpdatePacketHandler;
+import xerca.xercamusic.common.packets.serverbound.SendNotesPartToServerPacket;
+import xerca.xercamusic.common.packets.serverbound.SendNotesPartToServerPacketHandler;
+import xerca.xercamusic.common.packets.serverbound.SingleNotePacket;
+import xerca.xercamusic.common.packets.serverbound.SingleNotePacketHandler;
 import xerca.xercamusic.common.tile_entity.BlockEntities;
 
-import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
 @net.neoforged.fml.common.Mod(Mod.MODID)
@@ -36,25 +58,21 @@ public class Mod {
     public static final Logger LOGGER = LogManager.getLogger();
     public static final int MAX_NOTES_IN_PACKET = 5000;
     public static final int MAX_VOLUME_MARKERS_IN_PACKET = 2000;
+    // Keep the maximum sheet size consistent with Fabric 1.21.1
+    public static final int MAX_MUSIC_DATA_PAYLOAD_BYTES = 2 * 1024 * 1024 - 64 * 1024;
 
     public Mod(IEventBus modEventBus) {
         modEventBus.addListener(this::onRegister);
         modEventBus.addListener(this::onRegisterPayloads);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onLootTableLoad);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(this::onServerStopped);
         LOGGER.info("{} initialized", MODID);
     }
 
     public static void sendToClient(ServerPlayer player, CustomPacketPayload packet) {
         PacketDistributor.sendToPlayer(player, packet);
-    }
-
-    @Nullable
-    public static <T> T onlyCallOnClient(Supplier<Callable<T>> toRun) throws Exception {
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            return toRun.get().call();
-        }
-        return null;
     }
 
     public static void onlyRunOnClient(Supplier<Runnable> toRun) {
@@ -80,12 +98,11 @@ public class Mod {
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(ExportMusicPacket.PACKET_ID, ExportMusicPacket.PACKET_CODEC, ExportMusicPacketHandler::handle);
         registrar.playToClient(ImportMusicPacket.PACKET_ID, ImportMusicPacket.PACKET_CODEC, ImportMusicPacketHandler::handle);
         registrar.playToClient(MusicBoxUpdatePacket.PACKET_ID, MusicBoxUpdatePacket.PACKET_CODEC, MusicBoxUpdatePacketHandler::handle);
         registrar.playToClient(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacket.PACKET_CODEC, MusicDataResponsePacketHandler::handle);
-        registrar.playToClient(NotesPartAckFromServerPacket.PACKET_ID, NotesPartAckFromServerPacket.PACKET_CODEC, NotesPartAckFromServerPacketHandler::handle);
         registrar.playToClient(SingleNoteClientPacket.PACKET_ID, SingleNoteClientPacket.PACKET_CODEC, SingleNoteClientPacketHandler::handle);
         registrar.playToClient(TripleNoteClientPacket.PACKET_ID, TripleNoteClientPacket.PACKET_CODEC, TripleNoteClientPacketHandler::handle);
         registrar.playToServer(MusicUpdatePacket.PACKET_ID, MusicUpdatePacket.PACKET_CODEC, MusicUpdatePacketHandler::handle);
@@ -94,6 +111,14 @@ public class Mod {
         registrar.playToServer(MusicDataRequestPacket.PACKET_ID, MusicDataRequestPacket.PACKET_CODEC, MusicDataRequestPacketHandler::handle);
         registrar.playToServer(SingleNotePacket.PACKET_ID, SingleNotePacket.PACKET_CODEC, SingleNotePacketHandler::handle);
         registrar.playToServer(SendNotesPartToServerPacket.PACKET_ID, SendNotesPartToServerPacket.PACKET_CODEC, SendNotesPartToServerPacketHandler::handle);
+    }
+
+    private void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        MusicManager.clearTransfersFrom(event.getEntity().getUUID());
+    }
+
+    private void onServerStopped(ServerStoppedEvent event) {
+        MusicManager.clearTransfers();
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

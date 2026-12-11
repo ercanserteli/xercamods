@@ -8,6 +8,9 @@
     "V1460Mixin"
   ],
   "client": [
+    "ItemEntityRendererMixin",
+    "ItemRendererMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

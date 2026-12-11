@@ -19,6 +19,8 @@ import java.util.function.Supplier;
 public abstract class V1460Mixin {
     @Inject(method = "registerBlockEntities", at = @At("TAIL"), cancellable = true, locals = LocalCapture.CAPTURE_FAILSOFT)
     private void registerBlockEntitiesMixin(Schema schema, CallbackInfoReturnable<Map<String, Supplier<TypeTemplate>>> cir, Map<String, Supplier<TypeTemplate>> map) {
-        schema.register(map, "xercamusic:music_box", () -> DSL.optionalFields("note", References.ITEM_STACK.in(schema)));
+        schema.register(map, "xercamusic:music_box", () -> DSL.optionalFields(
+                "note", References.ITEM_STACK.in(schema),
+                "instrument", References.ITEM_STACK.in(schema)));
     }
 }

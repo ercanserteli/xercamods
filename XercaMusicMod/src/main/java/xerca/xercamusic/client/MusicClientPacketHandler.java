@@ -4,11 +4,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.ReportedNbtException;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
@@ -30,7 +33,6 @@ import xerca.xercamusic.common.packets.clientbound.ExportMusicPacket;
 import xerca.xercamusic.common.packets.clientbound.ImportMusicPacket;
 import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacket;
 import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacket;
-import xerca.xercamusic.common.packets.clientbound.NotesPartAckFromServerPacketHandler;
 import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacket;
 import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacket;
 import xerca.xercamusic.common.packets.serverbound.ImportMusicSendPacket;
@@ -47,12 +49,9 @@ import static xerca.xercamusic.client.ModClient.sendToServer;
 import static xerca.xercamusic.common.Mod.MAX_NOTES_IN_PACKET;
 import static xerca.xercamusic.common.item.ItemMusicSheet.KEY_NOTES;
 
-/**
- * Client-side processing for the mod's client-bound (S2C) payloads. Referenced only from the {@code enqueueWork}
- * lambdas of the dist-neutral packet handlers so the dedicated server never links these client types.
- */
+// Client-only payload processing, called by the side-neutral packet handlers.
 public final class MusicClientPacketHandler {
-    static final Map<Pair<Player, Integer>, NoteSoundEntry> NOTE_SOUNDS = new HashMap<>();
+    private static final Map<Pair<Player, Integer>, NoteSoundEntry> NOTE_SOUNDS = new HashMap<>();
 
     private MusicClientPacketHandler() {
     }
@@ -60,10 +59,8 @@ public final class MusicClientPacketHandler {
     public static void exportMusic(ExportMusicPacket msg) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            if (CommandExport.doExport(player, msg.name())) {
-                player.sendSystemMessage(Component.translatable("xercamusic.export.success", msg.name()).withStyle(ChatFormatting.GREEN));
-            } else {
-                player.sendSystemMessage(Component.translatable("xercamusic.export.fail").withStyle(ChatFormatting.RED));
+            if (!CommandExport.doExport(player, msg.name())) {
+                player.displayClientMessage(Component.translatable("xercamusic.export.fail").withStyle(ChatFormatting.RED), false);
             }
         }
     }
@@ -75,15 +72,20 @@ public final class MusicClientPacketHandler {
         }
         String filename = msg.name() + ".sheet";
         String filepath = "music_sheets/" + filename;
+        if (!CommandExport.isValidSheetName(msg.name())) {
+            player.displayClientMessage(Component.translatable("xercamusic.import.fail.4", filepath).withStyle(ChatFormatting.RED), false);
+            return;
+        }
         try {
             CompoundTag tag = NbtIo.read(Path.of(filepath));
             if (tag == null) {
                 throw new IOException("File not found!");
             }
             sendMusic(tag);
-        } catch (IOException | ImportMusicSendPacket.NotesTooLargeException e) {
+        } catch (IOException | ReportedNbtException | ImportMusicSendPacket.NotesTooLargeException e) {
+            // A cut-off file fails inside the NBT reader, which reports it as a ReportedNbtException
             Mod.LOGGER.error("Exception while reading music sheet: ", e);
-            player.sendSystemMessage(Component.translatable("xercamusic.import.fail.4", filepath).withStyle(ChatFormatting.RED));
+            player.displayClientMessage(Component.translatable("xercamusic.import.fail.4", filepath).withStyle(ChatFormatting.RED), false);
         }
     }
 
@@ -99,11 +101,12 @@ public final class MusicClientPacketHandler {
             int partsCount = (int) Math.ceil((double) notes.size() / (double) MAX_NOTES_IN_PACKET);
             tag.remove(KEY_NOTES);
             ImportMusicSendPacket pack = ImportMusicSendPacket.create(tag);
-            NotesPartAckFromServerPacketHandler.addCallback(e.id, () -> sendToServer(pack));
             for (int i = 0; i < partsCount; i++) {
                 SendNotesPartToServerPacket partPack = new SendNotesPartToServerPacket(e.id, partsCount, i, notes.subList(i * MAX_NOTES_IN_PACKET, Math.min((i + 1) * MAX_NOTES_IN_PACKET, notes.size())));
                 sendToServer(partPack);
             }
+            // The server handles a player's packets in order, so the import finds its parts without waiting
+            sendToServer(pack);
         }
     }
 
@@ -133,12 +136,17 @@ public final class MusicClientPacketHandler {
                     sheetStack.set(Items.SHEET_BPS, msg.bps());
                     sheetStack.set(Items.SHEET_LENGTH, msg.length());
                     sheetStack.set(Items.SHEET_VOLUME, msg.volume());
+                    sheetStack.set(Items.SHEET_TITLE, msg.title());
                     tileEntityMusicBox.setSheetStack(sheetStack, false);
                 }
             }
 
             if (!msg.instrumentId().isEmpty()) {
-                tileEntityMusicBox.setInstrument(BuiltInRegistries.ITEM.get(ResourceLocation.parse(msg.instrumentId())));
+                ItemStack instrument = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(msg.instrumentId())));
+                if (msg.instrumentName() != null) {
+                    instrument.set(DataComponents.CUSTOM_NAME, Component.literal(msg.instrumentName()));
+                }
+                tileEntityMusicBox.setInstrument(instrument);
             } else {
                 tileEntityMusicBox.removeInstrument();
             }
@@ -175,18 +183,24 @@ public final class MusicClientPacketHandler {
                 double y = playerEntity.getY();
                 double z = playerEntity.getZ();
 
-                NoteSound noteSound = ModClient.playNote(sound.sound(), x, y, z, SoundSource.PLAYERS, msg.volume() * 1.5f, sound.pitch(), (byte) -1);
-                if (noteSound != null) {
-                    NOTE_SOUNDS.put(Pair.of(playerEntity, msg.note()), new NoteSoundEntry(noteSound, playerEntity));
-                    playerEntity.level().addParticle(ParticleTypes.NOTE, x, y + 2.2D, z, msg.note() / 24.0D, 0.0D, 0.0D);
-                }
+                NoteSound noteSound = ModClient.playNote(sound.sound(), x, y, z, SoundSource.PLAYERS, msg.volume() * 1.5f, sound.pitch(), -1);
+                // Remove stale entries when a performer's release never arrives.
+                SoundManager soundManager = Minecraft.getInstance().getSoundManager();
+                NOTE_SOUNDS.values().removeIf(entry -> entry.playerEntity.isRemoved() || !soundManager.isActive(entry.noteSound));
+                NOTE_SOUNDS.put(Pair.of(playerEntity, msg.note()), new NoteSoundEntry(noteSound, playerEntity));
+                playerEntity.level().addParticle(ParticleTypes.NOTE, x, y + 2.2D, z, msg.note() / 24.0D, 0.0D, 0.0D);
             } else {
-                NoteSoundEntry oldNoteSoundEntry = NOTE_SOUNDS.get(Pair.of(playerEntity, msg.note()));
+                NoteSoundEntry oldNoteSoundEntry = NOTE_SOUNDS.remove(Pair.of(playerEntity, msg.note()));
                 if (oldNoteSoundEntry != null && !oldNoteSoundEntry.noteSound.isStopped()) {
                     oldNoteSoundEntry.noteSound.stopSound();
                 }
             }
         }
+    }
+
+    // Entries hold their players, so they are dropped with the world those players were in
+    public static void clearNoteSounds() {
+        NOTE_SOUNDS.clear();
     }
 
     public static void tripleNote(TripleNoteClientPacket msg) {

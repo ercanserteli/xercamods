@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ppp",
+    "sss",
+    "ppp"
+  ],
+  "key": {
+    "s": {
+      "item": "minecraft:string"
+    },
+    "p": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "id": "xercamusic:harpsichord"
+  }
+}

@@ -1,7 +1,8 @@
 import math
 import os
-from javax.sound.sampled import AudioSystem
+
 from java.io import File
+from javax.sound.sampled import AudioSystem
 
 
 def playSound(filename):
@@ -121,10 +122,10 @@ def testItemsInCreative(mc, win, mcLoc):
     win.click(mcLoc.offset(275+36, 380))
     win.click(mcLoc.offset(275, 185))
     win.click(mcLoc.offset(275+2*36, 380))
-    win.click(mcLoc.offset(275+36, 185))
+    win.click(mcLoc.offset(275+3*36, 185))
     win.click(mcLoc.offset(275+3*36, 380))
     
-    win.click("1689794298377.png")
+    win.click("1796991758192.png")
     win.click(mcLoc.offset(275+4*36, 380))
     win.click("1689794306513.png")
     win.click(mcLoc.offset(275+5*36, 380))
@@ -169,7 +170,7 @@ def testItemsInCreative(mc, win, mcLoc):
     # Sheet GUI
     win.type("1")
     rclick()
-    testAssert(exists("1689794432100.png"))
+    testAssert(exists("1796992016385.png"))
     dragw(189, 219)
     dropw(230, 219)
     testAssert(exists("1689794486848.png"))
@@ -225,13 +226,13 @@ def testItemsInCreative(mc, win, mcLoc):
 
     # Octave wheel
     wheelUp(3)
-    testAssert(exists("1689794960532.png"))
+    testAssert(exists("1796992016905.png"))
     wheelDown(3)
-    testAssert(exists("1690571257297.png"))
+    testAssert(exists("1796992017417.png"))
     
     # Help
     clickw(813, 76)
-    testAssert(exists("1690626104673.png"))
+    testAssert(exists("1796992018712.png"))
     clickw(813, 76)
     testAssert(exists("1689795099653.png"))
 
@@ -239,22 +240,22 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type(Key.ESC)
     wait(1)
     rclick()
-    testAssert(exists("1690571257297.png"))
+    testAssert(exists("1796992017417.png"))
     clickw(412, 67)
 
     # Middle click
     mclickw(274, 242)
-    testAssert(exists("1689795184606.png"))
+    testAssert(exists("1796992030282.png"))
     clickw(287, 287)
     clickw(287, 287)
     clickw(287, 287)
     testAssert(exists("1689795231588.png"))
-    clickw(400, 287)
-    clickw(400, 287)
-    clickw(400, 287)
-    clickw(400, 287)
-    clickw(400, 287)
-    clickw(400, 287)
+    clickw(466, 287)
+    clickw(466, 287)
+    clickw(466, 287)
+    clickw(466, 287)
+    clickw(466, 287)
+    clickw(466, 287)
     testAssert(exists("1689795245162.png"))
     clickw(287, 287)
     clickw(287, 287)
@@ -263,19 +264,21 @@ def testItemsInCreative(mc, win, mcLoc):
     clickw(285, 307)
     clickw(285, 307)
     testAssert(exists("1689795306689.png"))
-    clickw(400, 307)
-    clickw(400, 307)
-    clickw(400, 307)
+    clickw(466, 307)
+    clickw(466, 307)
+    clickw(466, 307)
     testAssert(exists("1689795580613.png"))
     clickw(298, 333)
     clickw(290, 255)
     clickw(392, 333)
     clickw(290, 255)
-    clickw(403, 255)
+    clickw(466, 255)
 
     # Selection
+    keyDown(Key.SHIFT)
     rdragw(214, 254)
     rdropw(304, 254)
+    keyUp(Key.SHIFT)
     win.click(preview_btn)
     wait(0.8)
 
@@ -283,14 +286,14 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type("c", KeyModifier.CTRL)
     win.type(Key.RIGHT)
     win.type("v", KeyModifier.CTRL)
-    testAssert(exists("1690571480492.png"))
+    testAssert(exists("1762370798104.png"))
 
     # Select all, delete with backspace (delete button does not work for some reason)
     win.type("a", KeyModifier.CTRL)
     win.type(Key.BACKSPACE)
-    testAssert(exists("1689796061344.png"))
+    testAssert(exists("1776459556984.png"))
     win.type("z", KeyModifier.CTRL)
-    testAssert(exists("1690571480492.png"))
+    testAssert(exists("1762370798104.png"))
 
     # Record
     rclickw(398, 264)
@@ -317,7 +320,7 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type("f")
     win.type("1")
     rclick()
-    testAssert(exists("1689796993328.png"))
+    testAssert(exists("1796992017940.png"))
     win.click(preview_btn)
     wait(1)
     win.click(preview_btn)
@@ -329,7 +332,7 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type("f")
     win.type("1")
     rclick()
-    testAssert(exists("1689797210766.png"))
+    testAssert(exists("1796992018433.png"))
     win.click(preview_btn)
     wait(1)
     win.click(preview_btn)
@@ -341,7 +344,7 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type(Key.ESC)
     win.type("2")
     rclick()
-    testAssert(exists("1689797385621.png"))
+    testAssert(exists("1776459869286.png"))
     
     clickw(596, 68)
     clickw(596, 68)
@@ -351,7 +354,7 @@ def testItemsInCreative(mc, win, mcLoc):
     win.type(Key.ESC)
     rclick()
     neighbor_btn = exists("1689797421033.png")
-    testAssert(neighbor_btn and exists("1689797429976.png"))
+    testAssert(neighbor_btn and exists("1776459907562.png"))
     dragw(217, 168)
     dropw(325, 172)
     win.click(preview_btn)
@@ -365,7 +368,7 @@ def testItemsInCreative(mc, win, mcLoc):
     win.click("1689797679952.png")
     testAssert(exists("1690571576218.png"))
     win.click("1689797728271.png")
-    testAssert(exists("1690571643086.png") and exists("1690571652749.png"))
+    testAssert(exists("1762370988448.png") and exists("1690571652749.png"))
     win.click("1689797679952.png")
     win.type("Masterpiece")
     win.click("1689797794031.png")
@@ -526,7 +529,7 @@ def testCrafting(mc, win, mcLoc):
     putOnCraftGrid(win, mcLoc, planks, [(0, 0), (1, 0), (2, 0), (0, 2), (1, 2), (2, 2)])
     putOnCraftGrid(win, mcLoc, string, [(0, 1), (2, 1)])
     putOnCraftGrid(win, mcLoc, iron_nugget, [(1, 1)])
-    testAssert(exists("1727554606665.png"))
+    testAssert(exists("1796992071849.png"))
     takeCraftResult(win, mcLoc)
     # Violin
     putOnCraftGrid(win, mcLoc, stick, [(1, 0)])

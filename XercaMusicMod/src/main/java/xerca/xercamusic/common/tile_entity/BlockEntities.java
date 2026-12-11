@@ -7,7 +7,7 @@ import xerca.xercamusic.common.block.Blocks;
 
 public class BlockEntities {
     public static final BlockEntityType<?> METRONOME = BlockEntityType.Builder.of(TileEntityMetronome::new, Blocks.BLOCK_METRONOME).build(null);
-    public static final BlockEntityType<?> MUSIC_BOX = BlockEntityType.Builder.of(TileEntityMusicBox::new, Blocks.MUSIC_BOX).build(null);
+    public static final BlockEntityType<TileEntityMusicBox> MUSIC_BOX = BlockEntityType.Builder.of(TileEntityMusicBox::new, Blocks.MUSIC_BOX).build(null);
 
     private BlockEntities() {
     }
