@@ -1,0 +1,22 @@
+{
+  "values": {
+    "xercafood:tea_seeds": {
+      "chance": 0.3
+    },
+    "xercafood:tomato_seeds": {
+      "chance": 0.3
+    },
+    "xercafood:rice_seeds": {
+      "chance": 0.3
+    },
+    "xercafood:tomato": {
+      "chance": 0.65
+    },
+    "xercafood:tea_dried": {
+      "chance": 0.65
+    },
+    "xercafood:tea_leaf": {
+      "chance": 0.65
+    }
+  }
+}

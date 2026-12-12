@@ -32,6 +32,7 @@ public class BlocksTests {
             helper.register(Mod.id("black_terratile_loot_drops_itself"), tests::blackTerratileLootDropsItself);
             helper.register(Mod.id("black_terratile_stairs_loot_drops_itself"), tests::blackTerratileStairsLootDropsItself);
             helper.register(Mod.id("carved_wood_breaks_faster_with_axe_than_by_hand"), tests::carvedWoodBreaksFasterWithAxeThanByHand);
+            helper.register(Mod.id("bookcase_breaks_faster_with_axe_than_by_hand"), tests::bookcaseBreaksFasterWithAxeThanByHand);
             helper.register(Mod.id("carved_wood_drops_itself_when_broken"), tests::carvedWoodDropsItselfWhenBroken);
             helper.register(Mod.id("carved_acacia_lets_light_through_and_culls_like_agrate"), tests::carvedAcaciaLetsLightThroughAndCullsLikeAGrate);
             helper.register(Mod.id("rope_has_click_box_matching_its_model"), tests::ropeHasClickBoxMatchingItsModel);

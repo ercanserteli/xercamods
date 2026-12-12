@@ -38,6 +38,7 @@ public class FoodTests {
             helper.register(Mod.id("hot_teapot_placement_preserves_tea_amount_and_drops_matching_hot_item"), blockGameTests::hotTeapotPlacementPreservesTeaAmountAndDropsMatchingHotItem);
             helper.register(Mod.id("cold_filled_teapot_cannot_be_placed_as_block"), blockGameTests::coldFilledTeapotCannotBePlacedAsBlock);
             FoodItemGameTests foodItemGameTests = new FoodItemGameTests();
+            helper.register(Mod.id("compostables_keep_their_original_chances"), foodItemGameTests::compostablesKeepTheirOriginalChances);
             helper.register(Mod.id("rotten_burger_lowers_hunger_and_can_apply_poison"), foodItemGameTests::rottenBurgerLowersHungerAndCanApplyPoison);
             helper.register(Mod.id("ultimate_burger_applies_saturation_effect"), foodItemGameTests::ultimateBurgerAppliesSaturationEffect);
             helper.register(Mod.id("chorus_cupcake_teleports_player"), foodItemGameTests::chorusCupcakeTeleportsPlayer);

@@ -8,8 +8,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.level.ItemLike;
-import net.minecraft.world.level.block.ComposterBlock;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -315,19 +313,6 @@ public final class Items {
     public static void register(RegisterEvent.RegisterHelper<Item> helper) {
         registerItems();
         TO_REGISTER.forEach((name, item) -> helper.register(Mod.id(name), item));
-    }
-
-    static void registerCompostable(float chance, ItemLike itemIn) {
-        ComposterBlock.COMPOSTABLES.put(itemIn.asItem(), chance);
-    }
-
-    public static void registerCompostables() {
-        registerCompostable(0.3f, TEA_SEEDS);
-        registerCompostable(0.3f, TOMATO_SEEDS);
-        registerCompostable(0.3f, RICE_SEEDS);
-        registerCompostable(0.65f, TOMATO);
-        registerCompostable(0.65f, TEA_DRIED);
-        registerCompostable(0.65f, TEA_LEAF);
     }
 
     public static void registerRecipes(RegisterEvent.RegisterHelper<RecipeSerializer<?>> helper) {

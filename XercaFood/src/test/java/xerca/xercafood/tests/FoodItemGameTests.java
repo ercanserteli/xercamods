@@ -5,17 +5,53 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import xerca.xercafood.common.item.Items;
+
+import java.util.List;
 
 import static xerca.xercafood.tests.GameTestHelpers.hasNearbyItem;
 import static xerca.xercafood.tests.GameTestHelpers.requireFoodProperties;
 
 @SuppressWarnings("unused")
 public class FoodItemGameTests {
+
+    public void compostablesKeepTheirOriginalChances(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        assertCompostingChance(helper, player, pos, List.of(Items.TEA_SEEDS, Items.TOMATO_SEEDS, Items.RICE_SEEDS), 30);
+        assertCompostingChance(helper, player, pos, List.of(Items.TOMATO, Items.TEA_DRIED, Items.TEA_LEAF), 65);
+        helper.succeed();
+    }
+
+    // Each item starts an empty composter, then adds at most one layer with about the given chance
+    private static void assertCompostingChance(GameTestHelper helper, Player player, BlockPos pos, List<Item> items, int percent) {
+        int trials = 400;
+        BlockState empty = Blocks.COMPOSTER.defaultBlockState();
+        BlockState started = empty.setValue(ComposterBlock.LEVEL, 1);
+        for (Item item : items) {
+            helper.getLevel().setBlockAndUpdate(pos, empty);
+            int first = ComposterBlock.insertItem(player, empty, helper.getLevel(), new ItemStack(item), pos).getValue(ComposterBlock.LEVEL);
+            GameTestHelpers.assertTrue(helper, first == 1, "Expected " + item + " to add one layer to an empty composter, got " + first);
+            int added = 0;
+            for (int i = 0; i < trials; i++) {
+                helper.getLevel().setBlockAndUpdate(pos, started);
+                int gained = ComposterBlock.insertItem(player, started, helper.getLevel(), new ItemStack(item), pos).getValue(ComposterBlock.LEVEL) - 1;
+                GameTestHelpers.assertTrue(helper, gained == 0 || gained == 1, "Expected " + item + " to add at most one layer, got " + gained);
+                added += gained;
+            }
+            int expected = trials * percent / 100;
+            GameTestHelpers.assertTrue(helper, Math.abs(added - expected) <= trials / 8,
+                    "Expected " + item + " to add a layer about " + percent + "% of the time, got " + added + " of " + trials);
+        }
+    }
 
     public void rottenBurgerLowersHungerAndCanApplyPoison(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);

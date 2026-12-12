@@ -86,7 +86,6 @@ public class Mod {
                     return stackIn;
                 }
             });
-            Items.registerCompostables();
         });
     }
 
