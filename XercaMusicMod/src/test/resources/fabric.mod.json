@@ -27,7 +27,7 @@
   "depends": {
     "fabricloader": ">=0.14.21",
     "fabric-api": "*",
-    "minecraft": "26.2",
+    "minecraft": "26.3",
     "xercamusic": "*"
   }
 }

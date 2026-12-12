@@ -313,6 +313,12 @@ public final class BlocksGameTests {
         helper.assertTrue(drops.getFirst().is(modItem("black_terratile_slab")),
                 Component.literal("Expected double terratile slab to drop black terratile slab items"));
         helper.assertTrue(drops.getFirst().getCount() == 2, Component.literal("Expected double terratile slab to drop two slab items"));
+
+        BlockState singleSlab = slabBlock.defaultBlockState();
+        helper.getLevel().setBlockAndUpdate(pos, singleSlab);
+        List<ItemStack> singleDrops = Block.getDrops(singleSlab, helper.getLevel(), pos, null, null, ItemStack.EMPTY);
+        helper.assertTrue(singleDrops.size() == 1 && singleDrops.getFirst().getCount() == 1,
+                Component.literal("Expected a single terratile slab to drop one slab item"));
         helper.succeed();
     }
 
@@ -356,6 +362,23 @@ public final class BlocksGameTests {
         float axeProgress = state.getDestroyProgress(player, helper.getLevel(), pos);
 
         helper.assertTrue(axeProgress > handProgress, Component.literal("Expected carved wood to break faster with an axe than by hand"));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bookcaseBreaksFasterWithAxeThanByHand(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockState state = Blocks.BLOCK_BOOKCASE.defaultBlockState();
+        helper.getLevel().setBlockAndUpdate(pos, state);
+
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getInventory().setSelectedItem(ItemStack.EMPTY);
+        float handProgress = state.getDestroyProgress(player, helper.getLevel(), pos);
+
+        player.getInventory().setSelectedItem(new ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+        float axeProgress = state.getDestroyProgress(player, helper.getLevel(), pos);
+
+        helper.assertTrue(axeProgress > handProgress, Component.literal("Expected bookcase to break faster with an axe than by hand"));
         helper.succeed();
     }
 

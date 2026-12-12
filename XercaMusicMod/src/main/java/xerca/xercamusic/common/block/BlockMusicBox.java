@@ -1,6 +1,5 @@
 package xerca.xercamusic.common.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
@@ -36,7 +35,6 @@ public class BlockMusicBox extends HorizontalDirectionalBlock implements EntityB
     public static final BooleanProperty POWERING = BooleanProperty.create("powering");
     public static final BooleanProperty HAS_MUSIC = BooleanProperty.create("has_music");
     public static final BooleanProperty HAS_INSTRUMENT = BooleanProperty.create("has_instrument");
-    public static final MapCodec<BlockMusicBox> MUSIC_BOX_CODEC = simpleCodec(BlockMusicBox::new);
 
     public BlockMusicBox(Properties properties) {
         super(properties);
@@ -59,11 +57,6 @@ public class BlockMusicBox extends HorizontalDirectionalBlock implements EntityB
             worldIn.setBlock(pos, state.setValue(HAS_INSTRUMENT, true), 3);
         }
         worldIn.playSound(null, pos, SoundEvents.WOODEN_DOOR_CLOSE, SoundSource.BLOCKS, 1.0F, worldIn.getRandom().nextFloat() * 0.1F + 0.9F);
-    }
-
-    @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return MUSIC_BOX_CODEC;
     }
 
     @Override

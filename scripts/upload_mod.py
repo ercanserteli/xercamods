@@ -20,7 +20,6 @@ MOD_NAME_TO_JAR_PREFIX = {
     "music": "xercamusic",
     "paint": "xercapaint",
     "blocks": "xercablocks",
-    "cushion": "xercacushion",
     "court": "xercacourt",
     "food": "xercafood",
     "omnichest": "xercaomnichest",
@@ -245,7 +244,7 @@ def main():
         if not args.curseforge_api_token:
             parser.error("Platform 'curseforge' selected but no API token provided "
                          "(--curseforge-api-token or CURSEFORGE_API_TOKEN).")
-        mod_name_to_id = {"xercamod": 341575, "music": 341448, "paint": 350727, "blocks": 1581682, "cushion": 1582875,
+        mod_name_to_id = {"xercamod": 341575, "music": 341448, "paint": 350727, "blocks": 1581682,
                           "food": 1588028, "omnichest": 1589544, "tools": 1590824}
         cf_project_id = args.project_id
         if cf_project_id in mod_name_to_id:
@@ -276,9 +275,9 @@ def main():
             parser.error("Platform 'modrinth' selected but no API token provided "
                          "(--modrinth-api-token or MODRINTH_API_TOKEN).")
         mod_name_to_id = {"xercamod": "Z110yRfL", "music": "qQpWCN75", "paint": "YOs4tZea", "blocks": "pAXaLv6Y",
-                          "cushion": "ARQMEkyi", "food": "CZY6IAGS", "omnichest": "jFgOQPbE", "tools": "LOcXQ0ra"}
+                          "food": "CZY6IAGS", "omnichest": "jFgOQPbE", "tools": "LOcXQ0ra"}
         mod_name_to_title = {"xercamod": "XercaMod", "music": "Music Maker Mod", "paint": "Joy of Painting",
-                             "blocks": "Xerca's Building Blocks", "cushion": "Sittable Cushions",
+                             "blocks": "Xerca's Building Blocks",
                              "food": "Xerca's Kitchen", "omnichest": "Omni Chest", "tools": "Xerca's Tools & Weapons"}
 
         title = mod_name_to_title[args.project_id]

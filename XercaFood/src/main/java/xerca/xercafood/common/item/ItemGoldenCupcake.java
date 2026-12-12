@@ -105,7 +105,7 @@ public class ItemGoldenCupcake extends Item {
         for (Player target : targets) {
             world.playSound(null, target.getX(), target.getY() + 3, target.getZ(), SoundEvents.YAHOO, SoundSource.PLAYERS, 1.0f, world.getRandom().nextFloat() * 0.2F + 0.9F);
             target.push(0, 2, 0);
-            target.hurtMarked = true;
+            target.syncVelocity = true;
             int time = 1100 + world.getRandom().nextInt(200);
             target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, time, 6));
             target.addEffect(new MobEffectInstance(MobEffects.SPEED, time, 1));

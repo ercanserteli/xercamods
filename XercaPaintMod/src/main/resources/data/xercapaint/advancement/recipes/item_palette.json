@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercapaint:item_palette"
+        "recipes": "xercapaint:item_palette"
       }
     }
   },

@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 from enum import Enum
+from pathlib import Path
 
 mod_id = ""
 mod_id_to_folder = {
@@ -10,7 +11,6 @@ mod_id_to_folder = {
     "xercapaint": "XercaPaintMod",
     "xercablocks": "XercaBlocks",
     "xercacourt": "XercaCourt",
-    "xercacushion": "XercaCushion",
     "xercaomnichest": "XercaOmniChest",
     "xercatools": "XercaTools",
 }
@@ -78,7 +78,7 @@ class Recipe:
         self.folder = folder
         self.load_conditions = load_conditions
 
-    def produce_advancement_json(self):
+    def produce_advancement_json(self, recipe_unlock_field):
         if self.folder:
             recipe_path = self.folder + "/" + self.get_name()
         else:
@@ -98,7 +98,7 @@ class Recipe:
                 },
                 "has_the_recipe": {
                     "trigger": "minecraft:recipe_unlocked",
-                    "conditions": {"recipe": f"{mod_id}:{recipe_path}"},
+                    "conditions": {recipe_unlock_field: f"{mod_id}:{recipe_path}"},
                 },
             },
             "requirements": [["has_item", "has_the_recipe"]],
@@ -174,6 +174,25 @@ class CookingRecipe(Recipe):
             return "campfire_cooking_" + item_name
         if "smoking" in self.type:
             return "smoking_" + item_name
+
+
+class BrewingRecipe(Recipe):
+    def __init__(self, potion_input, reagent, result):
+        super().__init__("minecraft:brewing", "", None, "brewing")
+        self.input = potion_input
+        self.reagent = reagent
+        self.result = result
+
+    def produce_recipe_json(self):
+        return json.dumps({
+            "type": self.type,
+            "input": self.input,
+            "reagent": self.reagent,
+            "output": normalize_itemstack(self.result),
+        }, indent=2)
+
+    def get_name(self):
+        return result_id(self.result).split(":", 1)[1]
 
 
 class SpecialRecipe(Recipe):
@@ -311,6 +330,11 @@ def clean_recipe_jsons(mod_id_input):
 def generate_recipe_jsons(recipes, mod_id_input):
     global mod_id
     mod_id = mod_id_input
+    properties = Path(__file__).resolve().parent.parent / mod_id_to_folder[mod_id] / "gradle.properties"
+    minecraft_version = next(line.partition("=")[2] for line in properties.read_text(encoding="utf-8").splitlines()
+                             if line.startswith("minecraft_version="))
+    minecraft_release = tuple(map(int, minecraft_version.partition("-")[0].split(".")[:2]))
+    recipe_unlock_field = "recipes" if minecraft_release >= (26, 3) else "recipe"
     recipe_main_dir = f"../{mod_id_to_folder[mod_id]}/src/main/resources/data/{mod_id}/recipe"
     adv_main_dir = f"../{mod_id_to_folder[mod_id]}/src/main/resources/data/{mod_id}/advancement/recipes"
 
@@ -318,7 +342,7 @@ def generate_recipe_jsons(recipes, mod_id_input):
     for r in recipes:
         generate_json(recipe_main_dir, r.produce_recipe_json(), r)
         if r.discover_item:
-            generate_json(adv_main_dir, r.produce_advancement_json(), r)
+            generate_json(adv_main_dir, r.produce_advancement_json(recipe_unlock_field), r)
 
 
 def generate_recipe_code_from_files(mod_id_input):

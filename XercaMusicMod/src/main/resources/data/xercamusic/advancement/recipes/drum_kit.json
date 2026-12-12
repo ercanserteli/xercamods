@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercamusic:drum_kit"
+        "recipes": "xercamusic:drum_kit"
       }
     }
   },

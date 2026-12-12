@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercatools:golden_knife"
+        "recipes": "xercatools:golden_knife"
       }
     }
   },

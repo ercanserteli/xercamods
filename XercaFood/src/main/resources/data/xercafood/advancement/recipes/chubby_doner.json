@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:chubby_doner"
+        "recipes": "xercafood:chubby_doner"
       }
     }
   },

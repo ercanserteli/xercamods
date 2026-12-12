@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercatools:grab_hook/grab_hook"
+        "recipes": "xercatools:grab_hook/grab_hook"
       }
     }
   },

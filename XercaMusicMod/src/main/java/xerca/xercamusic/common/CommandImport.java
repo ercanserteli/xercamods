@@ -10,6 +10,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -277,7 +278,7 @@ public final class CommandImport {
             importIntoStack(itemStack, tag);
             // A creative inventory with no room deletes what it is given, so the sheet is dropped instead
             if (player.getInventory().getFreeSlot() < 0 || !player.addItem(itemStack)) {
-                player.drop(itemStack, false);
+                player.drop(itemStack, false, Prediction.SERVER_ONLY);
             }
             return;
         }

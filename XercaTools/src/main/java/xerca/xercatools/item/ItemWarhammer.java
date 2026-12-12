@@ -25,6 +25,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -124,7 +125,7 @@ public class ItemWarhammer extends Item {
         if (f >= 0.1D) {
             InteractionHand hand = player.getUsedItemHand();
             EquipmentSlot slot = hand == InteractionHand.OFF_HAND ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
-            player.swing(hand, true);
+            player.swing(hand, SwingAnimation.DEFAULT, true);
 
             boolean hitTarget = false;
             EntityHitResult entityHitResult = findLivingEntityHit(player, worldIn, 5.0D);
@@ -252,7 +253,7 @@ public class ItemWarhammer extends Item {
 
         Vec3 knockVector = target.position().subtract(player.position()).normalize().scale(push);
         target.push(knockVector.x, knockVector.y + bonusVelY, knockVector.z);
-        target.hurtMarked = true;
+        target.syncVelocity = true;
     }
 
     private static void performQuake(Player player, ItemStack stack, Vec3 position, float pullDuration, Level level, EquipmentSlot slot) {
@@ -293,7 +294,7 @@ public class ItemWarhammer extends Item {
             if (level instanceof ServerLevel serverLevel) {
                 target.hurtServer(serverLevel, player.damageSources().playerAttack(player), damage);
             }
-            target.hurtMarked = true;
+            target.syncVelocity = true;
         }
 
         spawnQuakeParticles(level, position, pullDuration, range);

@@ -1,5 +1,6 @@
 package xerca.xercapaint.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -7,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercapaint.PaletteUtil;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
@@ -77,19 +77,19 @@ public final class GuiPaletteClientTest implements FabricClientGameTest {
     private static void dragBasicToCustom(ClientGameTestContext context, double[] palettePos, int basicIndex, int customIndex) {
         PaintClientTests.mouseDown(context,
                 palettePos[0] + BasePalette.BASIC_COLOR_CENTERS[basicIndex].x,
-                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[basicIndex].y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[basicIndex].y, InputConstants.MOUSE_BUTTON_LEFT);
         PaintClientTests.mouseUp(context,
                 palettePos[0] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].x,
-                palettePos[1] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].y, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void dragWaterToCustom(ClientGameTestContext context, double[] palettePos, int customIndex) {
         PaintClientTests.mouseDown(context,
                 palettePos[0] + BasePalette.WATER_CENTER.x,
-                palettePos[1] + BasePalette.WATER_CENTER.y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.WATER_CENTER.y, InputConstants.MOUSE_BUTTON_LEFT);
         PaintClientTests.mouseUp(context,
                 palettePos[0] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].x,
-                palettePos[1] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.CUSTOM_COLOR_CENTERS[customIndex].y, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static ItemStack fullPalette() {

@@ -1,12 +1,13 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLKeycode;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
 import xerca.xercamusic.tests.SsimComparisonAlgorithm;
@@ -67,7 +68,6 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
             check(keyLabelsShown(context) && !noteLabelsShown(context),
                     "Expected keyboard key labels on and note labels off by default");
             check(keyboardOctave(context) == 0, "Expected keyboard octave 0 by default but was " + keyboardOctave(context));
-            check(lockKeyMods(context) == GLFW.GLFW_TRUE, "Expected Caps Lock to be reported while the GUI is open");
 
             int maxOctave = instrument.getMaxOctave();
             // Octave up clamps at the instrument's max octave, which MIDI input is transposed by.
@@ -80,21 +80,21 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
                     "Expected MIDI octave " + maxOctave + " but was " + midiOctave(context));
 
             // The number row plays the top octave, and keys past it do nothing.
-            assertKeyPlays(context, GLFW.GLFW_KEY_1, 0, List.of(12 * maxOctave));
-            assertKeyPlays(context, GLFW.GLFW_KEY_RIGHT_BRACKET, 0, List.of());
-            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_SHIFT, List.of());
+            assertKeyPlays(context, InputConstants.KEY_1, 0, List.of(12 * maxOctave));
+            assertKeyPlays(context, InputConstants.KEY_RBRACKET, 0, List.of());
+            assertKeyPlays(context, InputConstants.KEY_1, InputConstants.MOD_SHIFT, List.of());
 
             // Shift plays the two octaves above the unshifted rows, up to the top note three octaves higher.
             for (int i = 0; i < 3; i++) {
                 context.clickScreenButton("note.downButton");
             }
             int firstNoteId = 12 * (maxOctave - 3);
-            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 24));
-            assertKeyPlays(context, GLFW.GLFW_KEY_RIGHT_BRACKET, GLFW.GLFW_MOD_SHIFT, List.of(firstNoteId + 47));
+            assertKeyPlays(context, InputConstants.KEY_1, InputConstants.MOD_SHIFT, List.of(firstNoteId + 24));
+            assertKeyPlays(context, InputConstants.KEY_RBRACKET, InputConstants.MOD_SHIFT, List.of(firstNoteId + 47));
 
             // Caps Lock acts as a toggled Shift, and holding Shift with it on plays the unshifted octaves.
-            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_CAPS_LOCK, List.of(firstNoteId + 24));
-            assertKeyPlays(context, GLFW.GLFW_KEY_1, GLFW.GLFW_MOD_CAPS_LOCK | GLFW.GLFW_MOD_SHIFT,
+            assertKeyPlays(context, InputConstants.KEY_1, InputConstants.MOD_CAPS_LOCK, List.of(firstNoteId + 24));
+            assertKeyPlays(context, InputConstants.KEY_1, InputConstants.MOD_CAPS_LOCK | SDLKeycode.SDL_KMOD_RSHIFT,
                     List.of(firstNoteId));
 
             // Octave down clamps at -3.
@@ -156,13 +156,7 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
                     "Expected no Shift markers on the unshifted keyboard octaves");
 
             context.setScreen(() -> null);
-            check(lockKeyMods(context) == GLFW.GLFW_FALSE, "Expected the GUI to restore Caps Lock reporting when closed");
         }
-    }
-
-    private static int lockKeyMods(ClientGameTestContext context) {
-        return context.computeOnClient(client ->
-                GLFW.glfwGetInputMode(client.getWindow().handle(), GLFW.GLFW_LOCK_KEY_MODS));
     }
 
     private static boolean keyLabelsShown(ClientGameTestContext context) {
@@ -202,14 +196,14 @@ public final class InstrumentGuiClientTest implements FabricClientGameTest {
     }
 
     // Pressing the key holds exactly the given notes, and releasing it lets go even after Shift is let go first.
-    static void assertKeyPlays(ClientGameTestContext context, int keyCode, int modifiers, List<Integer> notes) {
-        int scanCode = MusicClientTests.scanCode(context, keyCode);
-        MusicClientTests.pressKey(context, keyCode, scanCode, modifiers);
+    static void assertKeyPlays(ClientGameTestContext context, int scanCode, int modifiers, List<Integer> notes) {
+        int keyCode = MusicClientTests.keyCode(context, scanCode);
+        MusicClientTests.pressKey(context, scanCode, keyCode, modifiers);
         List<Integer> held = pushedNotes(context);
-        check(held.equals(notes), "Expected key " + keyCode + " with modifiers " + modifiers
+        check(held.equals(notes), "Expected key " + scanCode + " with modifiers " + modifiers
                 + " to hold " + notes + " but held " + held);
-        MusicClientTests.releaseKey(context, keyCode, scanCode, 0);
-        check(pushedNotes(context).isEmpty(), "Expected the note to be released after key " + keyCode + " is released");
+        MusicClientTests.releaseKey(context, scanCode, keyCode, 0);
+        check(pushedNotes(context).isEmpty(), "Expected the note to be released after key " + scanCode + " is released");
     }
 
     private static List<Integer> pushedNotes(ClientGameTestContext context) {

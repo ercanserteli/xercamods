@@ -48,7 +48,7 @@ public final class CanvasGuiItemClientTest implements FabricClientGameTest {
 
             // A uniform dark backdrop behind the hotbar so slot-interior colour averages are stable.
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 1000");
             server.runCommand("fill -4 110 -3 4 110 8 minecraft:black_concrete");
             server.runCommand("fill -16 111 5 16 141 5 minecraft:black_concrete");
@@ -58,7 +58,7 @@ public final class CanvasGuiItemClientTest implements FabricClientGameTest {
                 if (client.gui.hud.isHidden()) client.gui.hud.toggle();
             });
             context.waitTicks(40);
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             int[] glassRect = slotInteriorRect(context, GLASS_SLOT);
             int[] paperRect = slotInteriorRect(context, PAPER_SLOT);

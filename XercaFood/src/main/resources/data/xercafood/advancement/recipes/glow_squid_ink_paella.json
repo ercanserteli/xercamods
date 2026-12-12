@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:glow_squid_ink_paella"
+        "recipes": "xercafood:glow_squid_ink_paella"
       }
     }
   },

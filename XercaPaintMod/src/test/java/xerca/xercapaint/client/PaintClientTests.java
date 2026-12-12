@@ -27,11 +27,11 @@ final class PaintClientTests {
         }
     }
 
-    static void pressKey(ClientGameTestContext context, int keyCode, int scanCode, int modifiers) {
+    static void pressKey(ClientGameTestContext context, int scanCode, int keyCode, int modifiers) {
         context.runOnClient(client -> {
             Screen screen = client.gui.screen();
             if (screen != null) {
-                screen.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+                screen.keyPressed(new KeyEvent(scanCode, keyCode, modifiers));
             }
         });
         context.waitTick();

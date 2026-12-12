@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smoking_hot_teapot_1"
+        "recipes": "xercafood:smoking_hot_teapot_1"
       }
     }
   },

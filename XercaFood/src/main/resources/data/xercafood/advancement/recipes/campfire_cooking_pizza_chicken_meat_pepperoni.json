@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:campfire_cooking_pizza_chicken_meat_pepperoni"
+        "recipes": "xercafood:campfire_cooking_pizza_chicken_meat_pepperoni"
       }
     }
   },

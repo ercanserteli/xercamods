@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:raw_pizza_mushroom_mushroom_pepperoni"
+        "recipes": "xercafood:raw_pizza_mushroom_mushroom_pepperoni"
       }
     }
   },

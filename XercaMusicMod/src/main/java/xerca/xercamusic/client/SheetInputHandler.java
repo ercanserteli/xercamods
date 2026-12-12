@@ -12,7 +12,6 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.util.StringUtil;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.MusicClipboard;
 import xerca.xercamusic.common.NoteEvent;
@@ -65,7 +64,7 @@ class SheetInputHandler {
         }
 
         gui.layoutSelectionButtons();
-        if (mouseButton == 0 && gui.isOverSelectionMoveHandle(dmouseX, dmouseY)) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && gui.isOverSelectionMoveHandle(dmouseX, dmouseY)) {
             selectionDrag = grabSelection(dmouseX, dmouseY);
             return true;
         }
@@ -79,7 +78,8 @@ class SheetInputHandler {
         int mouseY = (int) Math.round(dmouseY);
         MusicControl drag = MusicControl.forDrag(mouseButton);
         // Glissando mode takes left clicks for its points and right clicks to finish, whatever they are bound to
-        boolean glissandoClick = !gui.gettingSigned && gui.glissandoMode && mouseButton <= 1;
+        boolean glissandoClick = !gui.gettingSigned && gui.glissandoMode
+                && (mouseButton == InputConstants.MOUSE_BUTTON_LEFT || mouseButton == InputConstants.MOUSE_BUTTON_RIGHT);
 
         if (drag == MusicControl.PAN && !glissandoClick && !gui.gettingSigned && validClick(mouseX - gui.noteImageLeftX, mouseY - gui.noteImageY)) {
             panDrag = new PanDrag(dmouseX, dmouseY, gui.sliderPosition, gui.noteRowOffset(), mouseButton);
@@ -89,7 +89,7 @@ class SheetInputHandler {
         boolean viewingSelfSigned = gui.isSigned && gui.selfSigned;
         boolean composing = !gui.isSigned && !gui.gettingSigned;
 
-        if (glissandoClick && mouseButton == 1) {
+        if (glissandoClick && mouseButton == InputConstants.MOUSE_BUTTON_RIGHT) {
             finishGlissando();
             return true;
         }
@@ -115,7 +115,7 @@ class SheetInputHandler {
             }
         }
 
-        if (viewingSelfSigned && mouseButton == 0) {
+        if (viewingSelfSigned && mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
             gui.editCursorEnd = gui.editCursor;
         }
 
@@ -131,7 +131,7 @@ class SheetInputHandler {
                 int note = gui.noteFromPixelY(nry);
                 boolean placesMarker = !gui.glissandoMode && (drag == MusicControl.CRESCENDO || drag == MusicControl.DECRESCENDO);
                 boolean editsNote = drag == MusicControl.EDIT_NOTES || drag == MusicControl.COPY_NOTE;
-                if (placesMarker || (gui.glissandoMode ? mouseButton == 0 : editsNote)) {
+                if (placesMarker || (gui.glissandoMode ? mouseButton == InputConstants.MOUSE_BUTTON_LEFT : editsNote)) {
                     if (placesMarker) {
                         // Start creating a volume marker
                         editButton = mouseButton;
@@ -273,7 +273,7 @@ class SheetInputHandler {
             } else if (noteDrag != null) {
                 dragNote(noteDrag, mx, my);
             }
-        } else if (mouseButton == 0 && selectionDrag != null) {
+        } else if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT && selectionDrag != null) {
             dragSelection(selectionDrag, mx, my);
         }
 
@@ -452,7 +452,7 @@ class SheetInputHandler {
             finishAddingMarker((int) posX, (int) posY);
             finishDraggingNote();
         }
-        if (mouseButton == 0) {
+        if (mouseButton == InputConstants.MOUSE_BUTTON_LEFT) {
             finishDraggingSelection();
         }
         if (panDrag != null && mouseButton == panDrag.button) {
@@ -591,11 +591,11 @@ class SheetInputHandler {
             if (scrollY > 0) {
                 Button octaveUp = GuiMusicSheet.requireWidget(gui.octaveUp, "octaveUp");
                 octaveUp.playDownSound(Minecraft.getInstance().getSoundManager());
-                octaveUp.onPress(new MouseButtonInfo(0, 0));
+                octaveUp.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             } else if (scrollY < 0) {
                 Button octaveDown = GuiMusicSheet.requireWidget(gui.octaveDown, "octaveDown");
                 octaveDown.playDownSound(Minecraft.getInstance().getSoundManager());
-                octaveDown.onPress(new MouseButtonInfo(0, 0));
+                octaveDown.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             }
             return true;
         }
@@ -604,18 +604,18 @@ class SheetInputHandler {
 
     // --------- Keyboard Input ---------
 
-    boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
+    boolean handleKeyPressed(int scanCode, int keyCode, int modifiers) {
         // A key may edit the notes under a held selection, so the drag ends rather than keep moving them from where they were grabbed
         finishDraggingSelection();
-        MusicControl control = MusicControl.forKey(keyCode, scanCode, modifiers);
+        MusicControl control = MusicControl.forKey(scanCode, keyCode, modifiers);
         if (gui.helpOn) {
             // While the search is focused, a help key that types text goes into the search instead
             boolean helpKey = control == MusicControl.HELP || control == MusicControl.HELP_ALT;
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || (helpKey && !(gui.helpSearchFocused && typesText(keyCode, scanCode, modifiers)))) {
+            if (scanCode == InputConstants.KEY_ESCAPE || (helpKey && !(gui.helpSearchFocused && typesText(scanCode, modifiers)))) {
                 gui.helpOn = false;
                 gui.helpSearchFocused = false;
                 gui.updateButtons();
-            } else if (keyCode == GLFW.GLFW_KEY_BACKSPACE && gui.helpSearchFocused && !gui.helpSearch.isEmpty()) {
+            } else if (scanCode == InputConstants.KEY_BACKSPACE && gui.helpSearchFocused && !gui.helpSearch.isEmpty()) {
                 gui.helpSearch = withoutLastCodePoint(gui.helpSearch);
                 gui.helpScrollOffset = 0;
             }
@@ -623,7 +623,7 @@ class SheetInputHandler {
         }
 
         // Intercept ESC to cancel glissando mode without closing the screen
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && gui.glissandoMode) {
+        if (scanCode == InputConstants.KEY_ESCAPE && gui.glissandoMode) {
             gui.glissandoMode = false;
             gui.glissandoSourceNote = null;
             gui.glissandoPendingWaypoints = null;
@@ -634,7 +634,7 @@ class SheetInputHandler {
 
         SelectionBounds selectionBefore = SelectionBounds.of(gui);
         gui.setFocused(null);
-        gui.callSuperKeyPressed(keyCode, scanCode, modifiers);
+        gui.callSuperKeyPressed(scanCode, keyCode, modifiers);
 
         // Copying when viewing self-signed
         boolean viewingSelfSigned = gui.isSigned && gui.selfSigned;
@@ -651,14 +651,14 @@ class SheetInputHandler {
 
         if (!gui.isSigned) {
             if (gui.gettingSigned) {
-                switch (keyCode) {
-                    case GLFW.GLFW_KEY_BACKSPACE -> {
+                switch (scanCode) {
+                    case InputConstants.KEY_BACKSPACE -> {
                         if (!gui.noteTitle.isEmpty()) {
                             gui.noteTitle = withoutLastCodePoint(gui.noteTitle);
                             gui.updateButtons();
                         }
                     }
-                    case GLFW.GLFW_KEY_ENTER -> {
+                    case InputConstants.KEY_RETURN -> {
                         if (!gui.noteTitle.isBlank()) {
                             gui.dirtyFlag.hasSigned = true;
                             gui.dirtyFlag.hasTitle = true;
@@ -677,10 +677,10 @@ class SheetInputHandler {
                 switch (control) {
                     case null -> {
                         // Modifiers repeat while held for a modified drag, so they must not clear the selection
-                        if (ControlBinding.isModifierKey(keyCode)) {
+                        if (ControlBinding.isModifierKey(scanCode)) {
                             resetEditCursorEnd = false;
                         } else {
-                            handleNoteKey(keyCode, scanCode, modifiers, x);
+                            handleNoteKey(scanCode, keyCode, modifiers, x);
                         }
                     }
                     case DELETE -> {
@@ -816,12 +816,12 @@ class SheetInputHandler {
         return true;
     }
 
-    private void handleNoteKey(int keyCode, int scanCode, int modifiers, int x) {
-        int keyIndex = NoteKey.find(NoteKey.SHEET, keyCode, scanCode, modifiers);
+    private void handleNoteKey(int scanCode, int keyCode, int modifiers, int x) {
+        int keyIndex = NoteKey.find(NoteKey.SHEET, scanCode, keyCode, modifiers);
         if (keyIndex >= 0 && GuiMusicSheet.getCurrentOctave() >= 0) {
             if (gui.recording) {
                 // Key repeats are ignored, so a held key keeps the pitch it started even after an octave change
-                InputConstants.Key key = InputConstants.getKey(new KeyEvent(keyCode, scanCode, modifiers));
+                InputConstants.Key key = InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers));
                 int noteId = IItemInstrument.noteToId((byte) ((keyIndex + IItemInstrument.MIN_NOTE) + 12 * GuiMusicSheet.getCurrentOctave()));
                 // A note the MIDI keyboard already holds stays its own, so releasing this key does not cut it off
                 if (!heldKeyNoteIds.containsKey(key) && !gui.isNoteHeld(noteId)) {
@@ -851,16 +851,16 @@ class SheetInputHandler {
     }
 
     // Whether the key would type a character into a text field
-    private static boolean typesText(int keyCode, int scanCode, int modifiers) {
-        return (modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) == 0
-                && (keyCode == GLFW.GLFW_KEY_SPACE || GLFW.glfwGetKeyName(keyCode, scanCode) != null);
+    private static boolean typesText(int scanCode, int modifiers) {
+        return (modifiers & (InputConstants.MOD_CONTROL | InputConstants.MOD_ALT)) == 0
+                && (scanCode == InputConstants.KEY_SPACE || ControlBinding.printableKeyName(scanCode) != null);
     }
 
-    boolean handleKeyReleased(int keyCode, int scanCode, int modifiers) {
+    boolean handleKeyReleased(int scanCode, int keyCode, int modifiers) {
         gui.setFocused(null);
-        gui.callSuperKeyReleased(keyCode, scanCode, modifiers);
+        gui.callSuperKeyReleased(scanCode, keyCode, modifiers);
         // The note ends with its key even if the modifiers it was pressed with were let go first
-        Integer noteId = heldKeyNoteIds.remove(InputConstants.getKey(new KeyEvent(keyCode, scanCode, modifiers)));
+        Integer noteId = heldKeyNoteIds.remove(InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers)));
         if (noteId != null) {
             gui.endSound(noteId);
         }
@@ -1133,13 +1133,13 @@ class SheetInputHandler {
         byte[] bytes = new byte[index];
         buffer.getBytes(0, bytes);
         String encodeBytes = Base64.getEncoder().encodeToString(bytes);
-        GLFW.glfwSetClipboardString(Minecraft.getInstance().getWindow().handle(), encodeBytes);
+        Minecraft.getInstance().keyboardHandler.setClipboard(encodeBytes);
 
         gui.editCursorEnd = gui.editCursor;
     }
 
     private void decodeFromClipboard(boolean pushBack) {
-        String encodedMusic = GLFW.glfwGetClipboardString(Minecraft.getInstance().getWindow().handle());
+        String encodedMusic = Minecraft.getInstance().keyboardHandler.getClipboard();
         if (encodedMusic != null && !encodedMusic.isEmpty()) {
             MusicClipboard.ParsedMusic parsedMusic = MusicClipboard.decode(encodedMusic);
             if (parsedMusic == null) {
@@ -1462,15 +1462,13 @@ class SheetInputHandler {
     }
 
     static boolean isShiftHeld() {
-        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-        return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) ||
-                InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) ||
+                InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     static boolean isCtrlHeld() {
-        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
-        return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL) ||
-                InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
+        return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) ||
+                InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
     }
 
     private byte pixelToNote(int mouseRelY) {

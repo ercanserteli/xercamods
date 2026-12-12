@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "xercamods_sikuli_input",
+  "version": "1.0.0",
+  "name": "XercaMods Sikuli Input",
+  "environment": "client",
+  "mixins": [
+    "sikuli-input.mixins.json"
+  ],
+  "entrypoints": {
+    "client": [
+      "xercamods.sikuli.SikuliSdlInput"
+    ]
+  }
+}

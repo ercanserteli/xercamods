@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smelting_hot_teapot_2"
+        "recipes": "xercafood:smelting_hot_teapot_2"
       }
     }
   },

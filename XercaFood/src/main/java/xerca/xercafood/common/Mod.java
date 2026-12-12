@@ -61,7 +61,6 @@ public class Mod implements ModInitializer {
                 return stackIn;
             }
         });
-        Items.registerCompostables();
         Blocks.registerBlocks();
         BlockEntities.registerBlockEntities();
         Items.registerItems();

@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:campfire_cooking_hot_teapot_1"
+        "recipes": "xercafood:campfire_cooking_hot_teapot_1"
       }
     }
   },

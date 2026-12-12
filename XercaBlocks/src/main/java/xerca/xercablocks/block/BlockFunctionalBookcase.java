@@ -1,6 +1,5 @@
 package xerca.xercablocks.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -23,8 +22,6 @@ import xerca.xercablocks.block_entity.FunctionalBookcaseBlockEntity;
 
 public class BlockFunctionalBookcase extends BaseEntityBlock {
     public static final IntegerProperty BOOK_AMOUNT = IntegerProperty.create("books", 0, 6);
-    public static final MapCodec<BlockFunctionalBookcase> CODEC = simpleCodec(BlockFunctionalBookcase::new);
-
     public BlockFunctionalBookcase(Properties properties) {
         super(properties
                 .mapColor(MapColor.WOOD)
@@ -33,11 +30,6 @@ public class BlockFunctionalBookcase extends BaseEntityBlock {
                 .strength(2.0F, 3.0F)
                 .sound(SoundType.WOOD));
         registerDefaultState(stateDefinition.any().setValue(BOOK_AMOUNT, 0));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

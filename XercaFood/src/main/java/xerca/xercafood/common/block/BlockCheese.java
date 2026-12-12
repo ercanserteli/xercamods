@@ -107,7 +107,7 @@ public class BlockCheese extends Block {
                 pos.getZ() + 0.5f + boost.x * 6, new ItemStack(Items.CHEESE_SLICE));
         sliceEntity.setDefaultPickUpDelay();
         sliceEntity.push(boost.x, 0, boost.z);
-        sliceEntity.hurtMarked = true;
+        sliceEntity.syncVelocity = true;
         level.addFreshEntity(sliceEntity);
 
         heldItem.hurtAndBreak(1, player, hand);

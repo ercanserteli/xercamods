@@ -227,8 +227,14 @@ public class RecipeGameTests {
         helper.setBlock(brewingStandPos, Blocks.BREWING_STAND);
 
         BrewingStandBlockEntity stand = helper.getBlockEntity(brewingStandPos, BrewingStandBlockEntity.class);
+        ItemStack awkwardPotion = PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, Potions.AWKWARD);
+        ItemStack splashWater = PotionContents.createItemStack(net.minecraft.world.item.Items.SPLASH_POTION, Potions.WATER);
+        ItemStack colaPowder = new ItemStack(Items.COLA_POWDER, 2);
+        assertTrue(helper, stand.canPlaceItem(3, colaPowder), "Expected cola powder to be accepted in the reagent slot");
         stand.setItem(0, PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, Potions.WATER));
-        stand.setItem(3, new ItemStack(Items.COLA_POWDER));
+        stand.setItem(1, awkwardPotion.copy());
+        stand.setItem(2, splashWater.copy());
+        stand.setItem(3, colaPowder);
         stand.setItem(4, new ItemStack(net.minecraft.world.item.Items.BLAZE_POWDER));
         stand.setChanged();
 
@@ -237,6 +243,10 @@ public class RecipeGameTests {
             ItemStack brewedExtract = brewedStand.getItem(0).copy();
 
             assertTrue(helper, brewedExtract.is(Items.COLA_EXTRACT), "Expected brewing stand output to be the cola extract item");
+            assertTrue(helper, ItemStack.matches(brewedStand.getItem(1), awkwardPotion), "Expected the awkward potion to stay unchanged");
+            assertTrue(helper, ItemStack.matches(brewedStand.getItem(2), splashWater), "Expected the splash water bottle to stay unchanged");
+            assertTrue(helper, brewedStand.getItem(3).is(Items.COLA_POWDER) && brewedStand.getItem(3).getCount() == 1,
+                    "Expected brewing to consume one cola powder");
 
             CraftingRecipe colaRecipe = requireCraftingRecipe(helper, recipeId("cola"));
             CraftingInput colaGrid = craftingGrid(3, 3,

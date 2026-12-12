@@ -50,8 +50,8 @@ public class RenderHealthOrb extends EntityRenderer<EntityHealthOrb, HealthOrbRe
         int blue = (int) ((Mth.sin(animTime + 4.1887903F) + 1.0F) * 0.1F * 64.0F);
         int packedLight = state.lightCoords;
         poseStack.translate(0.0D, 0.1D, 0.0D);
-        poseStack.mulPose(cameraState.orientation);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+        poseStack.rotate(cameraState.orientation);
+        poseStack.rotateDegrees(Axis.YP, 180.0F);
         poseStack.scale(0.3F, 0.3F, 0.3F);
         collector.submitCustomGeometry(poseStack, RENDER_TYPE, (pose, consumer) -> {
             vertex(consumer, pose, -0.5F, -0.25F, red, 0, blue, 0, 1, packedLight);

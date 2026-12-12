@@ -1,6 +1,5 @@
 package xerca.xercamusic.common.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
@@ -31,7 +30,6 @@ public class BlockMetronome extends BaseEntityBlock {
     public static final IntegerProperty BPS = IntegerProperty.create("bps", 1, 50);
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
-    public static final MapCodec<BlockMetronome> METRONOME_CODEC = simpleCodec(BlockMetronome::new);
 
     public BlockMetronome(Properties properties) {
         super(properties);
@@ -109,11 +107,6 @@ public class BlockMetronome extends BaseEntityBlock {
                 TileEntityMetronome.tick(level1, tileEntityMetronome);
             }
         };
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return METRONOME_CODEC;
     }
 
     @Override

@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smelting_cooked_chicken_patty"
+        "recipes": "xercafood:smelting_cooked_chicken_patty"
       }
     }
   },

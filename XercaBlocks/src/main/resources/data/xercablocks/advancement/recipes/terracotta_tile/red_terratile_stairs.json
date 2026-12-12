@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercablocks:terracotta_tile/red_terratile_stairs"
+        "recipes": "xercablocks:terracotta_tile/red_terratile_stairs"
       }
     }
   },

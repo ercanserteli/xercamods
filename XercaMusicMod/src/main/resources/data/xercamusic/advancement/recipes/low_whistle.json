@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercamusic:low_whistle"
+        "recipes": "xercamusic:low_whistle"
       }
     }
   },

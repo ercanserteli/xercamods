@@ -107,6 +107,11 @@ jar {
 loom {
     accessWidenerPath.set(file("src/main/resources/xercatools.accesswidener"))
     runs {
+        // The 26.3 launcher profile passes this; without it the Windows client can crash natively while loading
+        client {
+            vmArg "-XX:StackShadowPages=32"
+        }
+
         gameTest {
             inherit server
             name "Game Test Server"

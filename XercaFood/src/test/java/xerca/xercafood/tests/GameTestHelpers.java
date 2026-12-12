@@ -8,6 +8,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -16,10 +17,12 @@ import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import xerca.xercafood.common.KnifeCompat;
 import xerca.xercafood.common.Mod;
 import xerca.xercafood.common.block_entity.BlockEntityDoner;
+import xerca.xercafood.common.entity.EntityTomato;
 
 import java.util.*;
 
@@ -81,7 +84,8 @@ class GameTestHelpers {
     }
 
     static AdvancementHolder requireAdvancement(GameTestHelper helper, Identifier id) {
-        AdvancementHolder advancement = helper.getLevel().getServer().getAdvancements().get(id);
+        var server = Objects.requireNonNull(helper.getLevel().getServer(), "Missing game test server");
+        AdvancementHolder advancement = server.getAdvancements().get(id);
         assertTrue(helper, advancement != null, "Missing advancement: " + id);
         return Objects.requireNonNull(advancement, "Missing advancement after assertion: " + id);
     }
@@ -136,42 +140,27 @@ class GameTestHelpers {
         return false;
     }
 
-    @SuppressWarnings("ExtractMethodRecommender")
     static void useBlockWithoutItem(GameTestHelper helper, BlockPos pos, Player player) {
         BlockState state = helper.getLevel().getBlockState(pos);
-        try {
-            java.lang.reflect.Method m = net.minecraft.world.level.block.state.BlockBehaviour.class.getDeclaredMethod(
-                    "useWithoutItem",
-                    net.minecraft.world.level.block.state.BlockState.class,
-                    net.minecraft.world.level.Level.class,
-                    net.minecraft.core.BlockPos.class,
-                    net.minecraft.world.entity.player.Player.class,
-                    net.minecraft.world.phys.BlockHitResult.class
-            );
-            m.setAccessible(true);
-            m.invoke(state.getBlock(), state, helper.getLevel(), pos, player, hitTopOf(pos));
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke useWithoutItem: " + e.getMessage()));
-        }
+        state.useWithoutItem(helper.getLevel(), player, hitTopOf(pos));
     }
 
     static void useBlockWithItem(GameTestHelper helper, BlockPos pos, Player player, ItemStack stack) {
         BlockState state = helper.getLevel().getBlockState(pos);
-        try {
-            java.lang.reflect.Method m = net.minecraft.world.level.block.state.BlockBehaviour.class.getDeclaredMethod(
-                    "useItemOn",
-                    net.minecraft.world.item.ItemStack.class,
-                    net.minecraft.world.level.block.state.BlockState.class,
-                    net.minecraft.world.level.Level.class,
-                    net.minecraft.core.BlockPos.class,
-                    net.minecraft.world.entity.player.Player.class,
-                    net.minecraft.world.InteractionHand.class,
-                    net.minecraft.world.phys.BlockHitResult.class
-            );
-            m.setAccessible(true);
-            m.invoke(state.getBlock(), stack, state, helper.getLevel(), pos, player, InteractionHand.MAIN_HAND, hitTopOf(pos));
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke useItemOn: " + e.getMessage()));
+        state.useItemOn(stack, helper.getLevel(), player, InteractionHand.MAIN_HAND, hitTopOf(pos));
+    }
+
+    static void hitWithTomato(Player player, LivingEntity target) {
+        new TestTomato(player).hit(target);
+    }
+
+    private static final class TestTomato extends EntityTomato {
+        private TestTomato(Player player) {
+            super(player.level(), player);
+        }
+
+        private void hit(LivingEntity target) {
+            onHit(new EntityHitResult(target));
         }
     }
 }

@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:glowberry_cupcake"
+        "recipes": "xercafood:glowberry_cupcake"
       }
     }
   },

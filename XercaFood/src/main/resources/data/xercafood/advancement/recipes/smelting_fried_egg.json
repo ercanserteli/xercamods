@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smelting_fried_egg"
+        "recipes": "xercafood:smelting_fried_egg"
       }
     }
   },

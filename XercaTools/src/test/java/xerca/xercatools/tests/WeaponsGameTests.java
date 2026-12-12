@@ -446,6 +446,7 @@ public class WeaponsGameTests {
 
         double vz = player.getDeltaMovement().z;
         TestAsserts.assertTrue(helper, vz > 0.5, "Dashing II at full charge should launch the player forward (+z), got " + vz);
+        TestAsserts.assertTrue(helper, player.syncVelocity, "Expected the dash velocity to be sent to the client");
         helper.succeed();
     }
 

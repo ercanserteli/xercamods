@@ -65,10 +65,10 @@ public final class MusicBoxRenderClientTest implements FabricClientGameTest {
         });
 
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule send_command_feedback false");
+            server.runCommand("gamerule minecraft:send_command_feedback false");
             server.runCommand("time set 6000");
             server.runCommand("gamemode spectator @a");
             server.runCommand("fill -6 95 -1 6 106 -1 minecraft:white_concrete");
@@ -133,7 +133,7 @@ public final class MusicBoxRenderClientTest implements FabricClientGameTest {
 
     private static void settle(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         context.waitTicks(20);
-        singleplayer.getClientLevel().waitForChunksRender();
+        singleplayer.getConnection().waitForChunksRender();
     }
 
     private static void assertScreenshot(ClientGameTestContext context, String golden) {

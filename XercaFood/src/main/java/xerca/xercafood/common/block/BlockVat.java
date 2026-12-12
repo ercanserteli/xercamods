@@ -108,7 +108,7 @@ public class BlockVat extends Block {
                     new ItemStack(xerca.xercafood.common.item.Items.CHEESE_WHEEL));
             entity.setDefaultPickUpDelay();
             entity.push(boost.x, 0.05, boost.z);
-            entity.hurtMarked = true;
+            entity.syncVelocity = true;
             level.addFreshEntity(entity);
             level.setBlockAndUpdate(blockPos, Blocks.VAT.defaultBlockState());
             level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.BLOCKS, 1.0F, 1.0F);

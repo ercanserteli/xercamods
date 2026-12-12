@@ -109,6 +109,11 @@ jar {
 
 loom {
     runs {
+        // The 26.3 launcher profile passes this; without it the Windows client can crash natively while loading
+        client {
+            vmArg "-XX:StackShadowPages=32"
+        }
+
         gameTest {
             inherit server
             name "Game Test Server"
@@ -123,6 +128,7 @@ loom {
             client()
             name "Client Game Test"
             environmentVars.put('ALSOFT_DRIVERS', 'null')
+            vmArg "-XX:StackShadowPages=32"
             vmArg "-Dfabric.client.gametest"
             vmArg "-Dfabric.client.gametest.testModResourcesPath=${file("src/test/resources").absolutePath.replace('\\', '/')}"
             source(mainSourceSet)

@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smelting_pizza_chicken_mushroom_pepperoni"
+        "recipes": "xercafood:smelting_pizza_chicken_mushroom_pepperoni"
       }
     }
   },

@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -7,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.MusicClipboard;
 import xerca.xercamusic.common.NoteEvent;
 import xerca.xercamusic.common.VolumeMarker;
@@ -83,9 +83,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         int[] origin = layout(context);
         double gridY = origin[1] + GuiMusicSheet.NOTE_REGION_TOP + 60;
         context.getInput().holdShift();
-        mouseDown(context, beatX(origin, 10), gridY, 1);
-        mouseDragTo(context, beatX(origin, 20), gridY, 1, 30, 0);
-        mouseUp(context, beatX(origin, 20), gridY, 1);
+        mouseDown(context, beatX(origin, 10), gridY, InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, beatX(origin, 20), gridY, InputConstants.MOUSE_BUTTON_RIGHT, 30, 0);
+        mouseUp(context, beatX(origin, 20), gridY, InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
@@ -100,9 +100,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
 
         // A plain right drag selects a rectangle, with both buttons resting on its top edge.
         int[] rows = context.computeOnClient(client -> new int[]{sheet(client).noteCenterY(60), sheet(client).noteCenterY(55)});
-        mouseDown(context, beatX(origin, 10), rows[0], 1);
-        mouseDragTo(context, beatX(origin, 30), rows[1], 1, 60, rows[1] - rows[0]);
-        mouseUp(context, beatX(origin, 30), rows[1], 1);
+        mouseDown(context, beatX(origin, 10), rows[0], InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, beatX(origin, 30), rows[1], InputConstants.MOUSE_BUTTON_RIGHT, 60, rows[1] - rows[0]);
+        mouseUp(context, beatX(origin, 30), rows[1], InputConstants.MOUSE_BUTTON_RIGHT);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             check(sheet.rectSelection && sheet.rectSelectNoteTop == 60 && sheet.rectSelectNoteBottom == 55,
@@ -164,24 +164,24 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                     lowest, lowest + sheet.visibleNoteRows() - 1, sheet.beatsInScreen() - 1};
         });
         int[] origin = layout(context);
-        mouseDown(context, beatX(origin, 10), view[4], 1);
-        mouseDragTo(context, view[1] + 30, view[5], 1, 30, 0);
+        mouseDown(context, beatX(origin, 10), view[4], InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, view[1] + 30, view[5], InputConstants.MOUSE_BUTTON_RIGHT, 30, 0);
         check(selection(context).equals("10-" + view[8] + " 55-60"),
                 "Expected a drag past the right edge to stop at the last visible beat and keep following the pitch, got " + selection(context));
-        mouseDragTo(context, beatX(origin, 40), view[2] - 20, 1, 0, -20);
+        mouseDragTo(context, beatX(origin, 40), view[2] - 20, InputConstants.MOUSE_BUTTON_RIGHT, 0, -20);
         check(selection(context).equals("10-40 60-" + view[7]),
                 "Expected a drag above the grid to stop at the top visible pitch and keep following the beat, got " + selection(context));
-        mouseDragTo(context, view[0] - 50, view[3] + 30, 1, -50, 30);
-        mouseUp(context, view[0] - 50, view[3] + 30, 1);
+        mouseDragTo(context, view[0] - 50, view[3] + 30, InputConstants.MOUSE_BUTTON_RIGHT, -50, 30);
+        mouseUp(context, view[0] - 50, view[3] + 30, InputConstants.MOUSE_BUTTON_RIGHT);
         check(selection(context).equals("0-10 " + view[6] + "-60"),
                 "Expected a drag past the bottom left corner to stop at the first visible beat and the lowest visible pitch, got " + selection(context));
 
         // A right drag that starts outside the grid leaves the selection alone, even once it crosses into the grid.
         String before = selection(context);
-        mouseDown(context, origin[0] + 5, view[4], 1);
-        mouseDragTo(context, beatX(origin, 50), view[5], 1, 50, 0);
-        mouseDragTo(context, view[1] + 30, view[5], 1, 30, 0);
-        mouseUp(context, view[1] + 30, view[5], 1);
+        mouseDown(context, origin[0] + 5, view[4], InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, beatX(origin, 50), view[5], InputConstants.MOUSE_BUTTON_RIGHT, 50, 0);
+        mouseDragTo(context, view[1] + 30, view[5], InputConstants.MOUSE_BUTTON_RIGHT, 30, 0);
+        mouseUp(context, view[1] + 30, view[5], InputConstants.MOUSE_BUTTON_RIGHT);
         check(selection(context).equals(before), "Expected a right drag from outside the grid to leave the selection " + before + ", got " + selection(context));
     }
 
@@ -273,9 +273,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             sheet.volumeMarkers.add(new VolumeMarker((short) 11, (short) 15, (byte) 32, (byte) 96, (byte) 56, (byte) 59));
             sheet.volumeMarkers.add(new VolumeMarker((short) 11, (short) 15, (byte) 32, (byte) 96, (byte) 40, (byte) 45));
         });
-        pressKey(context, GLFW.GLFW_KEY_C, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_C, 0, InputConstants.MOD_CONTROL);
         MusicClipboard.ParsedMusic copied = context.computeOnClient(client -> {
-            String clip = GLFW.glfwGetClipboardString(client.getWindow().handle());
+            String clip = client.keyboardHandler.getClipboard();
             return clip == null ? null : MusicClipboard.decode(clip);
         });
         check(copied != null && copied.notes().size() == 2, "Expected Ctrl+C to copy the two selected notes");
@@ -294,7 +294,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             sheet.insertNoteSorted(new NoteEvent((byte) 61, (short) 15, (byte) 99, (byte) 1));
             sheet.volumeMarkers.add(new VolumeMarker((short) 11, (short) 15, (byte) 96, (byte) 32, (byte) 60, (byte) 62));
         });
-        pressKey(context, GLFW.GLFW_KEY_F, 0, 0);
+        pressKey(context, InputConstants.KEY_F, 0, 0);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             check(noteAt(sheet, 12, 59) != null && noteAt(sheet, 15, 61) != null, "Expected F to raise the selected notes by one");
@@ -311,7 +311,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                     "Expected F to leave the marker running past the selection");
             check(sheet.rectSelectNoteTop == 61 && sheet.rectSelectNoteBottom == 56, "Expected the rectangle to follow the shift");
         });
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         context.runOnClient(client -> check(sheet(client).notes.size() == 6 && sheet(client).volumeMarkers.size() == 3,
                 "Expected undo to bring back the replaced note and marker"));
     }
@@ -328,7 +328,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             select(sheet, 10, 20, true, max, max - 12);
             sheet.updateLength();
         });
-        pressKey(context, GLFW.GLFW_KEY_S, 0, 0);
+        pressKey(context, InputConstants.KEY_S, 0, 0);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             check(noteAt(sheet, 12, max) != null, "Expected S to raise the selected note an octave");
@@ -355,11 +355,11 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             sheet.updateLength();
             return sheet.noteCenterY(58);
         });
-        clickAt(context, beatX(layout(context), 12), y, 1);
+        clickAt(context, beatX(layout(context), 12), y, InputConstants.MOUSE_BUTTON_RIGHT);
         check("12-12 58-58".equals(selection(context)), "Expected a plain right click to place the cursor and begin a rectangle, got " + selection(context));
-        pressKey(context, GLFW.GLFW_KEY_C, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_C, 0, InputConstants.MOD_CONTROL);
         MusicClipboard.ParsedMusic copied = context.computeOnClient(client -> {
-            String clip = GLFW.glfwGetClipboardString(client.getWindow().handle());
+            String clip = client.keyboardHandler.getClipboard();
             return clip == null ? null : MusicClipboard.decode(clip);
         });
         check(copied != null && copied.notes().size() == 3,
@@ -429,7 +429,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             check(sheet.undoStack.size() == undosBefore + 1, "Expected applying to push one undo step");
         });
 
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             assertUntouched(sheet, 12, 58);
@@ -453,7 +453,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         check(context.computeOnClient(client -> !box(client).setVolume && !box(client).vibratoTemplate.hasVibrato()
                 && pitchShift(box(client)) == 0), "Expected the box to reopen with nothing chosen");
         clickIn(context, box -> box.buttonPitchUp, 0.5);
-        clickAt(context, 2, 2, 0);
+        clickAt(context, 2, 2, InputConstants.MOUSE_BUTTON_LEFT);
         check(!context.computeOnClient(client -> box(client).visible), "Expected a click outside to close the box");
         assertRectangleNotesUntouched(context, "a click outside");
 
@@ -472,9 +472,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
     private static void assertSelectionKeysCloseEditBox(ClientGameTestContext context) {
         setUpRectangleNotes(context);
         openEditBox(context);
-        pressKey(context, GLFW.GLFW_KEY_LEFT_SHIFT, 0, GLFW.GLFW_MOD_SHIFT);
+        pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
         check(context.computeOnClient(client -> box(client).visible), "Expected a key that leaves the selection to keep the edit box open");
-        pressKey(context, GLFW.GLFW_KEY_A, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_A, 0, InputConstants.MOD_CONTROL);
         check(context.computeOnClient(client -> !box(client).visible && !sheet(client).rectSelection),
                 "Expected Ctrl+A to select the whole sheet and close the edit box");
         assertRectangleNotesUntouched(context, "Ctrl+A with the edit box open");
@@ -530,7 +530,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                     "Expected the shifted note to replace the note it landed on");
             check(sheet.rectSelectNoteTop == 56 && sheet.rectSelectNoteBottom == 54, "Expected the rectangle to follow the shift");
         });
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         context.runOnClient(client -> check(sheet(client).notes.size() == 2, "Expected undo to bring back the replaced note"));
 
         // Selected markers shift with the notes, clamped to the range, and replace the markers they come to overlap.
@@ -580,8 +580,8 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         int[] handle = handleCenter(context);
 
         // Three cells right and two down move the notes and the crescendo 3 beats later and 2 pitches lower, along with the rectangle.
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, handle[0] + 3 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, 0, 9, 6);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, handle[0] + 3 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, InputConstants.MOUSE_BUTTON_LEFT, 9, 6);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             check(noteAt(sheet, 43, 58) != null && noteAt(sheet, 45, 56) != null, "Expected the selected notes to follow the handle");
@@ -593,10 +593,10 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             check(sheet.editCursor == 41 && sheet.editCursorEnd == 47 && sheet.rectSelectNoteTop == 59 && sheet.rectSelectNoteBottom == 55,
                     "Expected the rectangle to move with its notes");
         });
-        mouseUp(context, handle[0] + 3 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, 0);
+        mouseUp(context, handle[0] + 3 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, InputConstants.MOUSE_BUTTON_LEFT);
         check(context.computeOnClient(client -> sheet(client).notes.size()) == 4, "Expected moving to keep the note count");
 
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         check(context.computeOnClient(client -> noteAt(sheet(client), 40, 60) != null && noteAt(sheet(client), 43, 58) == null
                         && "39-42 59-61 32>96".equals(describeMarker(sheet(client).volumeMarkers.get(0)))),
                 "Expected undo to put the moved notes and crescendo back");
@@ -604,38 +604,38 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         // A move that would make the crescendo overlap another marker is refused until it clears that marker.
         context.runOnClient(client -> select(sheet(client), 38, 44, true, 61, 57));
         handle = handleCenter(context);
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, handle[0] + 10 * PX_PER_CELL, handle[1], 0, 30, 0);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, handle[0] + 10 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 30, 0);
         check(context.computeOnClient(client -> noteAt(sheet(client), 40, 60) != null
                         && "39-42 59-61 32>96".equals(describeMarker(sheet(client).volumeMarkers.get(0)))),
                 "Expected a move into another marker to be refused");
-        mouseDragTo(context, handle[0] + 17 * PX_PER_CELL, handle[1], 0, 21, 0);
+        mouseDragTo(context, handle[0] + 17 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 21, 0);
         check(context.computeOnClient(client -> noteAt(sheet(client), 57, 60) != null
                         && "56-59 59-61 32>96".equals(describeMarker(sheet(client).volumeMarkers.get(0)))),
                 "Expected the move to go on once the crescendo clears the other marker");
-        mouseUp(context, handle[0] + 17 * PX_PER_CELL, handle[1], 0);
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        mouseUp(context, handle[0] + 17 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
 
         // A move that would start a note on another note's start is refused until the cursor reaches a free spot.
         context.runOnClient(client -> select(sheet(client), 38, 44, true, 61, 57));
         handle = handleCenter(context);
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, handle[0] + 6 * PX_PER_CELL, handle[1], 0, 18, 0);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, handle[0] + 6 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 18, 0);
         check(context.computeOnClient(client -> noteAt(sheet(client), 40, 60) != null && sheet(client).editCursor == 38),
                 "Expected a move onto another note's start to be refused");
-        mouseDragTo(context, handle[0] + 7 * PX_PER_CELL, handle[1], 0, 3, 0);
+        mouseDragTo(context, handle[0] + 7 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 3, 0);
         check(context.computeOnClient(client -> noteAt(sheet(client), 47, 60) != null && noteAt(sheet(client), 46, 60) != null),
                 "Expected the move to go on once the notes land on free spots");
-        mouseUp(context, handle[0] + 7 * PX_PER_CELL, handle[1], 0);
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        mouseUp(context, handle[0] + 7 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
 
         // Dragging past the sheet's start stops the selection at beat 0.
         context.runOnClient(client -> select(sheet(client), 38, 44, true, 61, 57));
         handle = handleCenter(context);
         int[] origin = layout(context);
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, beatX(origin, 0), handle[1], 0, beatX(origin, 0) - handle[0], 0);
-        mouseUp(context, beatX(origin, 0), handle[1], 0);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, beatX(origin, 0), handle[1], InputConstants.MOUSE_BUTTON_LEFT, beatX(origin, 0) - handle[0], 0);
+        mouseUp(context, beatX(origin, 0), handle[1], InputConstants.MOUSE_BUTTON_LEFT);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             check(sheet.editCursor == 0 && noteAt(sheet, 2, 60) != null && noteAt(sheet, 4, 58) != null,
@@ -666,13 +666,13 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             sheet.updateLength();
         });
         int[] handle = handleCenter(context);
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, handle[0] + 3 * PX_PER_CELL, handle[1], 0, 9, 0);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, handle[0] + 3 * PX_PER_CELL, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 9, 0);
         check(noteAt(context, 43, 60), "Expected the selected notes to follow the handle before the key press");
-        pressKey(context, GLFW.GLFW_KEY_SPACE, 0, 0);
+        pressKey(context, InputConstants.KEY_SPACE, 0, 0);
         String afterKey = context.computeOnClient(client -> describeNotes(sheet(client)));
-        mouseDragTo(context, handle[0] + 6 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, 0, 9, 6);
-        mouseUp(context, handle[0] + 6 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, 0);
+        mouseDragTo(context, handle[0] + 6 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, InputConstants.MOUSE_BUTTON_LEFT, 9, 6);
+        mouseUp(context, handle[0] + 6 * PX_PER_CELL, handle[1] + 2 * PX_PER_CELL, InputConstants.MOUSE_BUTTON_LEFT);
         String afterDrag = context.computeOnClient(client -> describeNotes(sheet(client)));
         check(afterDrag.equals(afterKey), "Expected the drag to end at the key press, leaving " + afterKey + ", got " + afterDrag);
     }
@@ -691,9 +691,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                     "Expected the zoom to show part of a beat at the grid's right edge");
             return new int[]{gridRight(sheet) - 2, gridTop(sheet) + 40, sheet.beatsInScreen() - 1};
         });
-        mouseDown(context, view[0], view[1], 1);
-        mouseDragTo(context, view[0], view[1] + 30, 1, 0, 30);
-        mouseUp(context, view[0], view[1] + 30, 1);
+        mouseDown(context, view[0], view[1], InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, view[0], view[1] + 30, InputConstants.MOUSE_BUTTON_RIGHT, 0, 30);
+        mouseUp(context, view[0], view[1] + 30, InputConstants.MOUSE_BUTTON_RIGHT);
         String beats = context.computeOnClient(client -> sheet(client).editCursor + "-" + sheet(client).editCursorEnd);
         context.runOnClient(client -> sheet(client).resetZoom());
         check(beats.equals(view[2] + "-" + view[2]),
@@ -720,19 +720,19 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         int highest = view[7];
         int lastBeat = view[8];
 
-        mouseDown(context, beatX(origin, 40), view[4], 0);
-        mouseDragTo(context, view[1] + 40, view[4], 0, 40, 0);
+        mouseDown(context, beatX(origin, 40), view[4], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, view[1] + 40, view[4], InputConstants.MOUSE_BUTTON_LEFT, 40, 0);
         check(noteAt(context, lastBeat - 2, 60), "Expected a note dragged past the right edge to stop with its end on the last visible beat");
-        mouseDragTo(context, beatX(origin, 60), view[2] - 20, 0, 0, -20);
+        mouseDragTo(context, beatX(origin, 60), view[2] - 20, InputConstants.MOUSE_BUTTON_LEFT, 0, -20);
         check(noteAt(context, 60, highest), "Expected a note dragged above the grid to stop on the top visible pitch and keep following the beat");
-        mouseDragTo(context, view[0] - 40, view[3] + 20, 0, -40, 20);
-        mouseUp(context, view[0] - 40, view[3] + 20, 0);
+        mouseDragTo(context, view[0] - 40, view[3] + 20, InputConstants.MOUSE_BUTTON_LEFT, -40, 20);
+        mouseUp(context, view[0] - 40, view[3] + 20, InputConstants.MOUSE_BUTTON_LEFT);
         check(noteAt(context, 0, lowest), "Expected a note dragged past the bottom left corner to stop on the first beat and the lowest pitch");
 
         // A note already on the edge cannot move further out, and dragging out of the grid is not a click that removes it.
-        mouseDown(context, beatX(origin, lastBeat), view[5], 0);
-        mouseDragTo(context, view[1] + 40, view[5], 0, 40, 0);
-        mouseUp(context, view[1] + 40, view[5], 0);
+        mouseDown(context, beatX(origin, lastBeat), view[5], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, view[1] + 40, view[5], InputConstants.MOUSE_BUTTON_LEFT, 40, 0);
+        mouseUp(context, view[1] + 40, view[5], InputConstants.MOUSE_BUTTON_LEFT);
         check(noteAt(context, lastBeat, 50) && context.computeOnClient(client -> sheet(client).notes.size()) == 2,
                 "Expected a note dragged out from the edge to stay where it was");
 
@@ -744,15 +744,15 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             select(sheet, 38, 44, true, 61, 57);
         });
         int[] handle = handleCenter(context);
-        mouseDown(context, handle[0], handle[1], 0);
-        mouseDragTo(context, view[1] + 40, handle[1], 0, 40, 0);
+        mouseDown(context, handle[0], handle[1], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, view[1] + 40, handle[1], InputConstants.MOUSE_BUTTON_LEFT, 40, 0);
         check(selection(context).equals((lastBeat - 6) + "-" + lastBeat + " 57-61") && noteAt(context, lastBeat - 4, 60),
                 "Expected a rectangle dragged past the right edge to stop with its end on the last visible beat, got " + selection(context));
-        mouseDragTo(context, handle[0], view[2] - 30, 0, 0, -30);
+        mouseDragTo(context, handle[0], view[2] - 30, InputConstants.MOUSE_BUTTON_LEFT, 0, -30);
         check(selection(context).equals("38-44 " + (highest - 4) + "-" + highest) && noteAt(context, 40, highest - 1),
                 "Expected a rectangle dragged above the grid to stop with its top on the top visible pitch, got " + selection(context));
-        mouseDragTo(context, view[0] - 40, view[3] + 30, 0, -40, 30);
-        mouseUp(context, view[0] - 40, view[3] + 30, 0);
+        mouseDragTo(context, view[0] - 40, view[3] + 30, InputConstants.MOUSE_BUTTON_LEFT, -40, 30);
+        mouseUp(context, view[0] - 40, view[3] + 30, InputConstants.MOUSE_BUTTON_LEFT);
         check(selection(context).equals("0-6 " + lowest + "-" + (lowest + 4)) && noteAt(context, 2, lowest + 3) && noteAt(context, 4, lowest + 1),
                 "Expected a rectangle dragged past the bottom left corner to stop on the first beat and the lowest pitch, got " + selection(context));
     }
@@ -821,7 +821,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             AbstractWidget edit = edit(sheet);
             return new int[]{edit.getX() + SIZE / 2, edit.getY() + SIZE / 2};
         });
-        clickAt(context, center[0], center[1], 0);
+        clickAt(context, center[0], center[1], InputConstants.MOUSE_BUTTON_LEFT);
         check(context.computeOnClient(client -> box(client).visible), "Expected the edit button to open the selection edit box");
     }
 
@@ -832,7 +832,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             check(widget.visible, "Expected the box control to be shown before clicking it");
             return new double[]{widget.getX() + Math.min(fraction * widget.getWidth(), widget.getWidth() - 1), widget.getY() + widget.getHeight() / 2.0};
         });
-        clickAt(context, point[0], point[1], 0);
+        clickAt(context, point[0], point[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static int[] handleCenter(ClientGameTestContext context) {

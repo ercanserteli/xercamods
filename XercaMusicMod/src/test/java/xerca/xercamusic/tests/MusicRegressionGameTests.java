@@ -37,6 +37,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.SavedDataStorage;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -1543,6 +1545,31 @@ public final class MusicRegressionGameTests {
             List<String> missing = nameKeys.stream().filter(key -> !present.contains(key)).toList();
             assertTrue(helper, missing.isEmpty(),
                     file.getFileName() + " is missing " + missing.size() + " name(s): " + missing);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void everyBlockDropsItselfUnlessLostToExplosion(GameTestHelper helper) {
+        List<Block> blocks = BuiltInRegistries.BLOCK.stream()
+                .filter(block -> Mod.MODID.equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()))
+                .toList();
+        assertTrue(helper, blocks.size() == 8, "Expected eight music blocks, found " + blocks.size());
+        Vec3 origin = Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO));
+        for (Block block : blocks) {
+            BlockState state = block.defaultBlockState();
+            List<ItemStack> mined = state.getDrops(new LootParams.Builder(helper.getLevel())
+                    .withParameter(LootContextParams.ORIGIN, origin)
+                    .withParameter(LootContextParams.TOOL, ItemStack.EMPTY));
+            assertTrue(helper, mined.size() == 1 && mined.getFirst().is(block.asItem()),
+                    BuiltInRegistries.BLOCK.getKey(block) + " should drop itself when mined, got " + mined);
+            // survives_explosion keeps a drop with chance 1/radius, so a huge radius loses it
+            List<ItemStack> exploded = state.getDrops(new LootParams.Builder(helper.getLevel())
+                    .withParameter(LootContextParams.ORIGIN, origin)
+                    .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
+                    .withParameter(LootContextParams.EXPLOSION_RADIUS, 1.0e9f));
+            assertTrue(helper, exploded.isEmpty(),
+                    BuiltInRegistries.BLOCK.getKey(block) + " should apply explosion decay, got " + exploded);
         }
         helper.succeed();
     }

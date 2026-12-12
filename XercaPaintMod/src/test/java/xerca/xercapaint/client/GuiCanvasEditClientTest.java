@@ -1,17 +1,22 @@
 package xerca.xercapaint.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLKeycode;
+import org.lwjgl.sdl.SDLMouse;
 import xerca.xercapaint.CanvasType;
+import xerca.xercapaint.PaletteUtil;
 import xerca.xercapaint.item.Items;
 import xerca.xercapaint.tests.SsimComparisonAlgorithm;
 
@@ -79,8 +84,10 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
                 check(canvasType(context) == canvasCase.type() && glass(context) == canvasCase.glass(),
                         "Expected " + canvasCase.item() + " to open a " + canvasCase.type()
                                 + (canvasCase.glass() ? " glass" : "") + " editor");
+                check(!context.computeOnClient(client -> SDLMouse.SDL_CursorVisible()), "Expected the editor to hide the cursor");
                 context.setScreen(() -> null);
                 context.waitTick();
+                check(context.computeOnClient(client -> SDLMouse.SDL_CursorVisible()), "Expected closing the editor to show the cursor");
             }
 
             // Draw on a fresh small paper canvas held in hand (offhand palette) so the update round-trips.
@@ -107,8 +114,16 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
             check(pixel(context, PAINT_CELL_INDEX + 1) == BLACK && pixel(context, PAINT_CELL_INDEX + 2) == BLACK,
                     "Expected the whole stroke to be painted");
 
+            // A right click erases the cell, and ctrl+Z restores it; on QWERTZ the Z key sits where QWERTY has Y.
+            PaintClientTests.clickAt(context, cellX(geom, 2), cellY(geom, 2), InputConstants.MOUSE_BUTTON_RIGHT);
+            check(pixel(context, PAINT_CELL_INDEX) == PaletteUtil.Color.WHITE.rgbVal(), "Expected a right click to erase the cell");
+            PaintClientTests.pressKey(context, InputConstants.KEY_Z, InputConstants.KEYCODE_Y, SDLKeycode.SDL_KMOD_LCTRL);
+            check(pixel(context, PAINT_CELL_INDEX) == PaletteUtil.Color.WHITE.rgbVal(), "Expected ctrl+Y on QWERTZ not to undo");
+            PaintClientTests.pressKey(context, InputConstants.KEY_Y, InputConstants.KEYCODE_Z, SDLKeycode.SDL_KMOD_LCTRL);
+            check(pixel(context, PAINT_CELL_INDEX) == BLACK, "Expected ctrl+Z on QWERTZ to restore the erased cell");
+
             // Ctrl+Z undoes the entire stroke.
-            PaintClientTests.pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+            PaintClientTests.pressKey(context, InputConstants.KEY_Z, InputConstants.KEYCODE_Z, SDLKeycode.SDL_KMOD_LCTRL);
             check(pixel(context, PAINT_CELL_INDEX) == WHITE, "Expected ctrl+Z to undo the stroke");
             paintStroke(context, geom);
             check(pixel(context, PAINT_CELL_INDEX) == BLACK, "Expected the re-painted cell to be black again");
@@ -122,27 +137,27 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
             check(brushSize(context) == 0, "Expected scrolling down to shrink the brush");
 
             // The O key cycles the brush opacity.
-            PaintClientTests.pressKey(context, GLFW.GLFW_KEY_O, 0, 0);
+            PaintClientTests.pressKey(context, InputConstants.KEY_O, InputConstants.KEYCODE_O, 0);
             check(brushOpacity(context) == 1, "Expected the O key to advance the brush opacity");
 
             // The colour picker samples the painted cell.
             PaintClientTests.clickAt(context,
                     palettePos[0] + BasePalette.COLOR_PICKER_POS_X + BasePalette.COLOR_PICKER_SIZE / 2.0,
                     palettePos[1] + BasePalette.COLOR_PICKER_POS_Y + BasePalette.COLOR_PICKER_SIZE / 2.0,
-                    GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                    InputConstants.MOUSE_BUTTON_LEFT);
             check(pickingColor(context), "Expected clicking the picker to enter colour-picking mode");
-            PaintClientTests.clickAt(context, cellX(geom, 2), cellY(geom, 2), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            PaintClientTests.clickAt(context, cellX(geom, 2), cellY(geom, 2), InputConstants.MOUSE_BUTTON_LEFT);
             check(!pickingColor(context), "Expected sampling a cell to leave picking mode");
             check(carriedColorRgb(context) == BLACK, "Expected the picker to sample the painted cell's colour");
 
             // Clear the probe stroke, then paint the composition to snapshot: switch to the biggest brush at a
             // low opacity and lay down three overlapping colour bands whose intersections blend to new colours.
-            PaintClientTests.pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+            PaintClientTests.pressKey(context, InputConstants.KEY_Z, InputConstants.KEYCODE_Z, SDLKeycode.SDL_KMOD_LCTRL);
             for (int i = 0; i < 3; i++) {
                 PaintClientTests.scrollVertically(context, canvasCenterX, canvasCenterY, 1);
             }
             check(brushSize(context) == 3, "Expected the wheel to reach the biggest brush");
-            PaintClientTests.pressKey(context, GLFW.GLFW_KEY_O, 0, 0);
+            PaintClientTests.pressKey(context, InputConstants.KEY_O, InputConstants.KEYCODE_O, 0);
             check(brushOpacity(context) == 2, "Expected a low (50%) brush opacity");
 
             selectBasicColor(context, palettePos, RED_INDEX);
@@ -166,7 +181,7 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
             // Build a solid black-concrete backdrop directly behind the (transparent-background) editor,
             // then snapshot the palette + painted canvas and diff against the golden.
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 1000");
             server.runCommand("fill -4 110 -3 4 110 8 minecraft:black_concrete"); // floor to stand on
             server.runCommand("fill -16 111 5 16 141 5 minecraft:black_concrete"); // backdrop wall
@@ -175,7 +190,7 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
                 if (!client.gui.hud.isHidden()) client.gui.hud.toggle();
             });
             context.waitTicks(40);
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
             context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(GOLDEN)
                     .withAlgorithm(SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD))
                     .save());
@@ -183,29 +198,42 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
             // Sign flow: sign, cancel back out, sign again, type a title, then finalize (closes the screen).
             pressButton(context, "buttonSign");
             check(gettingSigned(context), "Expected the sign button to enter signing mode");
+            check(textInputActive(context), "Expected signing to start SDL text input");
             // Signing overlay: the prompt text must actually render over the box
             // (regression: color-0 text became invisible with the 1.21.6 GUI rework).
             context.waitTicks(2);
             assertSigningTextRendered(context.takeScreenshot("canvas_signing_live"), signingBoxFramebufferRect(context));
             pressButton(context, "buttonCancel");
             check(!gettingSigned(context), "Expected cancel to leave signing mode");
+            check(!textInputActive(context), "Expected cancel to stop SDL text input");
             pressButton(context, "buttonSign");
+            // Another screen closing back to the editor runs init again, which must keep signing's cursor and typing
+            GuiCanvasEdit editor = context.computeOnClient(client -> (GuiCanvasEdit) client.gui.screen());
+            context.setScreen(() -> new ChatScreen("", false));
+            context.setScreen(() -> editor);
+            check(gettingSigned(context) && textInputActive(context) && context.computeOnClient(client -> SDLMouse.SDL_CursorVisible()),
+                    "Expected signing to keep SDL text input and the cursor when the editor is shown again");
             PaintClientTests.typeChars(context, TITLE);
             check(TITLE.equals(canvasTitle(context)), "Expected typed characters to build the title");
             pressButton(context, "buttonFinalize");
             context.waitForScreen(null);
+            check(!textInputActive(context), "Expected closing the editor to stop SDL text input");
 
             check(pollServer(context, singleplayer, player -> isSavedSignedCanvas(player, centerBlend)),
                     "Expected the painted, signed canvas to be saved to the held stack on the server");
         }
     }
 
+    private static boolean textInputActive(ClientGameTestContext context) {
+        return context.computeOnClient(client -> SDLKeyboard.SDL_TextInputActive(client.getWindow().handle()));
+    }
+
     private static void paintStroke(ClientGameTestContext context, double[] geom) {
         double y = cellY(geom, 2);
-        PaintClientTests.mouseDown(context, cellX(geom, 2), y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-        PaintClientTests.mouseDragTo(context, cellX(geom, 3), y, GLFW.GLFW_MOUSE_BUTTON_LEFT, geom[2], 0);
-        PaintClientTests.mouseDragTo(context, cellX(geom, 4), y, GLFW.GLFW_MOUSE_BUTTON_LEFT, geom[2], 0);
-        PaintClientTests.mouseUp(context, cellX(geom, 4), y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        PaintClientTests.mouseDown(context, cellX(geom, 2), y, InputConstants.MOUSE_BUTTON_LEFT);
+        PaintClientTests.mouseDragTo(context, cellX(geom, 3), y, InputConstants.MOUSE_BUTTON_LEFT, geom[2], 0);
+        PaintClientTests.mouseDragTo(context, cellX(geom, 4), y, InputConstants.MOUSE_BUTTON_LEFT, geom[2], 0);
+        PaintClientTests.mouseUp(context, cellX(geom, 4), y, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static double cellX(double[] geom, int col) {
@@ -223,19 +251,19 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
     private static void selectBasicColor(ClientGameTestContext context, double[] palettePos, int index) {
         PaintClientTests.clickAt(context,
                 palettePos[0] + BasePalette.BASIC_COLOR_CENTERS[index].x,
-                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[index].y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[index].y, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     /**
      * Paints one continuous brush stroke through the given canvas cells (one drag segment per step).
      */
     private static void paintBand(ClientGameTestContext context, double[] geom, int[][] cells) {
-        PaintClientTests.mouseDown(context, cellX(geom, cells[0][0]), cellY(geom, cells[0][1]), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        PaintClientTests.mouseDown(context, cellX(geom, cells[0][0]), cellY(geom, cells[0][1]), InputConstants.MOUSE_BUTTON_LEFT);
         for (int i = 1; i < cells.length; i++) {
-            PaintClientTests.mouseDragTo(context, cellX(geom, cells[i][0]), cellY(geom, cells[i][1]), GLFW.GLFW_MOUSE_BUTTON_LEFT, geom[2], 0);
+            PaintClientTests.mouseDragTo(context, cellX(geom, cells[i][0]), cellY(geom, cells[i][1]), InputConstants.MOUSE_BUTTON_LEFT, geom[2], 0);
         }
         int last = cells.length - 1;
-        PaintClientTests.mouseUp(context, cellX(geom, cells[last][0]), cellY(geom, cells[last][1]), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        PaintClientTests.mouseUp(context, cellX(geom, cells[last][0]), cellY(geom, cells[last][1]), InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static int[][] diagonalBand() {
@@ -323,7 +351,7 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
     private static void pressButton(ClientGameTestContext context, String fieldName) {
         context.runOnClient(client -> {
             Button button = PaintClientTests.readField(client.gui.screen(), GuiCanvasEdit.class, fieldName);
-            button.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
+            button.onPress(new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
         });
         context.waitTick();
     }

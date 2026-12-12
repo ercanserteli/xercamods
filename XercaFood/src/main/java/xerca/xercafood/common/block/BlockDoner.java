@@ -122,7 +122,7 @@ public class BlockDoner extends Block implements EntityBlock {
         ItemEntity donerEntity = new ItemEntity(world, pos.getX() + 0.5f + boost.x * 6, pos.getY() + 0.5f, pos.getZ() + 0.5f + boost.x * 6, new ItemStack(xerca.xercafood.common.item.Items.DONER_SLICE));
         donerEntity.setDefaultPickUpDelay();
         donerEntity.push(boost.x, 0, boost.z);
-        donerEntity.hurtMarked = true;
+        donerEntity.syncVelocity = true;
         world.addFreshEntity(donerEntity);
     }
 

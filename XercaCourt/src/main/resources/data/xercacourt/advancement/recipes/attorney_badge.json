@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercacourt:attorney_badge"
+        "recipes": "xercacourt:attorney_badge"
       }
     }
   },

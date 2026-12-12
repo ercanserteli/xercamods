@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.client.CloudStatus;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.player.ChatVisiblity;
 
@@ -28,6 +29,7 @@ public final class OmniChestClientTest implements FabricClientGameTest {
     // SSIM >= this to pass. 1.0 is identical; rendering the same static scene twice sits very close to 1.0.
     private static final double SSIM_THRESHOLD = 0.98;
     private static final String GOLDEN = "omni_chest_world_hand_hotbar";
+    private static final BlockPos CHEST_POS = new BlockPos(0, -60, 0);
     // Region covering the single filled hotbar slot (854x480 framebuffer, GUI scale 2).
     private static final int HOTBAR_X = 250;
     private static final int HOTBAR_Y = 442;
@@ -53,21 +55,21 @@ public final class OmniChestClientTest implements FabricClientGameTest {
 
         // Consistent settings (default) give a superflat, fixed-seed world with daylight/weather/mob cycles off.
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule sendCommandFeedback false");
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:send_command_feedback false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 6000");
             server.runCommand("gamemode creative @a");
-            server.runCommand("setblock 0 -60 0 xercaomnichest:omni_chest");
+            server.runCommand("setblock %d %d %d xercaomnichest:omni_chest".formatted(CHEST_POS.getX(), CHEST_POS.getY(), CHEST_POS.getZ()));
             server.runCommand("item replace entity @a hotbar.0 with xercaomnichest:omni_chest");
             // x y z yaw pitch — stand on the superflat ground facing north, looking down at the chest.
             server.runCommand("tp @a 0.5 -60 3 180 25");
 
             // Let the equip animation finish and the held-item name label above the hotbar fade out.
             context.waitTicks(100);
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(GOLDEN)
                     .withAlgorithm(SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD))
@@ -75,6 +77,7 @@ public final class OmniChestClientTest implements FabricClientGameTest {
                     .disableCounterPrefix());
 
             assertHotbarMatchesGolden();
+            assertChestShowsCrumbling(context);
         }
     }
 
@@ -91,6 +94,23 @@ public final class OmniChestClientTest implements FabricClientGameTest {
         if (!SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD).matchesEqualSize(livePixels, goldenPixels, HOTBAR_WIDTH, HOTBAR_HEIGHT)) {
             throw new AssertionError("Hotbar region (" + HOTBAR_X + "," + HOTBAR_Y + " " + HOTBAR_WIDTH + "x"
                     + HOTBAR_HEIGHT + ") does not match golden '" + GOLDEN + "'");
+        }
+    }
+
+    private static void assertChestShowsCrumbling(ClientGameTestContext context) {
+        BufferedImage intact = readImage(Path.of("screenshots", GOLDEN + "_live.png"));
+        context.runOnClient(client -> Objects.requireNonNull(client.level).destroyBlockProgress(0, CHEST_POS, 9));
+        context.waitTick();
+        BufferedImage cracked = readImage(context.takeScreenshot("omni_chest_crumbling"));
+        // Crop the placed chest so the unchanged background cannot hide a missing overlay.
+        int width = 116;
+        int height = 125;
+        int x = intact.getWidth() / 2 - width / 2;
+        int y = 161;
+        int[] intactPixels = intact.getRGB(x, y, width, height, null, 0, width);
+        int[] crackedPixels = cracked.getRGB(x, y, width, height, null, 0, width);
+        if (SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD).matchesEqualSize(intactPixels, crackedPixels, width, height)) {
+            throw new AssertionError("Chest with block breaking progress matched the intact chest");
         }
     }
 

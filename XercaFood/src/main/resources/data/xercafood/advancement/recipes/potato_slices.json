@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:potato_slices"
+        "recipes": "xercafood:potato_slices"
       }
     }
   },

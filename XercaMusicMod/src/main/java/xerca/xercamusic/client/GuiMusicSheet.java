@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -1117,7 +1118,14 @@ public class GuiMusicSheet extends Screen {
     public void tick() {
         super.tick();
         ++this.tickCount;
-        setTextInputFocused(helpOn ? helpSearchFocused : gettingSigned && !isSigned);
+        updateTextInputFocus();
+    }
+
+    // SDL only sends typed characters while text input is on, so input events update it rather than wait for a tick
+    private void updateTextInputFocus() {
+        if (minecraft.gui.screen() == this) {
+            setTextInputFocused(helpOn ? helpSearchFocused : gettingSigned && !isSigned);
+        }
     }
 
     private void setTextInputFocused(boolean focused) {
@@ -2374,7 +2382,9 @@ public class GuiMusicSheet extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        return inputHandler.handleMouseClicked(event.x(), event.y(), event.button());
+        boolean handled = inputHandler.handleMouseClicked(event.x(), event.y(), event.button());
+        updateTextInputFocus();
+        return handled;
     }
 
     void pushUndo() {
@@ -2509,12 +2519,14 @@ public class GuiMusicSheet extends Screen {
 
     @Override
     public boolean keyReleased(KeyEvent event) {
-        return inputHandler.handleKeyReleased(event.key(), event.scancode(), event.modifiers());
+        return inputHandler.handleKeyReleased(event.key(), event.keycode(), event.modifiers());
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return inputHandler.handleKeyPressed(event.key(), event.scancode(), event.modifiers());
+        boolean handled = inputHandler.handleKeyPressed(event.key(), event.keycode(), event.modifiers());
+        updateTextInputFocus();
+        return handled;
     }
 
     @Override
@@ -2831,7 +2843,7 @@ public class GuiMusicSheet extends Screen {
 
     // Presses an edit box control without the vanilla click sound, which would play on every edit.
     private static void pressSilently(AbstractWidget widget, MouseButtonEvent event, boolean isDoubleClick) {
-        if (widget.isActive() && event.button() == 0) {
+        if (widget.isActive() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             widget.onClick(event, isDoubleClick);
         }
     }
@@ -3163,7 +3175,7 @@ public class GuiMusicSheet extends Screen {
             double mouseX = event.x();
             double mouseY = event.y();
             if (this.active && this.visible) {
-                if (event.button() == 2) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
                     close();
                 }
 
@@ -3339,7 +3351,7 @@ public class GuiMusicSheet extends Screen {
             double mouseX = event.x();
             double mouseY = event.y();
             if (this.active && this.visible) {
-                if (event.button() == 2) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
                     close();
                 }
 
@@ -3471,7 +3483,7 @@ public class GuiMusicSheet extends Screen {
             if (!active || !visible) {
                 return false;
             }
-            if (event.button() == 2) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
                 close();
             }
             for (AbstractWidget widget : children) {
@@ -3734,7 +3746,7 @@ public class GuiMusicSheet extends Screen {
             if (!active || !visible) {
                 return false;
             }
-            if (event.button() == 2) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
                 close();
             }
             for (AbstractWidget widget : children) {

@@ -35,10 +35,10 @@ public final class CarvedCrimsonClientTest implements FabricClientGameTest {
 
         // Consistent settings (default) give a superflat, fixed-seed world with daylight/weather/mob cycles off.
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 18000"); // midnight: dark faces, glowing emissive carvings
             // A wall large enough to fill the whole viewport from the camera position below.
             server.runCommand("fill -8 92 0 8 108 0 xercablocks:carved_crimson_1");
@@ -55,7 +55,7 @@ public final class CarvedCrimsonClientTest implements FabricClientGameTest {
 
             // Let the client receive the block changes and rebuild the chunk mesh.
             context.waitTicks(40);
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             // The live (glowing) frame must match the glowing golden...
             context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(GOLDEN)

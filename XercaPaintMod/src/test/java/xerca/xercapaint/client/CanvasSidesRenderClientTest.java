@@ -80,7 +80,7 @@ public final class CanvasSidesRenderClientTest implements FabricClientGameTest {
             TestServerContext server = singleplayer.getServer();
             server.runCommand("gamemode spectator @a"); // free-floating camera that neither falls nor takes damage
             server.runCommand("effect give @a minecraft:night_vision infinite 1 true");
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 6000");
             server.runCommand("weather clear 1000000");
             server.runCommand("fill -16 84 6 16 120 6 minecraft:stone");
@@ -111,7 +111,7 @@ public final class CanvasSidesRenderClientTest implements FabricClientGameTest {
         context.waitTicks(5);
         spawnCanvas(singleplayer, item, canvasId, customSides);
         context.waitTicks(40);
-        singleplayer.getClientLevel().waitForChunksRender();
+        singleplayer.getConnection().waitForChunksRender();
         context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(golden)
                 .withAlgorithm(SsimComparisonAlgorithm.withThreshold(EQUALS_THRESHOLD))
                 .save());

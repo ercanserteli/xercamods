@@ -1,7 +1,7 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.item.IItemInstrument;
 
 import java.util.ArrayList;
@@ -11,22 +11,22 @@ import java.util.List;
 record NoteKey(String gui, int semitone, ControlBinding defaultBinding) implements Bindable {
     static final int OCTAVE = 12;
     // Keys hold their place on the keyboard whatever the layout, so these rows are the same physical keys everywhere
-    private static final int[] NUMBER_ROW = {GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_4, GLFW.GLFW_KEY_5,
-            GLFW.GLFW_KEY_6, GLFW.GLFW_KEY_7, GLFW.GLFW_KEY_8, GLFW.GLFW_KEY_9, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_EQUAL};
-    private static final int[] LETTER_ROW = {GLFW.GLFW_KEY_Q, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_E, GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_T,
-            GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_U, GLFW.GLFW_KEY_I, GLFW.GLFW_KEY_O, GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_RIGHT_BRACKET};
+    private static final int[] NUMBER_ROW = {InputConstants.KEY_1, InputConstants.KEY_2, InputConstants.KEY_3, InputConstants.KEY_4, InputConstants.KEY_5,
+            InputConstants.KEY_6, InputConstants.KEY_7, InputConstants.KEY_8, InputConstants.KEY_9, InputConstants.KEY_0, InputConstants.KEY_MINUS, InputConstants.KEY_EQUALS};
+    private static final int[] LETTER_ROW = {InputConstants.KEY_Q, InputConstants.KEY_W, InputConstants.KEY_E, InputConstants.KEY_R, InputConstants.KEY_T,
+            InputConstants.KEY_Y, InputConstants.KEY_U, InputConstants.KEY_I, InputConstants.KEY_O, InputConstants.KEY_P, InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET};
     // The sheet types one octave on the letter row
     static final List<NoteKey> SHEET = octaves("sheet", new int[][]{LETTER_ROW}, 0, OCTAVE);
     // The instrument plays four octaves: the number row, the letter row, then both again with Shift; keys for its other four start unbound
-    static final List<NoteKey> INSTRUMENT = octaves("instrument", new int[][]{NUMBER_ROW, LETTER_ROW}, GLFW.GLFW_MOD_SHIFT, IItemInstrument.TOTAL_NOTES);
+    static final List<NoteKey> INSTRUMENT = octaves("instrument", new int[][]{NUMBER_ROW, LETTER_ROW}, InputConstants.MOD_SHIFT, IItemInstrument.TOTAL_NOTES);
 
     private static List<NoteKey> octaves(String gui, int[][] rows, int upperModifiers, int count) {
         List<NoteKey> keys = new ArrayList<>();
         int[] modifiers = upperModifiers == 0 ? new int[]{0} : new int[]{0, upperModifiers};
         for (int modifier : modifiers) {
             for (int[] row : rows) {
-                for (int keyCode : row) {
-                    keys.add(new NoteKey(gui, keys.size(), ControlBinding.key(keyCode, modifier)));
+                for (int scanCode : row) {
+                    keys.add(new NoteKey(gui, keys.size(), ControlBinding.key(scanCode, modifier)));
                 }
             }
         }
@@ -42,9 +42,9 @@ record NoteKey(String gui, int semitone, ControlBinding defaultBinding) implemen
     }
 
     // The semitone of the first of the keys bound to the key with exactly these modifiers, or -1 if none is
-    static int find(List<NoteKey> keys, int keyCode, int scanCode, int modifiers) {
+    static int find(List<NoteKey> keys, int scanCode, int keyCode, int modifiers) {
         for (NoteKey key : keys) {
-            if (key.matchesKey(keyCode, scanCode, modifiers)) {
+            if (key.matchesKey(scanCode, keyCode, modifiers)) {
                 return key.semitone;
             }
         }

@@ -107,7 +107,7 @@ final class MusicControlsScreen extends Screen {
         Bindable control = selected;
         if (control != null) {
             if (control.isDrag()) {
-                if (event.button() < MusicControl.DRAG_BUTTONS) {
+                if (MusicControl.isDragButton(event.button())) {
                     bind(control, ControlBinding.mouse(event.button(), ControlBinding.heldModifiers()));
                 }
                 return true;

@@ -103,7 +103,7 @@ public class RenderGrabHook extends EntityRenderer<EntityGrabHook, GrabHookRende
         }
 
         poseStack.pushPose();
-        poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, chainDx / length, chainDy / length, chainDz / length));
+        poseStack.rotate(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, chainDx / length, chainDy / length, chainDz / length));
         collector.submitCustomGeometry(poseStack, RENDER_TYPE, (pose, consumer) -> {
             hookVertex(consumer, pose, -HOOK_HALF_WIDTH, HOOK_BOTTOM, 0.0F, light, 0.0F, 1.0F);
             hookVertex(consumer, pose, HOOK_HALF_WIDTH, HOOK_BOTTOM, 0.0F, light, 1.0F, 1.0F);
@@ -138,8 +138,8 @@ public class RenderGrabHook extends EntityRenderer<EntityGrabHook, GrabHookRende
         float nz = -dz / length;
         poseStack.pushPose();
         poseStack.translate(dx, dy, dz);
-        poseStack.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, nx, ny, nz));
-        poseStack.mulPose(Axis.YP.rotationDegrees(45.0F));
+        poseStack.rotate(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, nx, ny, nz));
+        poseStack.rotateDegrees(Axis.YP, 45.0F);
         collector.submitCustomGeometry(poseStack, CHAIN_RENDER_TYPE, (pose, consumer) -> {
             int fullSegments = Mth.floor(length / CHAIN_SEGMENT_LENGTH);
             float partialSegment = length - fullSegments * CHAIN_SEGMENT_LENGTH;
@@ -200,8 +200,8 @@ public class RenderGrabHook extends EntityRenderer<EntityGrabHook, GrabHookRende
     }
 
     @Override
-    public boolean shouldRender(EntityGrabHook entity, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
-        if (super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ)) {
+    public boolean shouldRender(EntityGrabHook entity, Frustum frustum, double cameraX, double cameraY, double cameraZ, float partialTick) {
+        if (super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ, partialTick)) {
             return true;
         }
 

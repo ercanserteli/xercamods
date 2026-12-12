@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.TextInputManager;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -9,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
@@ -27,7 +29,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLKeyboard;
 import xerca.xercamusic.common.*;
 import xerca.xercamusic.common.block.Blocks;
 import xerca.xercamusic.common.item.IItemInstrument;
@@ -137,7 +139,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
 
     private static void press(Minecraft client, String buttonField) {
         Button button = readField(client.gui.screen(), GuiMusicSheet.class, buttonField);
-        button.onPress(new MouseButtonInfo(0, 0));
+        button.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
 
     private static byte bps(GuiMusicSheet sheet) {
@@ -230,7 +232,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         context.runOnClient(client -> press(client, "bpmUp"));
         context.getInput().releaseShift();
         String stretched = context.computeOnClient(client -> stretchState(sheet(client)));
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         String undone = context.computeOnClient(client -> stretchState(sheet(client)));
 
         context.runOnClient(client -> {
@@ -261,28 +263,28 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         context.waitTick();
         context.runOnClient(client -> press(client, "bpmUp"));
         context.getInput().releaseShift();
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
-        pressKey(context, GLFW.GLFW_KEY_Y, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Y, 0, InputConstants.MOD_CONTROL);
         String redone = context.computeOnClient(client -> stretchState(sheet(client)));
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         String undoneAgain = context.computeOnClient(client -> stretchState(sheet(client)));
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SHIFT);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL | InputConstants.MOD_SHIFT);
         String shiftRedone = context.computeOnClient(client -> stretchState(sheet(client)));
 
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
-        pressKey(context, GLFW.GLFW_KEY_DELETE, 0, 0);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_DELETE, 0, 0);
         String afterEdit = context.computeOnClient(client -> notesAndTempo(sheet(client)));
-        pressKey(context, GLFW.GLFW_KEY_Y, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Y, 0, InputConstants.MOD_CONTROL);
         String afterStaleRedo = context.computeOnClient(client -> notesAndTempo(sheet(client)));
 
         context.getInput().holdShift();
         context.waitTick();
         context.runOnClient(client -> press(client, "bpmUp"));
         context.getInput().releaseShift();
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         context.runOnClient(client -> press(client, "bpmUp"));
         String afterTempo = context.computeOnClient(client -> notesAndTempo(sheet(client)));
-        pressKey(context, GLFW.GLFW_KEY_Y, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Y, 0, InputConstants.MOD_CONTROL);
         String afterTempoRedo = context.computeOnClient(client -> notesAndTempo(sheet(client)));
         closeScreen(context);
         check("64@8x4 m8-16 bps 16".equals(redone), "Expected Ctrl+Y to redo the stretch and its tempo, got " + redone);
@@ -322,8 +324,8 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.updateLength();
             GuiMusicSheet.NoteEditBox box = GuiMusicSheet.requireWidget(sheet.noteEditBox, "noteEditBox");
             box.appear(10, 10, event);
-            box.buttonLengthUp.onPress(new MouseButtonInfo(0, 0));
-            box.buttonExit.onPress(new MouseButtonInfo(0, 0));
+            box.buttonLengthUp.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            box.buttonExit.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             return (int) sheet.lengthBeats;
         });
         closeScreen(context);
@@ -339,10 +341,10 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             GuiMusicSheet.MarkerEditBox box = GuiMusicSheet.requireWidget(sheet.markerEditBox, "markerEditBox");
             box.appear(sheet.width - 1, sheet.height - 1, created);
             boolean fits = box.getX() + box.getWidth() <= sheet.width && box.getY() + box.getHeight() <= sheet.height;
-            box.buttonDelete.onPress(new MouseButtonInfo(0, 0));
+            box.buttonDelete.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             return fits + " " + sheet.volumeMarkers.size();
         });
-        pressKey(context, GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL);
         int restored = context.computeOnClient(client -> sheet(client).volumeMarkers.size());
         closeScreen(context);
         check("true 0".equals(placement), "Expected the marker box to fit on screen and Del to remove the marker, got " + placement);
@@ -357,7 +359,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.volumeMarkers.add(marker(4, 8));
             sheet.updateLength();
         });
-        pressKey(context, GLFW.GLFW_KEY_A, 0, GLFW.GLFW_MOD_CONTROL);
+        pressKey(context, InputConstants.KEY_A, 0, InputConstants.MOD_CONTROL);
         String selection = context.computeOnClient(client -> sheet(client).editCursor + "-" + sheet(client).editCursorEnd);
         closeScreen(context);
         check("0-7".equals(selection), "Expected select all to reach the marker after the last note, got " + selection);
@@ -375,11 +377,11 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         buf.getBytes(0, bytes);
         String encoded = Base64.getEncoder().encodeToString(bytes);
         context.runOnClient(client -> {
-            GLFW.glfwSetClipboardString(client.getWindow().handle(), encoded);
+            client.keyboardHandler.setClipboard(encoded);
             sheet(client).editCursor = 20000;
             sheet(client).editCursorEnd = 20000;
         });
-        pressKey(context, GLFW.GLFW_KEY_V, 0, GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SHIFT);
+        pressKey(context, InputConstants.KEY_V, 0, InputConstants.MOD_CONTROL | InputConstants.MOD_SHIFT);
         String notes = context.computeOnClient(client -> describe(sheet(client).notes));
         closeScreen(context);
         check(notes.isEmpty(), "Expected a paste ending past the sheet's last beat to be refused, got " + notes);
@@ -397,7 +399,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.editCursorEnd = 3;
             sheet.rectSelection = false;
         });
-        pressKey(context, GLFW.GLFW_KEY_DELETE, 0, 0);
+        pressKey(context, InputConstants.KEY_DELETE, 0, 0);
         String notes = context.computeOnClient(client -> describe(sheet(client).notes));
         closeScreen(context);
         check("60@2x1 60@3x1".equals(notes), "Expected the cut note's tail to land where the cut began, got " + notes);
@@ -407,7 +409,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         openSheet(context, new ItemStack(Items.MUSIC_SHEET), 2);
         context.runOnClient(client -> sheet(client).recording = true);
         pressNoteKey(context, 0, 0);
-        pressKey(context, GLFW.GLFW_KEY_S, 0, 0);
+        pressKey(context, InputConstants.KEY_S, 0, 0);
         releaseNoteKey(context, 0, 0);
         String held = context.computeOnClient(client -> {
             boolean[] states = readField(client.gui.screen(), GuiMusicSheet.class, "buttonPushStates");
@@ -433,9 +435,9 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             int y = sheet.noteToPixelY(64) + 1;
             return new int[]{sheet.noteToPixelX(10 - sheet.sliderPosition) + 2, sheet.noteToPixelX(14 - sheet.sliderPosition) + 2, y};
         });
-        mouseDown(context, cells[0], cells[2], 0);
-        mouseDragTo(context, cells[1], cells[2], 0, cells[1] - cells[0], 0);
-        mouseUp(context, cells[1], cells[2], 0);
+        mouseDown(context, cells[0], cells[2], InputConstants.MOUSE_BUTTON_LEFT);
+        mouseDragTo(context, cells[1], cells[2], InputConstants.MOUSE_BUTTON_LEFT, cells[1] - cells[0], 0);
+        mouseUp(context, cells[1], cells[2], InputConstants.MOUSE_BUTTON_LEFT);
         String state = context.computeOnClient(client -> describe(sheet(client).notes) + " tick " + sheet(client).tickCount);
         closeScreen(context);
         check(state.startsWith("64@10x1 "), "Expected a drag released while the editor still ignores drags to keep the note, got " + state);
@@ -449,7 +451,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.noteTitle = "   ";
             sheet.updateButtons();
         });
-        pressKey(context, GLFW.GLFW_KEY_ENTER, 0, 0);
+        pressKey(context, InputConstants.KEY_RETURN, 0, 0);
         boolean signed = context.computeOnClient(client -> !(client.gui.screen() instanceof GuiMusicSheet sheet) || sheet.isSigned);
         context.runOnClient(client -> {
             if (client.gui.screen() instanceof GuiMusicSheet sheet) {
@@ -461,18 +463,31 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
     }
 
     private static boolean textInputEnabled(ClientGameTestContext context) {
-        return context.computeOnClient(client -> readField(client.textInputManager(), TextInputManager.class, "textInputEnabled"));
+        return context.computeOnClient(MusicFixesClientTest::textInputEnabled);
+    }
+
+    private static boolean textInputEnabled(Minecraft client) {
+        return readField(client.textInputManager(), TextInputManager.class, "textInputEnabled");
+    }
+
+    // Read in the same client task as the click, since SDL drops characters typed before text input starts
+    private static boolean textInputEnabledOnClick(ClientGameTestContext context, int x, int y) {
+        return context.computeOnClient(client -> {
+            MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            sheet(client).mouseClicked(event, false);
+            sheet(client).mouseReleased(event);
+            return textInputEnabled(client);
+        });
     }
 
     private static void assertTitleAndHelpSearchTakeTextInput(ClientGameTestContext context) {
         openSheet(context, new ItemStack(Items.MUSIC_SHEET), 2);
         boolean composing = textInputEnabled(context);
-        context.runOnClient(client -> {
-            sheet(client).gettingSigned = true;
-            sheet(client).updateButtons();
+        int[] sign = context.computeOnClient(client -> {
+            Button button = readField(sheet(client), GuiMusicSheet.class, "buttonSign");
+            return new int[]{button.getX() + 5, button.getY() + 5};
         });
-        context.waitTick();
-        boolean signing = textInputEnabled(context);
+        boolean signing = textInputEnabledOnClick(context, sign[0], sign[1]);
         boolean preeditTaken = context.computeOnClient(client -> sheet(client).preeditUpdated(new PreeditEvent("ka", 2, List.of("ka"), 0)));
         // A drawn frame places the composition overlay at the title cursor
         context.waitTick();
@@ -491,9 +506,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         int[] search = context.computeOnClient(client -> new int[]{
                 readField(sheet(client), GuiMusicSheet.class, "helpSearchX"),
                 readField(sheet(client), GuiMusicSheet.class, "helpSearchY")});
-        clickAt(context, search[0] + 5, search[1] + 5, 0);
-        context.waitTick();
-        boolean searching = textInputEnabled(context);
+        boolean searching = textInputEnabledOnClick(context, search[0] + 5, search[1] + 5);
         closeScreen(context);
         boolean closed = textInputEnabled(context);
 
@@ -533,7 +546,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.changeZoom(GuiMusicSheet.MAX_ZOOM_LEVEL);
             return new int[]{sheet.noteImageLeftX + GuiMusicSheet.NOTE_REGION_RIGHT, sheet.noteImageY + GuiMusicSheet.NOTE_REGION_TOP + 72};
         });
-        clickAt(context, click[0], click[1], 0);
+        clickAt(context, click[0], click[1], InputConstants.MOUSE_BUTTON_LEFT);
         String state = context.computeOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             return describe(sheet.notes) + " last drawn " + (sheet.sliderPosition + sheet.beatsInScreen() - 1);
@@ -557,7 +570,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             positions.add((byte) 3);
             positions.add((byte) 4);
         });
-        pressKey(context, GLFW.GLFW_KEY_ENTER, 0, 0);
+        pressKey(context, InputConstants.KEY_RETURN, 0, 0);
         byte[] positions = context.computeOnClient(client -> source.getEffectivePositions());
         closeScreen(context);
         check(positions != null && positions.length == 2 && positions[0] < positions[1],
@@ -618,7 +631,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         String result = context.computeOnClient(client -> {
             NoteSound sound = new NoteSound(SoundEvents.NOTE_BLOCK_HARP.value(), SoundSource.PLAYERS, 0, 0, 0, 0.0f, 4.0f, 10);
             // The engine resolves a sound before it reads its pitch
-            sound.resolve(client.getSoundManager());
+            sound.getOrResolve(client.getSoundManager());
             try {
                 SoundEngine engine = readField(client.getSoundManager(), SoundManager.class, "soundEngine");
                 Method calculatePitch = SoundEngine.class.getDeclaredMethod("calculatePitch", SoundInstance.class);
@@ -723,8 +736,8 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         context.setScreen(() -> new GuiInstrument(Minecraft.getInstance().player, (IItemInstrument) Items.GUITAR, Component.literal("test"), null));
         context.waitForScreen(GuiInstrument.class);
         context.waitTicks(2);
-        int scanCode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_1));
-        pressKey(context, GLFW.GLFW_KEY_1, scanCode, 0);
+        int keyCode = context.computeOnClient(client -> SDLKeyboard.SDL_GetKeyFromScancode(InputConstants.KEY_1, (short) 0, false));
+        pressKey(context, InputConstants.KEY_1, keyCode, 0);
         List<Integer> heldByKey = instrumentNotes(context);
         check(heldByKey.size() == 1, "Expected the number row key to hold one note, held " + heldByKey);
         int[] keyPos = context.computeOnClient(client -> {
@@ -738,12 +751,12 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
                 throw new AssertionError(e);
             }
         });
-        clickAt(context, keyPos[0], keyPos[1], 0);
+        clickAt(context, keyPos[0], keyPos[1], InputConstants.MOUSE_BUTTON_LEFT);
         List<Integer> afterClick = instrumentNotes(context);
-        releaseKey(context, GLFW.GLFW_KEY_1, scanCode, 0);
+        releaseKey(context, InputConstants.KEY_1, keyCode, 0);
         List<Integer> afterRelease = instrumentNotes(context);
 
-        pressKey(context, GLFW.GLFW_KEY_1, scanCode, 0);
+        pressKey(context, InputConstants.KEY_1, keyCode, 0);
         GuiInstrument gui = context.computeOnClient(client -> (GuiInstrument) client.gui.screen());
         closeScreen(context);
         boolean[] statesAfterClose = context.computeOnClient(client -> readField(gui, GuiInstrument.class, "buttonPushStates"));
@@ -785,7 +798,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             sheet.rectSelectNoteTop = 61;
             sheet.rectSelectNoteBottom = 59;
         });
-        pressKey(context, GLFW.GLFW_KEY_DELETE, 0, 0);
+        pressKey(context, InputConstants.KEY_DELETE, 0, 0);
         String notes = context.computeOnClient(client -> describe(sheet(client).notes));
         closeScreen(context);
         check("64@2x1 64@5x1".equals(notes), "Expected deleting a one-beat rectangle to remove only its pitches without shifting the rest, got " + notes);
@@ -860,7 +873,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             }
             float end = MusicClientTests.<Float>readField(slide, AbstractSoundInstance.class, "pitch");
             NoteSound low = new NoteSound(SoundEvents.NOTE_BLOCK_HARP.value(), SoundSource.PLAYERS, 0, 0, 0, 0.0f, 1.0f / 16, 10);
-            low.resolve(client.getSoundManager());
+            low.getOrResolve(client.getSoundManager());
             try {
                 SoundEngine engine = readField(client.getSoundManager(), SoundManager.class, "soundEngine");
                 Method calculatePitch = SoundEngine.class.getDeclaredMethod("calculatePitch", SoundInstance.class);
@@ -892,8 +905,8 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         context.setScreen(() -> new GuiInstrument(Minecraft.getInstance().player, (IItemInstrument) Items.GUITAR, Component.literal("test"), null));
         context.waitForScreen(GuiInstrument.class);
         context.waitTicks(2);
-        int scanCode = context.computeOnClient(client -> GLFW.glfwGetKeyScancode(GLFW.GLFW_KEY_1));
-        pressKey(context, GLFW.GLFW_KEY_1, scanCode, 0);
+        int keyCode = context.computeOnClient(client -> SDLKeyboard.SDL_GetKeyFromScancode(InputConstants.KEY_1, (short) 0, false));
+        pressKey(context, InputConstants.KEY_1, keyCode, 0);
         List<Integer> heldByKey = instrumentNotes(context);
         check(heldByKey.size() == 1, "Expected the number row key to hold one note, held " + heldByKey);
         context.runOnClient(client -> {
@@ -909,7 +922,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             }
         });
         List<Integer> afterMidi = instrumentNotes(context);
-        releaseKey(context, GLFW.GLFW_KEY_1, scanCode, 0);
+        releaseKey(context, InputConstants.KEY_1, keyCode, 0);
         List<Integer> afterRelease = instrumentNotes(context);
         closeScreen(context);
         check(afterMidi.equals(heldByKey), "Expected a MIDI key letting go not to cut a note the keyboard still holds, held " + afterMidi);

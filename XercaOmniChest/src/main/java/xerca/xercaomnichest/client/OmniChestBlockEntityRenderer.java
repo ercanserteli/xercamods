@@ -51,14 +51,18 @@ public final class OmniChestBlockEntityRenderer implements BlockEntityRenderer<B
     public void submit(OmniChestRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.5F, 0.5F);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-state.angle));
+        poseStack.rotateDegrees(Axis.YP, -state.angle);
         poseStack.translate(-0.5F, -0.5F, -0.5F);
 
         float openness = 1.0F - state.open;
         openness = 1.0F - openness * openness * openness;
 
         collector.submitModel(model, openness, poseStack, state.lightCoords, OverlayTexture.NO_OVERLAY, -1,
-                SPRITE, sprites, 0, state.breakProgress);
+                SPRITE, sprites, 0);
+        if (state.breakProgress != null) {
+            collector.order(1).submitCrumblingOverlay(model, openness, poseStack, SPRITE.renderType(model.renderType()),
+                    state.lightCoords, OverlayTexture.NO_OVERLAY, -1, state.breakProgress);
+        }
         poseStack.popPose();
     }
 

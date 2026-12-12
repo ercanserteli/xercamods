@@ -315,7 +315,7 @@ public class EntityGrabHook extends Entity {
             if (distance.length() > 2.0D) {
                 Vec3 pullVelocity = distance.normalize().scale(this.speed);
                 this.caughtEntity.setDeltaMovement(pullVelocity);
-                this.caughtEntity.hurtMarked = true;
+                this.caughtEntity.syncVelocity = true;
                 this.caughtEntity.needsSync = true;
             } else {
                 discardHook();
@@ -335,7 +335,7 @@ public class EntityGrabHook extends Entity {
             angler.setDeltaMovement(distance.normalize().scale(this.speed));
             angler.noPhysics = true;
             angler.needsSync = true;
-            angler.hurtMarked = true;
+            angler.syncVelocity = true;
         } else {
             discardHook();
         }

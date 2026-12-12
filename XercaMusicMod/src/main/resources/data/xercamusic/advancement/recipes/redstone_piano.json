@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercamusic:redstone_piano"
+        "recipes": "xercamusic:redstone_piano"
       }
     }
   },

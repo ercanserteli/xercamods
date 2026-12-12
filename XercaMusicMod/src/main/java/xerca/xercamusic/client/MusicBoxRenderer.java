@@ -87,7 +87,7 @@ public class MusicBoxRenderer implements BlockEntityRenderer<TileEntityMusicBox,
         if (!state.instrument.isEmpty()) {
             poseStack.pushPose();
             poseStack.translate(0.5f, 0.5f, 0.5f);
-            poseStack.mulPose(Axis.YP.rotationDegrees(-state.front.toYRot()));
+            poseStack.rotateDegrees(Axis.YP, -state.front.toYRot());
             poseStack.translate(0.0f, 0.0f, 0.5f + SPRITE_FACE_OFFSET);
             // Flatten the inventory icon onto the front panel
             poseStack.scale(SPRITE_SCALE, SPRITE_SCALE, SPRITE_DEPTH_SCALE);

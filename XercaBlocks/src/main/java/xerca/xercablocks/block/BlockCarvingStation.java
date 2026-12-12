@@ -1,6 +1,5 @@
 package xerca.xercablocks.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -25,7 +24,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import xerca.xercablocks.menu.CarvingStationMenu;
 
 public class BlockCarvingStation extends HorizontalDirectionalBlock {
-    public static final MapCodec<BlockCarvingStation> CODEC = simpleCodec(BlockCarvingStation::new);
     private static final Component CONTAINER_NAME = Component.translatable("container.xercablocks.carving_station");
 
     public BlockCarvingStation(Properties properties) {
@@ -36,11 +34,6 @@ public class BlockCarvingStation extends HorizontalDirectionalBlock {
                 .sound(SoundType.WOOD)
                 .strength(2.0F, 3.0F));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
-    }
-
-    @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return CODEC;
     }
 
     @Override

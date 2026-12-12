@@ -1,5 +1,6 @@
 package xerca.xercapaint.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.sdl.SDLMouse;
 import xerca.xercapaint.CanvasSides;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.PaletteUtil;
@@ -30,8 +32,6 @@ import xerca.xercapaint.packets.EaselLeftPacket;
 import xerca.xercapaint.packets.PaletteUpdatePacket;
 
 import java.util.*;
-
-import static org.lwjgl.glfw.GLFW.*;
 
 @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 public class GuiCanvasEdit extends BasePalette {
@@ -184,8 +184,13 @@ public class GuiCanvasEdit extends BasePalette {
 
         Window window = minecraft.getWindow();
 
-        // Hide mouse cursor
-        glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+        // A resize or a screen closing back to the editor runs init again, so signing keeps its cursor and typing
+        if (gettingSigned) {
+            SDLMouse.SDL_ShowCursor();
+            minecraft.onTextInputFocusChange(this, true);
+        } else {
+            SDLMouse.SDL_HideCursor();
+        }
 
         int x = window.getGuiScaledWidth() - 120;
         int y = window.getGuiScaledHeight() - 30;
@@ -195,7 +200,8 @@ public class GuiCanvasEdit extends BasePalette {
                 resetPositions();
                 updateButtons();
 
-                glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                SDLMouse.SDL_ShowCursor();
+                minecraft.onTextInputFocusChange(this, true);
             }
         }).bounds(x, y, 98, 20).build());
         this.buttonFinalize = this.addRenderableWidget(Button.builder(Component.translatable("canvas.finalizeButton"), button -> {
@@ -211,7 +217,8 @@ public class GuiCanvasEdit extends BasePalette {
                 gettingSigned = false;
                 updateButtons();
 
-                glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+                SDLMouse.SDL_HideCursor();
+                minecraft.onTextInputFocusChange(this, false);
             }
         }).bounds((int) canvasX - 100, 130, 98, 20).build());
 
@@ -332,7 +339,7 @@ public class GuiCanvasEdit extends BasePalette {
 
     private void paintAt(int mouseX, int mouseY, int mouseButton) {
         touchedCanvas = true;
-        boolean erase = mouseButton == GLFW_MOUSE_BUTTON_RIGHT;
+        boolean erase = mouseButton == InputConstants.MOUSE_BUTTON_RIGHT;
         PaletteUtil.Color color = erase ? PaletteUtil.Color.WHITE : currentColor;
         float opacity = erase ? 1.0f : BRUSH_OPACITIES[brushOpacitySetting];
         boolean corner = BRUSH_CORNER_ANCHOR[brushSize];
@@ -563,15 +570,14 @@ public class GuiCanvasEdit extends BasePalette {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int keyCode = event.key();
-        int modifiers = event.modifiers();
+        int scanCode = event.key();
         if (this.gettingSigned) {
-            switch (Integer.valueOf(keyCode)) {
-                case Integer k when k == GLFW_KEY_BACKSPACE && !this.canvasTitle.isEmpty() -> {
+            switch (Integer.valueOf(scanCode)) {
+                case Integer k when k == InputConstants.KEY_BACKSPACE && !this.canvasTitle.isEmpty() -> {
                     this.canvasTitle = this.canvasTitle.substring(0, this.canvasTitle.length() - 1);
                     this.updateButtons();
                 }
-                case Integer k when k == GLFW_KEY_ENTER && !this.canvasTitle.isEmpty() -> {
+                case Integer k when k == InputConstants.KEY_RETURN && !this.canvasTitle.isEmpty() -> {
                     canvasDirty = true;
                     this.isSigned = true;
                     this.minecraft.gui.setScreen(null);
@@ -582,7 +588,7 @@ public class GuiCanvasEdit extends BasePalette {
             }
             return true;
         } else {
-            if (keyCode == GLFW_KEY_Z && (modifiers & GLFW_MOD_CONTROL) == GLFW_MOD_CONTROL) {
+            if (event.shortcutKey() == InputConstants.KEYCODE_Z && event.hasControlDown()) {
                 if (!undoStack.isEmpty()) {
                     Snapshot snapshot = undoStack.pop();
                     pixels = snapshot.pixels();
@@ -594,7 +600,7 @@ public class GuiCanvasEdit extends BasePalette {
                 }
                 return true;
             } else {
-                if (keyCode == GLFW_KEY_O) {
+                if (event.shortcutKey() == InputConstants.KEYCODE_O) {
                     brushOpacitySetting += 1;
                     if (brushOpacitySetting >= BRUSH_LEVEL_COUNT) {
                         brushOpacitySetting = 0;
@@ -864,6 +870,9 @@ public class GuiCanvasEdit extends BasePalette {
 
     @Override
     public void removed() {
+        // SDL cursor visibility is global, so it must be restored for the screens that follow
+        SDLMouse.SDL_ShowCursor();
+        minecraft.onTextInputFocusChange(this, false);
         updateCanvas(true);
     }
 

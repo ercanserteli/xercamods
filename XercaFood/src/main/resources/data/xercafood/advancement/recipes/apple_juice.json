@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:apple_juice"
+        "recipes": "xercafood:apple_juice"
       }
     }
   },

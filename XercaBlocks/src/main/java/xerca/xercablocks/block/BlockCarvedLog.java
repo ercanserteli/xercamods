@@ -1,6 +1,5 @@
 package xerca.xercablocks.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -12,8 +11,6 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 
 public class BlockCarvedLog extends HorizontalDirectionalBlock {
-    public static final MapCodec<BlockCarvedLog> CODEC = simpleCodec(BlockCarvedLog::new);
-
     public BlockCarvedLog(Properties properties) {
         super(properties
                 .sound(SoundType.WOOD)
@@ -22,11 +19,6 @@ public class BlockCarvedLog extends HorizontalDirectionalBlock {
                 .instrument(NoteBlockInstrument.BASS)
                 .strength(2.0F));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
-    }
-
-    @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return CODEC;
     }
 
     @Override

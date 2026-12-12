@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:chicken_burger"
+        "recipes": "xercafood:chicken_burger"
       }
     }
   },

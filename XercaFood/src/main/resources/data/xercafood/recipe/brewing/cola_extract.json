@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "minecraft:potion",
+    "potion_contents": {
+      "potions": "minecraft:water"
+    }
+  },
+  "reagent": {
+    "item": "xercafood:cola_powder"
+  },
+  "output": {
+    "id": "xercafood:cola_extract"
+  }
+}

@@ -123,6 +123,11 @@ publishing {
 
 loom {
     runs {
+        // The 26.3 launcher profile passes this; without it the Windows client can crash natively while loading
+        client {
+            vmArg "-XX:StackShadowPages=32"
+        }
+
         // This adds a new gradle task that runs the datagen API: "gradlew runDatagenClient"
         datagenClient {
             inherit client

@@ -12,8 +12,8 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.level.ItemLike;
-import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProvider;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import org.jspecify.annotations.Nullable;
 import xerca.xercafood.common.Mod;
 import xerca.xercafood.common.block.BlockPizza;
@@ -64,13 +64,13 @@ public final class Items {
     public static final ItemTeapot HOT_TEAPOT_6 = new ItemTeapot(Blocks.BLOCK_TEAPOT, 6, true);
     public static final ItemTeapot HOT_TEAPOT_7 = new ItemTeapot(Blocks.BLOCK_TEAPOT, 7, true);
     public static final ItemEmptyTeapot TEAPOT = new ItemEmptyTeapot(properties("teapot"));
-    public static final Item TEA_SEEDS = new BlockItem(Blocks.BLOCK_TEA_PLANT, properties("tea_seeds"));
-    public static final Item TEA_DRIED = new ItemTea(properties("tea_dried"));
-    public static final Item TEA_LEAF = new ItemTea(properties("tea_leaf"));
+    public static final Item TEA_SEEDS = new BlockItem(Blocks.BLOCK_TEA_PLANT, compostableProperties("tea_seeds", ContextIntProviders.COMPOSTABLE_LOW));
+    public static final Item TEA_DRIED = new ItemTea(compostableProperties("tea_dried", ContextIntProviders.COMPOSTABLE_MEDIUM));
+    public static final Item TEA_LEAF = new ItemTea(compostableProperties("tea_leaf", ContextIntProviders.COMPOSTABLE_MEDIUM));
     public static final ItemGoldenCupcake GOLDEN_CUPCAKE = new ItemGoldenCupcake();
     public static final ItemTomato TOMATO = new ItemTomato();
-    public static final Item TOMATO_SEEDS = new BlockItem(Blocks.BLOCK_TOMATO_PLANT, properties("tomato_seeds"));
-    public static final Item RICE_SEEDS = new BlockItem(Blocks.BLOCK_RICE_PLANT, properties("rice_seeds"));
+    public static final Item TOMATO_SEEDS = new BlockItem(Blocks.BLOCK_TOMATO_PLANT, compostableProperties("tomato_seeds", ContextIntProviders.COMPOSTABLE_LOW));
+    public static final Item RICE_SEEDS = new BlockItem(Blocks.BLOCK_RICE_PLANT, compostableProperties("rice_seeds", ContextIntProviders.COMPOSTABLE_LOW));
     public static final Item VAT = new BlockItem(Blocks.VAT, blockProperties("vat"));
     public static final Item CHEESE_WHEEL = new BlockItem(Blocks.CHEESE_WHEEL, blockProperties("cheese_wheel"));
     public static final Item APPLE_CUPCAKE = makeFoodItem("apple_cupcake", Foods.APPLE_CUPCAKE);
@@ -273,6 +273,10 @@ public final class Items {
         return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, Mod.id(name)));
     }
 
+    static Item.Properties compostableProperties(String name, ResourceKey<ContextIntProvider> layers) {
+        return properties(name).compostable(layers);
+    }
+
     private static Item.Properties blockProperties(String name) {
         return properties(name).useBlockDescriptionPrefix();
     }
@@ -309,19 +313,6 @@ public final class Items {
 
     private static void registerItem(String name, Item item) {
         Registry.register(BuiltInRegistries.ITEM, Mod.id(name), item);
-    }
-
-    static void registerCompostable(float chance, ItemLike itemIn) {
-        ComposterBlock.COMPOSTABLES.put(itemIn.asItem(), chance);
-    }
-
-    public static void registerCompostables() {
-        registerCompostable(0.3f, TEA_SEEDS);
-        registerCompostable(0.3f, TOMATO_SEEDS);
-        registerCompostable(0.3f, RICE_SEEDS);
-        registerCompostable(0.65f, TOMATO);
-        registerCompostable(0.65f, TEA_DRIED);
-        registerCompostable(0.65f, TEA_LEAF);
     }
 
     public static void registerRecipes() {

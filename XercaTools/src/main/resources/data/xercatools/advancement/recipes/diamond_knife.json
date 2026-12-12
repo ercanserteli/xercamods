@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercatools:diamond_knife"
+        "recipes": "xercatools:diamond_knife"
       }
     }
   },

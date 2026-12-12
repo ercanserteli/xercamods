@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -19,7 +20,6 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.MusicManager;
 import xerca.xercamusic.common.NoteEvent;
 import xerca.xercamusic.common.block.BlockMusicBox;
@@ -81,12 +81,12 @@ public final class MusicRegressionClientTest implements FabricClientGameTest {
 
         // Drag left past the start beat, then back right past it, while Shift auto-repeats like a held key does, last right before release.
         context.getInput().holdShift();
-        mouseDown(context, beatX(grid, 10), startY, 1);
-        mouseDragTo(context, beatX(grid, 5), endY, 1, -15, 30);
-        pressKey(context, GLFW.GLFW_KEY_LEFT_SHIFT, 0, GLFW.GLFW_MOD_SHIFT);
-        mouseDragTo(context, beatX(grid, 15), endY, 1, 30, 0);
-        pressKey(context, GLFW.GLFW_KEY_LEFT_SHIFT, 0, GLFW.GLFW_MOD_SHIFT);
-        mouseUp(context, beatX(grid, 15), endY, 1);
+        mouseDown(context, beatX(grid, 10), startY, InputConstants.MOUSE_BUTTON_RIGHT);
+        mouseDragTo(context, beatX(grid, 5), endY, InputConstants.MOUSE_BUTTON_RIGHT, -15, 30);
+        pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
+        mouseDragTo(context, beatX(grid, 15), endY, InputConstants.MOUSE_BUTTON_RIGHT, 30, 0);
+        pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
+        mouseUp(context, beatX(grid, 15), endY, InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
 
         String selection = context.computeOnClient(client -> {
@@ -123,7 +123,7 @@ public final class MusicRegressionClientTest implements FabricClientGameTest {
             sheet.rectSelectNoteBottom = 60;
             sheet.rectSelectNoteTop = 60;
         });
-        pressKey(context, GLFW.GLFW_KEY_DELETE, 0, 0);
+        pressKey(context, InputConstants.KEY_DELETE, 0, 0);
         String notes = context.computeOnClient(client -> describe(((GuiMusicSheet) client.gui.screen()).notes));
         context.setScreen(() -> null);
         // Let the server drop this sheet's save before the next scenario puts a sheet in hand.
@@ -187,7 +187,7 @@ public final class MusicRegressionClientTest implements FabricClientGameTest {
         context.waitTick();
         context.runOnClient(client -> {
             Button up = readField(client.gui.screen(), GuiMusicSheet.class, "bpmUp");
-            up.onPress(new MouseButtonInfo(0, 0));
+            up.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
         });
         context.getInput().releaseShift();
         String edited = context.computeOnClient(client -> describe(((GuiMusicSheet) client.gui.screen()).notes));

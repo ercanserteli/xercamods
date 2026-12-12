@@ -1,6 +1,5 @@
 package xerca.xercablocks.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -24,7 +23,6 @@ import java.util.EnumMap;
 import java.util.Objects;
 
 public class BlockRope extends PipeBlock {
-    public static final MapCodec<BlockRope> CODEC = simpleCodec(BlockRope::new);
     private static final EnumMap<Direction, VoxelShape> CENTER_PROBES = new EnumMap<>(Direction.class);
 
     static {
@@ -41,7 +39,7 @@ public class BlockRope extends PipeBlock {
 
     public BlockRope(Properties properties) {
         // PipeBlock's constructor takes the full width in pixels since 1.21.5 (was an apothem in block units).
-        super(4.0F, properties.mapColor(MapColor.WOOL).noOcclusion().sound(SoundType.WOOL).pushReaction(PushReaction.NORMAL));
+        super(4.0F, properties.mapColor(MapColor.WOOL).noOcclusion().sound(SoundType.WOOL).pushReaction(PushReaction.PUSH_PULL));
         registerDefaultState(stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(EAST, false)
@@ -49,11 +47,6 @@ public class BlockRope extends PipeBlock {
                 .setValue(WEST, false)
                 .setValue(UP, false)
                 .setValue(DOWN, false));
-    }
-
-    @Override
-    protected MapCodec<? extends PipeBlock> codec() {
-        return CODEC;
     }
 
     @Override

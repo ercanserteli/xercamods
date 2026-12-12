@@ -28,11 +28,11 @@ sealed interface Bindable permits MusicControl, NoteKey {
             return true;
         }
         int value = binding.key().getValue();
-        return isDrag() ? binding.isMouse() && value >= 0 && value < MusicControl.DRAG_BUTTONS : !binding.isMouse();
+        return isDrag() ? binding.isMouse() && MusicControl.isDragButton(value) : !binding.isMouse();
     }
 
-    default boolean matchesKey(int keyCode, int scanCode, int modifiers) {
-        return !isDrag() && binding().matchesKey(keyCode, scanCode, modifiers);
+    default boolean matchesKey(int scanCode, int keyCode, int modifiers) {
+        return !isDrag() && binding().matchesKey(scanCode, keyCode, modifiers);
     }
 
     static List<Bindable> all() {

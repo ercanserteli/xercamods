@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smelting_pizza_chicken_fish_fish"
+        "recipes": "xercafood:smelting_pizza_chicken_fish_fish"
       }
     }
   },

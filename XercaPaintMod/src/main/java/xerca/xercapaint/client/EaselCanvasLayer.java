@@ -23,30 +23,30 @@ public class EaselCanvasLayer extends RenderLayer<EaselRenderState, EaselModel> 
             switch (itemCanvas.getCanvasType()) {
                 case SMALL -> {
                     poseStack.scale(1.5F, 1.5f, 1.5f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
+                    poseStack.rotateDegrees(Axis.YP, 180.0F);
+                    poseStack.rotateDegrees(Axis.ZP, 180.0F);
+                    poseStack.rotateDegrees(Axis.XP, -15.0F);
                     poseStack.translate(-0.5, -1.17, -0.5);
                 }
                 case LARGE -> {
                     poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
+                    poseStack.rotateDegrees(Axis.YP, 180.0F);
+                    poseStack.rotateDegrees(Axis.ZP, 180.0F);
+                    poseStack.rotateDegrees(Axis.XP, -15.0F);
                     poseStack.translate(-0.45, -1.015, -0.5);
                 }
                 case LONG -> {
                     poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
+                    poseStack.rotateDegrees(Axis.YP, 180.0F);
+                    poseStack.rotateDegrees(Axis.ZP, 180.0F);
+                    poseStack.rotateDegrees(Axis.XP, -15.0F);
                     poseStack.translate(-0.45, -0.915, -0.5);
                 }
                 case TALL -> {
                     poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
+                    poseStack.rotateDegrees(Axis.YP, 180.0F);
+                    poseStack.rotateDegrees(Axis.ZP, 180.0F);
+                    poseStack.rotateDegrees(Axis.XP, -15.0F);
                     poseStack.translate(-0.595, -1.015, -0.5);
                 }
             }

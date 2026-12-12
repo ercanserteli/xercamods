@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smoking_pizza_fish_meat"
+        "recipes": "xercafood:smoking_pizza_fish_meat"
       }
     }
   },

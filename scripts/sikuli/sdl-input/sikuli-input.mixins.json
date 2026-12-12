@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "xercamods.sikuli.mixin",
+  "client": [
+    "CursorGrabMixin",
+    "KeyStateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

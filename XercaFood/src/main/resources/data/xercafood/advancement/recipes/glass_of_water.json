@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:glass_of_water"
+        "recipes": "xercafood:glass_of_water"
       }
     }
   },

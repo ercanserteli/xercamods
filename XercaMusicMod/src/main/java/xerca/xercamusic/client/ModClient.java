@@ -3,6 +3,7 @@ package xerca.xercamusic.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
@@ -92,7 +93,7 @@ public class ModClient implements ClientModInitializer {
     public static @Nullable NoteSound playNoteInRange(SoundEvent event, double x, double y, double z, SoundSource category, float volume, float pitch, int lengthTicks) {
         Minecraft minecraft = Minecraft.getInstance();
         NoteSound sound = new NoteSound(event, category, (float) x, (float) y, (float) z, volume, pitch, lengthTicks);
-        sound.resolve(minecraft.getSoundManager());
+        sound.getOrResolve(minecraft.getSoundManager());
         float range = Math.max(volume, 1.0f) * sound.getSound().getAttenuationDistance();
         if (minecraft.gameRenderer.mainCamera().position().distanceToSqr(x, y, z) > range * range) {
             return null;
@@ -122,6 +123,7 @@ public class ModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientTickEvents.END_CLIENT_TICK.register(MidiHandler::warmUp);
         EntityRenderers.register(Entities.MUSIC_SPIRIT, new RenderNothingFactory());
         BlockEntityRenderers.register(BlockEntities.MUSIC_BOX, MusicBoxRenderer::new);
 

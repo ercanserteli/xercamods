@@ -55,11 +55,11 @@ public final class CarvedCrimsonInventoryClientTest implements FabricClientGameT
 
         // Consistent settings (default) give a superflat, fixed-seed world with daylight/weather/mob cycles off.
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             TestServerContext server = singleplayer.getServer();
-            server.runCommand("gamerule sendCommandFeedback false");
-            server.runCommand("gamerule doDaylightCycle false");
+            server.runCommand("gamerule minecraft:send_command_feedback false");
+            server.runCommand("gamerule minecraft:advance_time false");
             server.runCommand("time set 6000");
             server.runCommand("gamemode creative @a");
             server.runCommand("setblock 0 -60 0 xercablocks:carved_crimson_1");
@@ -71,7 +71,7 @@ public final class CarvedCrimsonInventoryClientTest implements FabricClientGameT
 
             // Let the equip animation finish and the held-item name label above the hotbar fade out.
             context.waitTicks(100);
-            singleplayer.getClientLevel().waitForChunksRender();
+            singleplayer.getConnection().waitForChunksRender();
 
             context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(GOLDEN)
                     .withAlgorithm(SsimComparisonAlgorithm.withThreshold(SSIM_THRESHOLD))

@@ -18,7 +18,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix3x2fStack;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.block.BlockInstrument;
 import xerca.xercamusic.common.item.IItemInstrument;
@@ -85,7 +84,6 @@ public class GuiInstrument extends Screen {
     private int guiBaseX = 45;
     private int guiBaseY = 80;
     private int octaveButtonX;
-    private int previousLockKeyMods;
     // Set while the controls screen is shown over this GUI, which stays open beneath it
     private boolean controlsOpen;
 
@@ -251,7 +249,7 @@ public class GuiInstrument extends Screen {
     // A shortened name and the less familiar Ctrl and Alt markers are spelled out on hover
     @Nullable Component keyTooltip(ControlBinding binding) {
         boolean shortened = keyLabel(binding).contains(ELLIPSIS);
-        return shortened || (binding.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT)) != 0 ? binding.displayName(false) : null;
+        return shortened || (binding.modifiers() & (InputConstants.MOD_CONTROL | InputConstants.MOD_ALT)) != 0 ? binding.displayName(false) : null;
     }
 
     // The key's name, cut to its first letter over an ellipsis when wider than a key, then a marker for each modifier
@@ -264,13 +262,13 @@ public class GuiInstrument extends Screen {
         } else {
             lines.add(name);
         }
-        if ((binding.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) {
+        if ((binding.modifiers() & InputConstants.MOD_SHIFT) != 0) {
             lines.add(SHIFT_MARKER);
         }
-        if ((binding.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+        if ((binding.modifiers() & InputConstants.MOD_CONTROL) != 0) {
             lines.add(CTRL_MARKER);
         }
-        if ((binding.modifiers() & GLFW.GLFW_MOD_ALT) != 0) {
+        if ((binding.modifiers() & InputConstants.MOD_ALT) != 0) {
             lines.add(ALT_MARKER);
         }
         return lines;
@@ -444,27 +442,27 @@ public class GuiInstrument extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int keyCode = event.key();
-        int scanCode = event.scancode();
+        int scanCode = event.key();
+        int keyCode = event.keycode();
         setFocused(null);
         super.keyPressed(event);
 
         // A key bound to an octave control changes the octave rather than playing a note
-        if (MusicControl.INSTRUMENT_OCTAVE_DOWN.matchesKey(keyCode, scanCode, event.modifiers())) {
+        if (MusicControl.INSTRUMENT_OCTAVE_DOWN.matchesKey(scanCode, keyCode, event.modifiers())) {
             decreaseOctave();
             return true;
         }
-        if (MusicControl.INSTRUMENT_OCTAVE_UP.matchesKey(keyCode, scanCode, event.modifiers())) {
+        if (MusicControl.INSTRUMENT_OCTAVE_UP.matchesKey(scanCode, keyCode, event.modifiers())) {
             increaseOctave();
             return true;
         }
 
         // Caps Lock toggles Shift, so holding Shift with it on plays the keys bound without it
-        int modifiers = event.modifiers();
-        if ((modifiers & GLFW.GLFW_MOD_CAPS_LOCK) != 0) {
-            modifiers ^= GLFW.GLFW_MOD_SHIFT;
+        int modifiers = ControlBinding.normalizeModifiers(event.modifiers());
+        if ((event.modifiers() & InputConstants.MOD_CAPS_LOCK) != 0) {
+            modifiers ^= InputConstants.MOD_SHIFT;
         }
-        int semitone = NoteKey.find(NoteKey.INSTRUMENT, keyCode, scanCode, modifiers);
+        int semitone = NoteKey.find(NoteKey.INSTRUMENT, scanCode, keyCode, modifiers);
         InputConstants.Key key = InputConstants.getKey(event);
         if (semitone >= 0 && !heldKeyNotes.containsKey(key)) {
             int noteId = firstKeyboardNoteId() + semitone;
@@ -509,16 +507,9 @@ public class GuiInstrument extends Screen {
         return true;
     }
 
-    // GLFW reports Caps Lock in key modifiers only while lock key mods are on
     @Override
     public void added() {
-        if (controlsOpen) {
-            controlsOpen = false;
-            return;
-        }
-        long window = Minecraft.getInstance().getWindow().handle();
-        previousLockKeyMods = GLFW.glfwGetInputMode(window, GLFW.GLFW_LOCK_KEY_MODS);
-        GLFW.glfwSetInputMode(window, GLFW.GLFW_LOCK_KEY_MODS, GLFW.GLFW_TRUE);
+        controlsOpen = false;
     }
 
     @Override
@@ -526,7 +517,6 @@ public class GuiInstrument extends Screen {
         if (controlsOpen) {
             return;
         }
-        GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_LOCK_KEY_MODS, previousLockKeyMods);
         midiHandler.closeDevices();
         // Keys still held when the screen closes never get their release, so their notes end here
         stopAllSounds();

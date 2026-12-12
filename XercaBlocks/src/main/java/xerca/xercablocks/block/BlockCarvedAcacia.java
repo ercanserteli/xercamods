@@ -1,6 +1,5 @@
 package xerca.xercablocks.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -10,8 +9,6 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 
 public class BlockCarvedAcacia extends BlockCarvedLog {
-    public static final MapCodec<BlockCarvedAcacia> CODEC = simpleCodec(BlockCarvedAcacia::new);
-
     public BlockCarvedAcacia(Properties properties) {
         super(properties
                 .mapColor(MapColor.WOOD)
@@ -20,11 +17,6 @@ public class BlockCarvedAcacia extends BlockCarvedLog {
                 .sound(SoundType.WOOD)
                 .strength(2.0F)
                 .noOcclusion());
-    }
-
-    @Override
-    protected MapCodec<? extends BlockCarvedLog> codec() {
-        return CODEC;
     }
 
     // Grate-like behavior (copper grate): cull faces between same blocks and let light through.

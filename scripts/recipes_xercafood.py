@@ -300,7 +300,14 @@ for r in cooking_recipes:
     smoker_recipe.cooking_time = int(smoker_recipe.cooking_time * 0.5)
     smoker_recipes.append(smoker_recipe)
 
-all_recipes = [r for l in [shaped_recipes, shapeless_recipes, cooking_recipes, special_recipes, campfire_recipes, smoker_recipes] for r in l]
+brewing_recipes = [
+    BrewingRecipe({"item": "minecraft:potion", "potion_contents": {"potions": "minecraft:water"}},
+                  {"item": "xercafood:cola_powder"}, "xercafood:cola_extract"),
+]
+
+all_recipes = [r for l in
+               [shaped_recipes, shapeless_recipes, cooking_recipes, special_recipes, campfire_recipes, smoker_recipes,
+                brewing_recipes] for r in l]
 
 
 # generate_recipe_code_from_files("xercafood")

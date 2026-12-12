@@ -42,6 +42,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @SuppressWarnings("unused")
@@ -77,44 +78,14 @@ public final class OmniChestGameTests {
         return new BlockHitResult(Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false);
     }
 
-    private static InteractionResult invokeUseWithoutItem(GameTestHelper helper, BlockPos pos, Player player) {
+    private static InteractionResult useWithoutItem(GameTestHelper helper, BlockPos pos, Player player) {
         BlockState state = helper.getLevel().getBlockState(pos);
-        try {
-            java.lang.reflect.Method method = net.minecraft.world.level.block.state.BlockBehaviour.class.getDeclaredMethod(
-                    "useWithoutItem",
-                    BlockState.class,
-                    net.minecraft.world.level.Level.class,
-                    BlockPos.class,
-                    Player.class,
-                    BlockHitResult.class
-            );
-            method.setAccessible(true);
-            return (InteractionResult) method.invoke(state.getBlock(), state, helper.getLevel(), pos, player, hitTopOf(pos));
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke Omni Chest useWithoutItem: " + e.getMessage()));
-            return InteractionResult.FAIL;
-        }
+        return state.useWithoutItem(helper.getLevel(), player, hitTopOf(pos));
     }
 
-    private static InteractionResult invokeUseItemOn(GameTestHelper helper, BlockPos pos, Player player, ItemStack stack) {
+    private static InteractionResult useItemOn(GameTestHelper helper, BlockPos pos, Player player, ItemStack stack) {
         BlockState state = helper.getLevel().getBlockState(pos);
-        try {
-            java.lang.reflect.Method method = net.minecraft.world.level.block.state.BlockBehaviour.class.getDeclaredMethod(
-                    "useItemOn",
-                    ItemStack.class,
-                    BlockState.class,
-                    net.minecraft.world.level.Level.class,
-                    BlockPos.class,
-                    Player.class,
-                    InteractionHand.class,
-                    BlockHitResult.class
-            );
-            method.setAccessible(true);
-            return (InteractionResult) method.invoke(state.getBlock(), stack, state, helper.getLevel(), pos, player, InteractionHand.MAIN_HAND, hitTopOf(pos));
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke Omni Chest useItemOn: " + e.getMessage()));
-            return InteractionResult.FAIL;
-        }
+        return state.useItemOn(stack, helper.getLevel(), player, InteractionHand.MAIN_HAND, hitTopOf(pos));
     }
 
     @GameTest
@@ -205,7 +176,7 @@ public final class OmniChestGameTests {
 
     @GameTest
     public void omniChestLegacySavedDataFileMigratesToNamespacedStorage(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
+        MinecraftServer server = Objects.requireNonNull(helper.getLevel().getServer(), "Missing game test server");
         OmniChestSavedData legacy = new OmniChestSavedData();
         legacy.getInventory().setItem(3, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 9));
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
@@ -334,7 +305,7 @@ public final class OmniChestGameTests {
         BlockEntityOmniChest chest = requireOmniChest(helper, pos, "Expected Omni Chest block entity");
         OmniChestInventory inventory = BlockOmniChest.getContainer(helper.getLevel().getServer());
 
-        InteractionResult result = invokeUseItemOn(helper, pos, player, ItemStack.EMPTY);
+        InteractionResult result = useItemOn(helper, pos, player, ItemStack.EMPTY);
 
         assertTrue(helper, result == InteractionResult.SUCCESS, "Expected item interaction to open the Omni Chest");
         assertTrue(helper, inventory.testPlayerChest(player, chest), "Expected Omni Chest interaction to track the player's active chest");
@@ -351,7 +322,7 @@ public final class OmniChestGameTests {
         BlockEntityOmniChest chest = requireOmniChest(helper, pos, "Expected Omni Chest block entity");
         OmniChestInventory inventory = BlockOmniChest.getContainer(helper.getLevel().getServer());
 
-        InteractionResult result = invokeUseWithoutItem(helper, pos, player);
+        InteractionResult result = useWithoutItem(helper, pos, player);
 
         assertTrue(helper, result == InteractionResult.PASS, "Expected blocked Omni Chest to refuse menu opening");
         helper.assertFalse(inventory.testPlayerChest(player, chest), net.minecraft.network.chat.Component.literal("Expected blocked Omni Chest not to register an active chest for the player"));

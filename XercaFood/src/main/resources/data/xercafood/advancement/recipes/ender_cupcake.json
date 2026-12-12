@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:ender_cupcake"
+        "recipes": "xercafood:ender_cupcake"
       }
     }
   },

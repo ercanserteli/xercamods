@@ -27,6 +27,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -159,7 +160,7 @@ public class ItemScythe extends Item {
             return false;
         }
 
-        player.swing(player.getUsedItemHand(), true);
+        player.swing(player.getUsedItemHand(), SwingAnimation.DEFAULT, true);
         EntityHitResult entityHitResult = findLivingEntityHit(player, level, 5.0D);
         if (entityHitResult == null || !(entityHitResult.getEntity() instanceof LivingEntity target)) {
             return false;

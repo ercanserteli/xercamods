@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercaomnichest:omni_chest"
+        "recipes": "xercaomnichest:omni_chest"
       }
     }
   },

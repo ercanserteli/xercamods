@@ -214,240 +214,109 @@ def testCrafting(mc, win, mcLoc):
     getItem(win, "crafting_table")
     getItem(win, "stick", 64)
     getItem(win, "stick", 64)
-    getItem(win, "paper", 8)
-    getItem(win, "glass_pane", 8)
+    getItem(win, "paper", 7)
+    getItem(win, "glass_pane", 6)
     getItem(win, "oak_planks", 3)
-    getItem(win, "brush", 1)
-    
+    getItem(win, "brush")
+
     dye_colors = [
-        'black',
-        'red',
-        'green',
-        'brown',
-        'blue',
-        'purple',
-        'cyan',
-        'light_gray',
-        'gray',
-        'pink',
-        'lime',
-        'yellow',
-        'light_blue',
-        'magenta',
-        'orange',
-        'white'
+        'black', 'red', 'green', 'brown', 'blue', 'purple', 'cyan', 'light_gray',
+        'gray', 'pink', 'lime', 'yellow', 'light_blue', 'magenta', 'orange', 'white'
     ]
-    for c in dye_colors:
-        getItem(win, "{}_dye".format(c))
+    for color in dye_colors:
+        getItem(win, "{}_dye".format(color))
 
     popup("Place and use the crafting table.")
     testAssert(exists("1689507699969.png"))
-    stick = win.find("1689507809001.png")
 
-    # Easel
-    win.click(stick)
-    win.rightClick(mcLoc.offset(365, 150))
-    win.rightClick(mcLoc.offset(365, 185))
-    win.rightClick(mcLoc.offset(330, 225))
-    win.rightClick(mcLoc.offset(400, 225))
-    win.click(stick)
-    easel = win.exists("1689510546908.png")
-    testAssert(easel)
+    grid = [mcLoc.offset(330 + col * 36, 150 + row * 36) for row in range(3) for col in range(3)]
+    hotbar = [mcLoc.offset(288 + col * 36, 396) for col in range(9)]
+    dyeSlots = hotbar[7:] + [mcLoc.offset(288 + col * 36, 280 + row * 36) for row in range(2) for col in range(9)]
+    stock = [mcLoc.offset(288 + col * 36, 352) for col in range(9)]
+    output = mcLoc.offset(520, 190)
+    outputRegion = win.getScreen().newRegion(mcLoc.offset(448, 140), 130, 100)
 
-    win.doubleClick(stick)
-    win.click(stick)
-    win.click(mcLoc.offset(200, 150))
+    def move(source, target):
+        win.click(source)
+        win.click(target)
 
-    # Canvas
-    win.click("1689507973422.png")
-    win.click(mcLoc.offset(370, 188))
-    
-    win.click(stick)
-    win.click(mcLoc.offset(330, 150))
-    
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(365, 150))
-    
-    win.rightClick(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(400, 150))
-    
-    win.rightClick(mcLoc.offset(400, 150))
-    win.click(mcLoc.offset(400, 180))
-    
-    win.rightClick(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(400, 230))
-    
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(330, 180))
-    
-    win.rightClick(mcLoc.offset(330, 180))
-    win.click(mcLoc.offset(330, 225))
-    
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(370, 225))
+    def place(source, slots, count=1):
+        win.click(source)
+        for slot in slots:
+            for _ in range(count):
+                win.rightClick(grid[slot])
+        win.click(source)
 
-    res = exists("1689508961650.png")
-    testAssert(res)
-    
-    keyDown(Key.SHIFT)
-    win.click(res)
-    keyUp(Key.SHIFT)
+    def expectResult(template):
+        win.hover(mcLoc.offset(445, 235))
+        testAssert(outputRegion.exists(template))
 
-    # Long canvas
-    win.click(mcLoc.offset(400, 360))
-    win.click(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(435, 360))
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(200, 150))
-    testAssert(exists("1689509312610.png"))
+    def take(template, target=None):
+        expectResult(template)
+        if target is None:
+            win.click(output, KeyModifier.SHIFT)
+        else:
+            move(output, target)
 
-    # Tall canvas
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(330, 185))
-    win.click(mcLoc.offset(200, 150))
-    testAssert(exists("1689509355171.png"))
+    place(hotbar[1], (1, 4, 6, 8))
+    take("1689510546908.png")
 
-    # Large canvas
-    win.click(mcLoc.offset(470, 360))
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(505, 360))
-    win.click(mcLoc.offset(365, 185))
-    win.click(mcLoc.offset(200, 150))
-    res = exists("1689509454876.png")
-    testAssert(res)
-    keyDown(Key.SHIFT)
-    win.click(res)
-    keyUp(Key.SHIFT)
+    def craftCanvases(sticks, center, count, templates):
+        small, longCanvas, tallCanvas, large = templates
+        place(sticks, (0, 1, 2, 3, 5, 6, 7, 8), count)
+        move(center, grid[4])
+        take(small, stock[0])
+        for slot in stock[1:count]:
+            move(output, slot)
 
-    # Glass 
-    stick = win.find("1689507809001.png")
-    win.click("1781807414027.png")
-    win.click(mcLoc.offset(370, 188))
+        for first, second in ((0, 1), (2, 3)):
+            move(stock[first], grid[0])
+            move(stock[second], grid[1])
+            take(longCanvas, stock[first])
 
-    win.click(stick)
-    win.click(mcLoc.offset(330, 150))
+        move(stock[4], grid[0])
+        move(stock[5], grid[3])
+        take(tallCanvas)
 
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(365, 150))
+        move(stock[0], grid[0])
+        move(stock[2], grid[3])
+        take(large)
 
-    win.rightClick(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(400, 150))
+    craftCanvases(hotbar[1], hotbar[3], 7, (
+        "1689508961650.png", "1689509312610.png", "1689509355171.png", "1689509454876.png"))
+    craftCanvases(hotbar[2], hotbar[4], 6, (
+        "1781807491515.png", "1781807522680.png", "1781807532351.png", "1781807544157.png"))
 
-    win.rightClick(mcLoc.offset(400, 150))
-    win.click(mcLoc.offset(400, 180))
+    palette = hotbar[6]
+    place(hotbar[5], (6, 7, 8))
+    move(hotbar[6], grid[4])
+    take("1781807084040.png", palette)
 
-    win.rightClick(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(400, 230))
+    move(palette, grid[1])
+    move(dyeSlots[0], grid[4])
+    expectResult("1755750517043.png")
+    move(dyeSlots[1], grid[5])
+    move(dyeSlots[2], grid[3])
+    take("1755750690717.png", palette)
 
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(330, 180))
+    for dyes, template in (
+            (dyeSlots[3:11], "1755750751614.png"),
+            (dyeSlots[11:16], "1755750984111.png"),
+    ):
+        move(palette, grid[1])
+        for dye in dyes:
+            win.click(dye, KeyModifier.SHIFT)
+        take(template, palette)
 
-    win.rightClick(mcLoc.offset(330, 180))
-    win.click(mcLoc.offset(330, 225))
-
-    win.rightClick(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(370, 225))
-
-    res = exists("1781807491515.png")
-    testAssert(res)
-
-    keyDown(Key.SHIFT)
-    win.click(res)
-    keyUp(Key.SHIFT)
-
-    # Long glass canvas
-    win.click(mcLoc.offset(400, 360))
-    win.click(mcLoc.offset(330, 150))
-    win.click(mcLoc.offset(435, 360))
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(200, 150))
-    testAssert(exists("1781807522680.png"))
-
-    # Tall glass canvas
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(330, 185))
-    win.click(mcLoc.offset(200, 150))
-    testAssert(exists("1781807532351.png"))
-
-    # Large glass canvas
-    win.click(mcLoc.offset(470, 360))
-    win.click(mcLoc.offset(365, 150))
-    win.click(mcLoc.offset(365, 360))
-    win.click(mcLoc.offset(365, 185))
-    win.click(mcLoc.offset(200, 150))
-    res = exists("1781807544157.png")
-    testAssert(res)
-    keyDown(Key.SHIFT)
-    win.click(res)
-    keyUp(Key.SHIFT)
-
-    # Palette
-    win.click("1689509631514.png")
-    win.drag(mcLoc.offset(330, 230))
-    win.dropAt(mcLoc.offset(400, 230))
-    win.click("1781807050145.png")
-    win.click(mcLoc.offset(365, 195))
-    res = exists("1781807084040.png")
-    testAssert(res)
-    win.click(res)
-    win.click(mcLoc.offset(365, 150))
-    win.click("1689509695985.png")
-    win.click(mcLoc.offset(365, 195))
-    testAssert("1755750517043.png")
-    win.click("1689509770105.png")
-    win.click(mcLoc.offset(400, 195))
-    win.click("1689509804017.png")
-    win.click(mcLoc.offset(330, 195))
-    res = exists("1755750690717.png")
-    testAssert(res)
-
-    # Filling palette
-    win.click(res)
-    win.click(mcLoc.offset(365, 150))
-    keyDown(Key.SHIFT)
-    win.click("1689509949859.png")
-    win.click("1689509975222.png")
-    win.click("1689509980008.png")
-    win.click("1689509986914.png")
-    win.click("1689509993523.png")
-    win.click("1689509998973.png")
-    win.click("1689510004133.png")
-    win.click("1689510008810.png")
-    keyUp(Key.SHIFT)
-    win.click(mcLoc.offset(200, 150))
-    res = exists("1755750751614.png")
-    testAssert(res)
-    win.click(res)
-    win.click(mcLoc.offset(365, 150))
-    keyDown(Key.SHIFT)
-    win.click("1689510013693.png")
-    win.click("1689510020061.png")
-    win.click("1689510025314.png")
-    win.click("1689510031311.png")
-    win.click("1689510037022.png")
-    keyUp(Key.SHIFT)
-    res = exists("1755750984111.png")
-    testAssert(res)
-    keyDown(Key.SHIFT)
-    win.click(res)
-    keyUp(Key.SHIFT)
-
-    # Copying
+    # Copy the signed canvas exported by testDrawOnCanvas.
     win.type("e")
-    wait(0.5)
     win.type("t")
     win.paste("/paintimport test")
     win.type(Key.ENTER)
     rclick(win)
-    win.click("1781808128128.png")
-    win.click(mcLoc.offset(330, 185))
-    win.click("1689522685857.png")
-    win.click(mcLoc.offset(400, 185))
-    win.click(mcLoc.offset(150, 200))
-    testAssert(exists("1772626874669.png"))
-    keyDown(Key.SHIFT)
-    win.click(mcLoc.offset(520, 190))
-    keyUp(Key.SHIFT)
+    move(hotbar[5], grid[3])
+    move(stock[6], grid[5])
+    take("1772626874669.png")
     win.type(Key.ESC)
 
 

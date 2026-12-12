@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercatools:stone_knife"
+        "recipes": "xercatools:stone_knife"
       }
     }
   },

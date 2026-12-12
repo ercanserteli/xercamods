@@ -1,12 +1,12 @@
 package xerca.xercapaint.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercapaint.CanvasSides;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.item.Items;
@@ -103,12 +103,12 @@ public final class CanvasSidesClientTest implements FabricClientGameTest {
     private static void paintLeftSide(ClientGameTestContext context, double[] geom, int row) {
         // The left side band sits one cell to the left of the canvas (col -1).
         PaintClientTests.clickAt(context, geom[0] - geom[2] / 2.0, geom[1] + row * geom[2] + geom[2] / 2.0,
-                GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void paintFrontCell(ClientGameTestContext context, double[] geom, int col, int row) {
         PaintClientTests.clickAt(context, geom[0] + col * geom[2] + geom[2] / 2.0, geom[1] + row * geom[2] + geom[2] / 2.0,
-                GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void clickSidesToggle(ClientGameTestContext context) {
@@ -118,13 +118,13 @@ public final class CanvasSidesClientTest implements FabricClientGameTest {
             return new double[]{x, y};
         });
         // Click the centre of the 8px toggle.
-        PaintClientTests.clickAt(context, toggle[0] + 4, toggle[1] + 4, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        PaintClientTests.clickAt(context, toggle[0] + 4, toggle[1] + 4, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void selectBasicColor(ClientGameTestContext context, double[] palettePos, int index) {
         PaintClientTests.clickAt(context,
                 palettePos[0] + BasePalette.BASIC_COLOR_CENTERS[index].x,
-                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[index].y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                palettePos[1] + BasePalette.BASIC_COLOR_CENTERS[index].y, InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static ItemStack fullPalette() {

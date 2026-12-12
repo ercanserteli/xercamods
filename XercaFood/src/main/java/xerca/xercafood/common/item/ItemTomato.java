@@ -8,12 +8,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import xerca.xercafood.common.Mod;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 import xerca.xercafood.common.entity.EntityTomato;
 
 public class ItemTomato extends Item {
     public ItemTomato() {
-        super(new Item.Properties().setId(Mod.itemKey("tomato")));
+        super(Items.compostableProperties("tomato", ContextIntProviders.COMPOSTABLE_MEDIUM));
     }
 
     /**

@@ -13,7 +13,6 @@ rootProject.name = 'XercaMods'
 
 include 'XercaBlocks'
 include 'XercaCourt'
-include 'XercaCushion'
 include 'XercaFood'
 include 'XercaMusicMod'
 include 'XercaOmniChest'

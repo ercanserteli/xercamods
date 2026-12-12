@@ -42,7 +42,7 @@ public class DonerTileEntityRenderer implements BlockEntityRenderer<BlockEntityD
         poseStack.pushPose();
 
         poseStack.translate(0.5f, 0.f, 0.5f);
-        poseStack.mulPose(Axis.YP.rotationDegrees(2 * state.animationProgress));
+        poseStack.rotateDegrees(Axis.YP, 2 * state.animationProgress);
         poseStack.translate(-0.5f, 0.f, -0.5f);
 
         collector.submitMovingBlock(poseStack, state.movingBlockRenderState, 0);

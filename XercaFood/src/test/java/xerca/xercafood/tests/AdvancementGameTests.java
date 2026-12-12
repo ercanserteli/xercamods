@@ -6,7 +6,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.EntityHitResult;
 import xerca.xercafood.common.item.Items;
 
 import static xerca.xercafood.tests.GameTestHelpers.*;
@@ -66,15 +65,7 @@ public class AdvancementGameTests {
         Zombie zombie = new Zombie(helper.getLevel());
         zombie.setPos(player.getX() + 1, player.getY(), player.getZ());
         helper.getLevel().addFreshEntity(zombie);
-        xerca.xercafood.common.entity.EntityTomato tomato = new xerca.xercafood.common.entity.EntityTomato(helper.getLevel(), player);
-        try {
-            java.lang.reflect.Method onHit = xerca.xercafood.common.entity.EntityTomato.class.getDeclaredMethod("onHit", net.minecraft.world.phys.HitResult.class);
-            onHit.setAccessible(true);
-            onHit.invoke(tomato, new EntityHitResult(zombie));
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke tomato hit logic: " + e.getMessage()));
-            return;
-        }
+        hitWithTomato(player, zombie);
         assertTrue(helper, advancementProgress(player, tomatoShotAdv).isDone(), "Expected tomato projectile hit to unlock tomato-hit advancement");
         helper.succeed();
     }

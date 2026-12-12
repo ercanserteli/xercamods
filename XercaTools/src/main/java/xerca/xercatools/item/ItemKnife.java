@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -87,7 +88,7 @@ public class ItemKnife extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (hand == InteractionHand.OFF_HAND) {
-            player.swing(hand, true);
+            player.swing(hand, SwingAnimation.DEFAULT, true);
             player.getCooldowns().addCooldown(player.getItemInHand(hand), 15);
             return InteractionResult.CONSUME;
         }

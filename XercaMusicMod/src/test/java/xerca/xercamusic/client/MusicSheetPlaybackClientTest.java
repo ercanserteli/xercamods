@@ -1,5 +1,6 @@
 package xerca.xercamusic.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -8,7 +9,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 import xerca.xercamusic.common.NoteEvent;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.Items;
@@ -56,9 +56,9 @@ public final class MusicSheetPlaybackClientTest implements FabricClientGameTest 
             check(!boolField(context, s -> s.previewing), "Expected a second press to stop preview");
 
             // Record toggles on (pre-recording) and off with the X key.
-            pressKey(context, GLFW.GLFW_KEY_X, 0, 0);
+            pressKey(context, InputConstants.KEY_X, 0, 0);
             check(boolField(context, s -> s.preRecording), "Expected the X key to enter pre-recording");
-            pressKey(context, GLFW.GLFW_KEY_X, 0, 0);
+            pressKey(context, InputConstants.KEY_X, 0, 0);
             check(!boolField(context, s -> s.preRecording) && !boolField(context, s -> s.recording),
                     "Expected a second X press to stop recording");
 
@@ -127,7 +127,7 @@ public final class MusicSheetPlaybackClientTest implements FabricClientGameTest 
     private static void pressButton(ClientGameTestContext context, String fieldName) {
         context.runOnClient(client -> {
             Button button = readField(client.gui.screen(), GuiMusicSheet.class, fieldName);
-            button.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
+            button.onPress(new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
         });
         context.waitTick();
     }

@@ -13,9 +13,9 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealSource;
 import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jspecify.annotations.Nullable;
 import xerca.xercafood.common.Mod;
 import xerca.xercafood.common.item.Items;
 
@@ -25,23 +25,16 @@ import static xerca.xercafood.tests.GameTestHelpers.*;
 
 @SuppressWarnings("unused")
 public class BlockGameTests {
-    @Nullable
-    private static BlockState invokePlacementState(GameTestHelper helper, net.minecraft.world.item.Item item, BlockPlaceContext context) {
-        try {
-            java.lang.reflect.Method method = net.minecraft.world.item.BlockItem.class.getDeclaredMethod("getPlacementState", BlockPlaceContext.class);
-            method.setAccessible(true);
-            return (BlockState) method.invoke(item, context);
-        } catch (Exception e) {
-            helper.fail(net.minecraft.network.chat.Component.literal("Failed to invoke teapot placement state: " + e.getMessage()));
-            return null;
-        }
-    }
-
     @GameTest
     public void tomatoPlantDropsTomatoWhenGrown(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         net.minecraft.world.level.block.Block block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(Mod.MOD_ID, "block_tomato_plant"));
         net.minecraft.world.level.block.state.BlockState grownTomato = block.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AGE_3, 3);
+
+        helper.setBlock(pos, block.defaultBlockState());
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+        helper.assertItemEntityPresent(Items.TOMATO_SEEDS, pos, 2.0);
+        helper.assertItemEntityNotPresent(Items.TOMATO, pos, 2.0);
 
         helper.setBlock(pos, grownTomato);
         helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
@@ -325,11 +318,11 @@ public class BlockGameTests {
         for (int i = 0; i < 5; i++) {
             BlockState teaState = level.getBlockState(teaPos);
             BlockState tomatoState = level.getBlockState(tomatoPos);
-            if (tea.isValidBonemealTarget(level, teaPos, teaState)) {
-                tea.performBonemeal(level, level.getRandom(), teaPos, teaState);
+            if (tea.isValidBonemealTarget(level, teaPos, teaState, BonemealSource.INTERACTION)) {
+                tea.performBonemeal(level, level.getRandom(), teaPos, teaState, BonemealSource.INTERACTION);
             }
-            if (tomato.isValidBonemealTarget(level, tomatoPos, tomatoState)) {
-                tomato.performBonemeal(level, level.getRandom(), tomatoPos, tomatoState);
+            if (tomato.isValidBonemealTarget(level, tomatoPos, tomatoState, BonemealSource.INTERACTION)) {
+                tomato.performBonemeal(level, level.getRandom(), tomatoPos, tomatoState, BonemealSource.INTERACTION);
             }
         }
 
@@ -375,12 +368,10 @@ public class BlockGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, hotTeapot);
         BlockPlaceContext context = new BlockPlaceContext(new UseOnContext(player, InteractionHand.MAIN_HAND, hitTopOf(supportPos)));
 
-        BlockState placedState = invokePlacementState(helper, Items.HOT_TEAPOT_4, context);
-        assertTrue(helper, placedState != null, "Expected hot teapot item to provide a placement state");
-        assert placedState != null;
+        assertTrue(helper, Items.HOT_TEAPOT_4.place(context).consumesAction(), "Expected hot teapot item to place a block");
+        BlockState placedState = helper.getLevel().getBlockState(teapotPos);
         assertTrue(helper, placedState.is(xerca.xercafood.common.block.Blocks.BLOCK_TEAPOT), "Expected hot teapot placement state to target the teapot block");
         assertTrue(helper, placedState.getValue(xerca.xercafood.common.block.BlockTeapot.TEA_AMOUNT) == 4, "Expected teapot placement state to keep the hot teapot's tea amount");
-        helper.getLevel().setBlockAndUpdate(teapotPos, placedState);
 
         List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(
                 placedState,
@@ -403,9 +394,8 @@ public class BlockGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, coldTeapot);
         BlockPlaceContext context = new BlockPlaceContext(new UseOnContext(player, InteractionHand.MAIN_HAND, hitTopOf(supportPos)));
 
-        BlockState placedState = invokePlacementState(helper, Items.FULL_TEAPOT_4, context);
-
-        assertTrue(helper, placedState == null, "Expected cold filled teapot items not to provide a placement state");
+        assertFalse(helper, Items.FULL_TEAPOT_4.place(context).consumesAction(), "Expected cold filled teapot placement to fail");
+        assertTrue(helper, helper.getLevel().getBlockState(supportPos.above()).isAir(), "Expected the placement position to stay empty");
         helper.succeed();
     }
 }

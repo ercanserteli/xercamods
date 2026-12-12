@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "xercafood:smoking_potato_fries"
+        "recipes": "xercafood:smoking_potato_fries"
       }
     }
   },

@@ -1,6 +1,5 @@
 package xerca.xercaomnichest.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -45,7 +44,6 @@ import xerca.xercaomnichest.data.OmniChestInventory;
 import xerca.xercaomnichest.data.OmniChestSavedData;
 
 public class BlockOmniChest extends BaseEntityBlock implements SimpleWaterloggedBlock {
-    public static final MapCodec<BlockOmniChest> CODEC = simpleCodec(properties -> new BlockOmniChest());
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     private static final VoxelShape SHAPE = box(1.0D, 0.0D, 1.0D, 15.0D, 14.0D, 15.0D);
@@ -60,11 +58,6 @@ public class BlockOmniChest extends BaseEntityBlock implements SimpleWaterlogged
                 .lightLevel(state -> 14)
                 .requiresCorrectToolForDrops());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, Boolean.FALSE));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

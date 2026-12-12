@@ -1,0 +1,23 @@
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def inputDir = new File(System.getenv('SIKULI_SDL_INPUT_DIR'))
+    def compileInput = project.tasks.register('compileSikuliInput', JavaCompile) {
+        source(inputDir)
+        include('*.java')
+        classpath = project.sourceSets.main.compileClasspath
+        destinationDirectory = project.layout.buildDirectory.dir('sikuli/classes')
+        javaCompiler = project.tasks.named('compileJava', JavaCompile).flatMap { it.javaCompiler }
+    }
+    def inputJar = project.tasks.register('sikuliInputJar', Jar) {
+        archiveFileName = 'sikuli-input.jar'
+        destinationDirectory = project.layout.buildDirectory.dir('sikuli')
+        from(compileInput.flatMap { it.destinationDirectory })
+        from(inputDir) {
+            include('*.json')
+        }
+    }
+    project.tasks.named('runClient', JavaExec) {
+        dependsOn(inputJar)
+        systemProperty('fabric.addMods', inputJar.flatMap { it.archiveFile }.get().asFile.absolutePath)
+    }
+}
