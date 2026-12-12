@@ -24,6 +24,7 @@ public class MidiHandler {
     private volatile int currentOctave;
     // Input already queued for the client thread is dropped once the screen closed its devices
     private volatile boolean closed;
+    private static boolean warmUpStarted;
 
     public MidiHandler(Consumer<MidiData> noteOnHandler, Consumer<Integer> noteOffHandler, @Nullable Consumer<GuiMusicSheet.MidiControl> midiControlHandler) {
         this.noteOnHandler = noteOnHandler;
@@ -54,6 +55,22 @@ public class MidiHandler {
 
     public MidiHandler(Consumer<MidiData> noteOnHandler, Consumer<Integer> noteOffHandler) {
         this(noteOnHandler, noteOffHandler, null);
+    }
+
+    // The first device query after boot blocks for seconds while Windows starts its MIDI service, so it runs once off the render thread
+    public static void warmUp(Minecraft minecraft) {
+        // Starts after the game has loaded, so startup runs exactly as it did before the warm-up
+        if (warmUpStarted || !minecraft.isGameLoadFinished()) {
+            return;
+        }
+        warmUpStarted = true;
+        Thread thread = new Thread(() -> {
+            long start = System.nanoTime();
+            MidiSystem.getMidiDeviceInfo();
+            Mod.LOGGER.debug("MIDI warm-up took {} ms", (System.nanoTime() - start) / 1_000_000);
+        }, "XercaMusic MIDI warm-up");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void setCurrentOctave(int currentOctave) {

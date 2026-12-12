@@ -17,6 +17,9 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import xerca.xercatools.Mod;
 import xerca.xercatools.crafting.RecipeEnderBowFilling;
 import xerca.xercatools.crafting.RecipeFlaskFilling;
 import xerca.xercatools.enchantment.FlaskEnchantments;
@@ -27,8 +30,10 @@ import xerca.xercatools.item.Items;
 import java.util.List;
 import java.util.Optional;
 
+@GameTestHolder(Mod.MOD_ID)
+@PrefixGameTestTemplate(false)
 public class FlaskAndLauncherGameTests {
-    private static final String BASIC_TEMPLATE = "xercatools:basic_test";
+    private static final String BASIC_TEMPLATE = "basic_test";
     private static final String WEAPONS_BATCH = "xercatools_tests";
 
     // Builds a regular potion stack (PotionItem) with the given potion type.
@@ -232,7 +237,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                                    abs.x + 10, abs.y + 10, abs.z + 10);
-        List<ThrownPotion> projectiles = level.getEntitiesOfClass(ThrownPotion.class, searchBox);
+        List<ThrownPotion> projectiles = level.getEntitiesOfClass(ThrownPotion.class, searchBox, potion -> potion.getOwner() == player);
         helper.assertTrue(!projectiles.isEmpty(), "Ender Bow use should spawn a ThrownPotion");
 
         boolean isSplash = projectiles.get(0).getItem().is(net.minecraft.world.item.Items.SPLASH_POTION);
@@ -261,7 +266,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                                    abs.x + 10, abs.y + 10, abs.z + 10);
-        List<ThrownPotion> projectiles = level.getEntitiesOfClass(ThrownPotion.class, searchBox);
+        List<ThrownPotion> projectiles = level.getEntitiesOfClass(ThrownPotion.class, searchBox, potion -> potion.getOwner() == player);
         helper.assertTrue(!projectiles.isEmpty(), "Ender Bow use should spawn a ThrownPotion");
 
         boolean isLingering = projectiles.get(0).getItem().is(net.minecraft.world.item.Items.LINGERING_POTION);
@@ -287,7 +292,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                                    abs.x + 10, abs.y + 10, abs.z + 10);
-        helper.assertTrue(level.getEntitiesOfClass(ThrownPotion.class, searchBox).isEmpty(),
+        helper.assertTrue(level.getEntitiesOfClass(ThrownPotion.class, searchBox, potion -> potion.getOwner() == player).isEmpty(),
             "No projectile should be spawned when charges are zero");
         helper.succeed();
     }

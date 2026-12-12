@@ -24,6 +24,8 @@ import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import xerca.xercatools.Mod;
 import xerca.xercatools.entity.EntityConfettiBall;
 import xerca.xercatools.item.Items;
@@ -34,8 +36,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+@GameTestHolder(Mod.MOD_ID)
+@PrefixGameTestTemplate(false)
 public final class ConfettiBallGameTests {
-    private static final String BASIC_TEMPLATE = "xercatools:basic_test";
+    private static final String BASIC_TEMPLATE = "basic_test";
     private static final String CONFETTI_BATCH = "xercatools_confetti_regressions";
     private static final Method DISPENSE_METHOD;
 

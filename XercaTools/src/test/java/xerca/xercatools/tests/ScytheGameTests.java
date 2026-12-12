@@ -20,13 +20,18 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import xerca.xercatools.Mod;
 import xerca.xercatools.enchantment.ScytheEnchantments;
 import xerca.xercatools.item.Items;
 
 import java.util.List;
 
+@GameTestHolder(Mod.MOD_ID)
+@PrefixGameTestTemplate(false)
 public class ScytheGameTests {
-    private static final String BASIC_TEMPLATE = "xercatools:basic_test";
+    private static final String BASIC_TEMPLATE = "basic_test";
     private static final String WEAPONS_BATCH = "xercatools_tests";
 
     private static BlockState maxAgeWheat() {

@@ -12,12 +12,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import xerca.xercatools.Mod;
 import xerca.xercatools.enchantment.GrabHookEnchantments;
 import xerca.xercatools.entity.EntityGrabHook;
 import xerca.xercatools.item.Items;
 
+@GameTestHolder(Mod.MOD_ID)
+@PrefixGameTestTemplate(false)
 public class GrabHookGameTests {
-    private static final String BASIC_TEMPLATE = "xercatools:basic_test";
+    private static final String BASIC_TEMPLATE = "basic_test";
     private static final String WEAPONS_BATCH = "xercatools_tests";
     private static final double DEFAULT_SPEED = 1.5;
 
