@@ -3,6 +3,7 @@ package xerca.xercamusic.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
@@ -115,6 +116,7 @@ public class ModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientTickEvents.END_CLIENT_TICK.register(MidiHandler::warmUp);
         EntityRendererRegistry.register(Entities.MUSIC_SPIRIT, new RenderNothingFactory());
         BlockEntityRenderers.register(BlockEntities.MUSIC_BOX, MusicBoxRenderer::new);
 
