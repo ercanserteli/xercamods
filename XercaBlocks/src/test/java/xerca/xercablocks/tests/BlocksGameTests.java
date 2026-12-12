@@ -357,6 +357,23 @@ public final class BlocksGameTests {
     }
 
     @GameTest(template = BASIC_TEMPLATE, batch = BATCH)
+    public static void bookcaseBreaksFasterWithAxeThanByHand(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockState state = Blocks.BLOCK_BOOKCASE.defaultBlockState();
+        helper.getLevel().setBlockAndUpdate(pos, state);
+
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getInventory().setItem(player.getInventory().selected, ItemStack.EMPTY);
+        float handProgress = state.getDestroyProgress(player, helper.getLevel(), pos);
+
+        player.getInventory().setItem(player.getInventory().selected, new ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+        float axeProgress = state.getDestroyProgress(player, helper.getLevel(), pos);
+
+        helper.assertTrue(axeProgress > handProgress, "Expected bookcase to break faster with an axe than by hand");
+        helper.succeed();
+    }
+
+    @GameTest(template = BASIC_TEMPLATE, batch = BATCH)
     public static void carvedWoodDropsItselfWhenBroken(GameTestHelper helper) {
         BlockPos relativePos = new BlockPos(1, 2, 1);
         BlockPos pos = helper.absolutePos(relativePos);
