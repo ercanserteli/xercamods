@@ -278,7 +278,16 @@ public class EntityEasel extends Entity {
     @Override
     public void tick() {
         super.tick();
-        move(MoverType.SELF, new Vec3(0, -0.25, 0));
+        // Avoid triggering portal movement checks while resting on a block.
+        checkSupportingBlock(true, Vec3.ZERO);
+        if (mainSupportingBlockPos.isEmpty()) {
+            move(MoverType.SELF, new Vec3(0, -0.25, 0));
+        } else {
+            if (!onGround()) {
+                setOnGround(true);
+            }
+            tryCheckInsideBlocks();
+        }
         reapplyPosition();
         if (!level().isClientSide && dropDeferred != null) {
             dropWaitTicks++;

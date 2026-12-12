@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -94,6 +95,34 @@ public class EaselTests {
             helper.assertTrue(false, "Failed to read easel deferred-drop field: " + e);
             throw new IllegalStateException("Unreachable after GameTest assertion failure", e);
         }
+    }
+
+    @GameTest(template = BASIC_TEMPLATE)
+    public static void easelOnlyMovesWhileUnsupported(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(3, 1, 2);
+        helper.setBlock(floor, Blocks.STONE);
+        var easel = new EntityEasel(helper.getLevel()) {
+            int moves;
+
+            @Override
+            public void move(MoverType type, Vec3 movement) {
+                moves++;
+                super.move(type, movement);
+            }
+        };
+        Vec3 start = Vec3.atBottomCenterOf(helper.absolutePos(floor.above()));
+        easel.moveTo(start);
+        easel.tick();
+        helper.assertTrue(easel.moves == 0 && easel.onGround(), "A supported easel should skip movement from its first tick");
+
+        helper.setBlock(floor, Blocks.STONE_SLAB);
+        easel.tick();
+        helper.assertTrue(easel.getY() == start.y - 0.25 && !easel.onGround(), "Easel should fall as soon as support changes");
+        easel.tick();
+        easel.tick();
+        helper.assertTrue(easel.moves == 2 && easel.getY() == start.y - 0.5 && easel.onGround(),
+                "Easel should stop requesting movement on the slab");
+        helper.succeed();
     }
 
     @GameTest(template = BASIC_TEMPLATE)
