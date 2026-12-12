@@ -98,6 +98,8 @@ public class ToolsTests {
             helper.register(Mod.id("knife_offhand_interaction_deals_main_hand_damage"), weaponsGameTests::knifeOffhandInteractionDealsMainHandDamage);
             helper.register(Mod.id("knife_offhand_damage_base_is_three"), weaponsGameTests::knifeOffhandDamageBaseIsThree);
             helper.register(Mod.id("knife_offhand_damage_scales_with_sharpness"), weaponsGameTests::knifeOffhandDamageScalesWithSharpness);
+            PayloadRegistrationGameTests payloadRegistrationGameTests = new PayloadRegistrationGameTests();
+            helper.register(Mod.id("common_payload_registration_avoids_client_classes"), payloadRegistrationGameTests::commonPayloadRegistrationAvoidsClientClasses);
         });
     }
 }

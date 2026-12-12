@@ -50,6 +50,8 @@ public class MusicTests {
             helper.register(Mod.id("signed_music_sheets_stack_to_sixteen_by_same_generation"), MusicRegressionGameTestsInstance::signedMusicSheetsStackToSixteenBySameGeneration);
             helper.register(Mod.id("legacy_music_saved_data_file_migrates_to_namespaced_storage"), MusicRegressionGameTestsInstance::legacyMusicSavedDataFileMigratesToNamespacedStorage);
             helper.register(Mod.id("piano_use_out_of_range_does_not_start_playback"), MusicRegressionGameTestsInstance::pianoUseOutOfRangeDoesNotStartPlayback);
+            PayloadRegistrationGameTests payloadRegistrationGameTests = new PayloadRegistrationGameTests();
+            helper.register(Mod.id("common_payload_registration_avoids_client_classes"), payloadRegistrationGameTests::commonPayloadRegistrationAvoidsClientClasses);
         });
     }
 }

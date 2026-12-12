@@ -83,13 +83,14 @@ public class Mod {
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
-        registrar.playToClient(ExportMusicPacket.PACKET_ID, ExportMusicPacket.PACKET_CODEC, ExportMusicPacketHandler::handle);
-        registrar.playToClient(ImportMusicPacket.PACKET_ID, ImportMusicPacket.PACKET_CODEC, ImportMusicPacketHandler::handle);
-        registrar.playToClient(MusicBoxUpdatePacket.PACKET_ID, MusicBoxUpdatePacket.PACKET_CODEC, MusicBoxUpdatePacketHandler::handle);
-        registrar.playToClient(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacket.PACKET_CODEC, MusicDataResponsePacketHandler::handle);
-        registrar.playToClient(NotesPartAckFromServerPacket.PACKET_ID, NotesPartAckFromServerPacket.PACKET_CODEC, NotesPartAckFromServerPacketHandler::handle);
-        registrar.playToClient(SingleNoteClientPacket.PACKET_ID, SingleNoteClientPacket.PACKET_CODEC, SingleNoteClientPacketHandler::handle);
-        registrar.playToClient(TripleNoteClientPacket.PACKET_ID, TripleNoteClientPacket.PACKET_CODEC, TripleNoteClientPacketHandler::handle);
+        // Client handlers are registered in ModClient, since dedicated servers lack the client classes they use
+        registrar.playToClient(ExportMusicPacket.PACKET_ID, ExportMusicPacket.PACKET_CODEC);
+        registrar.playToClient(ImportMusicPacket.PACKET_ID, ImportMusicPacket.PACKET_CODEC);
+        registrar.playToClient(MusicBoxUpdatePacket.PACKET_ID, MusicBoxUpdatePacket.PACKET_CODEC);
+        registrar.playToClient(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacket.PACKET_CODEC);
+        registrar.playToClient(NotesPartAckFromServerPacket.PACKET_ID, NotesPartAckFromServerPacket.PACKET_CODEC);
+        registrar.playToClient(SingleNoteClientPacket.PACKET_ID, SingleNoteClientPacket.PACKET_CODEC);
+        registrar.playToClient(TripleNoteClientPacket.PACKET_ID, TripleNoteClientPacket.PACKET_CODEC);
         registrar.playToServer(MusicUpdatePacket.PACKET_ID, MusicUpdatePacket.PACKET_CODEC, MusicUpdatePacketHandler::handle);
         registrar.playToServer(MusicEndedPacket.PACKET_ID, MusicEndedPacket.PACKET_CODEC, MusicEndedPacketHandler::handle);
         registrar.playToServer(ImportMusicSendPacket.PACKET_ID, ImportMusicSendPacket.PACKET_CODEC, ImportMusicSendPacketHandler::handle);

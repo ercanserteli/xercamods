@@ -236,7 +236,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                 abs.x + 10, abs.y + 10, abs.z + 10);
-        List<AbstractThrownPotion> projectiles = level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox);
+        List<AbstractThrownPotion> projectiles = level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox, potion -> potion.getOwner() == player);
         TestAsserts.assertTrue(helper, !projectiles.isEmpty(), "Ender Bow use should spawn a AbstractThrownPotion");
 
         boolean isSplash = projectiles.getFirst().getItem().is(net.minecraft.world.item.Items.SPLASH_POTION);
@@ -263,7 +263,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                 abs.x + 10, abs.y + 10, abs.z + 10);
-        List<AbstractThrownPotion> projectiles = level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox);
+        List<AbstractThrownPotion> projectiles = level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox, potion -> potion.getOwner() == player);
         TestAsserts.assertTrue(helper, !projectiles.isEmpty(), "Ender Bow use should spawn a AbstractThrownPotion");
 
         boolean isLingering = projectiles.getFirst().getItem().is(net.minecraft.world.item.Items.LINGERING_POTION);
@@ -288,7 +288,7 @@ public class FlaskAndLauncherGameTests {
 
         AABB searchBox = new AABB(abs.x - 10, abs.y - 10, abs.z - 10,
                 abs.x + 10, abs.y + 10, abs.z + 10);
-        TestAsserts.assertTrue(helper, level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox).isEmpty(),
+        TestAsserts.assertTrue(helper, level.getEntitiesOfClass(AbstractThrownPotion.class, searchBox, potion -> potion.getOwner() == player).isEmpty(),
                 "No projectile should be spawned when charges are zero");
         helper.succeed();
     }

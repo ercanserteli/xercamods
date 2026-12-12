@@ -62,6 +62,9 @@ public class PaintTests {
             helper.register(Mod.id("second_player_cannot_steal_edit_lock_and_can_break_and_drop_both_items"), easel::secondPlayerCannotStealEditLockAndCanBreakAndDropBothItems);
             helper.register(Mod.id("easel_can_be_broken_by_explosion"), easel::easelCanBeBrokenByExplosion);
             helper.register(Mod.id("invulnerable_tagged_easel_ignores_player_and_explosion_damage"), easel::invulnerableTaggedEaselIgnoresPlayerAndExplosionDamage);
+
+            PayloadRegistrationGameTests payloads = new PayloadRegistrationGameTests();
+            helper.register(Mod.id("common_payload_registration_avoids_client_classes"), payloads::commonPayloadRegistrationAvoidsClientClasses);
         });
     }
 }

@@ -14,12 +14,27 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import xerca.xercamusic.common.Mod;
 import xerca.xercamusic.common.SoundEvents;
 import xerca.xercamusic.common.entity.Entities;
 import xerca.xercamusic.common.item.IItemInstrument;
 import xerca.xercamusic.common.item.ItemMusicSheet;
 import xerca.xercamusic.common.item.Items;
+import xerca.xercamusic.common.packets.clientbound.ExportMusicPacket;
+import xerca.xercamusic.common.packets.clientbound.ExportMusicPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.ImportMusicPacket;
+import xerca.xercamusic.common.packets.clientbound.ImportMusicPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacket;
+import xerca.xercamusic.common.packets.clientbound.MusicBoxUpdatePacketHandler;
+import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacket;
+import xerca.xercamusic.common.packets.clientbound.MusicDataResponsePacketHandler;
+import xerca.xercamusic.common.packets.clientbound.NotesPartAckFromServerPacket;
+import xerca.xercamusic.common.packets.clientbound.NotesPartAckFromServerPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacket;
+import xerca.xercamusic.common.packets.clientbound.SingleNoteClientPacketHandler;
+import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacket;
+import xerca.xercamusic.common.packets.clientbound.TripleNoteClientPacketHandler;
 import xerca.xercamusic.common.packets.serverbound.MusicEndedPacket;
 
 import java.util.UUID;
@@ -92,6 +107,17 @@ public class ModClient {
 
     public static void sendToServer(CustomPacketPayload packet) {
         ClientPacketDistributor.sendToServer(packet);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterClientPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(ExportMusicPacket.PACKET_ID, ExportMusicPacketHandler::handle);
+        event.register(ImportMusicPacket.PACKET_ID, ImportMusicPacketHandler::handle);
+        event.register(MusicBoxUpdatePacket.PACKET_ID, MusicBoxUpdatePacketHandler::handle);
+        event.register(MusicDataResponsePacket.PACKET_ID, MusicDataResponsePacketHandler::handle);
+        event.register(NotesPartAckFromServerPacket.PACKET_ID, NotesPartAckFromServerPacketHandler::handle);
+        event.register(SingleNoteClientPacket.PACKET_ID, SingleNoteClientPacketHandler::handle);
+        event.register(TripleNoteClientPacket.PACKET_ID, TripleNoteClientPacketHandler::handle);
     }
 
     @SubscribeEvent

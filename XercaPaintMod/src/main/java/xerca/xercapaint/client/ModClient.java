@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import org.jspecify.annotations.Nullable;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.entity.Entities;
@@ -19,6 +20,16 @@ import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
+import xerca.xercapaint.packets.CloseGuiPacket;
+import xerca.xercapaint.packets.CloseGuiPacketHandler;
+import xerca.xercapaint.packets.ExportPaintingPacket;
+import xerca.xercapaint.packets.ExportPaintingPacketHandler;
+import xerca.xercapaint.packets.ImportPaintingPacket;
+import xerca.xercapaint.packets.ImportPaintingPacketHandler;
+import xerca.xercapaint.packets.OpenGuiPacket;
+import xerca.xercapaint.packets.OpenGuiPacketHandler;
+import xerca.xercapaint.packets.PictureSendPacket;
+import xerca.xercapaint.packets.PictureSendPacketHandler;
 
 @EventBusSubscriber(modid = Mod.MOD_ID, value = Dist.CLIENT)
 public class ModClient {
@@ -96,6 +107,15 @@ public class ModClient {
     public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(EASEL_MAIN_LAYER, EaselModel::createBodyLayer);
         event.registerLayerDefinition(EASEL_CANVAS_LAYER, EaselModel::createBodyLayer);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterClientPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(CloseGuiPacket.PACKET_ID, CloseGuiPacketHandler::handle);
+        event.register(ExportPaintingPacket.PACKET_ID, ExportPaintingPacketHandler::handle);
+        event.register(ImportPaintingPacket.PACKET_ID, ImportPaintingPacketHandler::handle);
+        event.register(OpenGuiPacket.PACKET_ID, OpenGuiPacketHandler::handle);
+        event.register(PictureSendPacket.PACKET_ID, PictureSendPacketHandler::handle);
     }
 
     @SubscribeEvent

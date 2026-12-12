@@ -51,7 +51,6 @@ import xerca.xercatools.item.ItemKnife;
 import xerca.xercatools.item.ItemScythe;
 import xerca.xercatools.item.Items;
 import xerca.xercatools.packet.ConfettiParticlePacket;
-import xerca.xercatools.packet.ConfettiParticlePacketHandler;
 
 @net.neoforged.fml.common.Mod(Mod.MOD_ID)
 public class Mod {
@@ -114,7 +113,8 @@ public class Mod {
     }
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(ConfettiParticlePacket.PACKET_ID, ConfettiParticlePacket.PACKET_CODEC, ConfettiParticlePacketHandler::handle);
+        // The client handler is registered in ModClient, since dedicated servers lack the client classes it uses
+        event.registrar("1").playToClient(ConfettiParticlePacket.PACKET_ID, ConfettiParticlePacket.PACKET_CODEC);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {

@@ -36,11 +36,12 @@ public class Mod {
 
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("1");
-        registrar.playToClient(CloseGuiPacket.PACKET_ID, CloseGuiPacket.PACKET_CODEC, CloseGuiPacketHandler::handle);
-        registrar.playToClient(ExportPaintingPacket.PACKET_ID, ExportPaintingPacket.PACKET_CODEC, ExportPaintingPacketHandler::handle);
-        registrar.playToClient(ImportPaintingPacket.PACKET_ID, ImportPaintingPacket.PACKET_CODEC, ImportPaintingPacketHandler::handle);
-        registrar.playToClient(OpenGuiPacket.PACKET_ID, OpenGuiPacket.PACKET_CODEC, OpenGuiPacketHandler::handle);
-        registrar.playToClient(PictureSendPacket.PACKET_ID, PictureSendPacket.PACKET_CODEC, PictureSendPacketHandler::handle);
+        // Client handlers are registered in ModClient, since dedicated servers lack the client classes they use
+        registrar.playToClient(CloseGuiPacket.PACKET_ID, CloseGuiPacket.PACKET_CODEC);
+        registrar.playToClient(ExportPaintingPacket.PACKET_ID, ExportPaintingPacket.PACKET_CODEC);
+        registrar.playToClient(ImportPaintingPacket.PACKET_ID, ImportPaintingPacket.PACKET_CODEC);
+        registrar.playToClient(OpenGuiPacket.PACKET_ID, OpenGuiPacket.PACKET_CODEC);
+        registrar.playToClient(PictureSendPacket.PACKET_ID, PictureSendPacket.PACKET_CODEC);
         registrar.playToServer(CanvasUpdatePacket.PACKET_ID, CanvasUpdatePacket.PACKET_CODEC, CanvasUpdatePacketHandler::handle);
         registrar.playToServer(CanvasMiniUpdatePacket.PACKET_ID, CanvasMiniUpdatePacket.PACKET_CODEC, CanvasMiniUpdatePacketHandler::handle);
         registrar.playToServer(EaselLeftPacket.PACKET_ID, EaselLeftPacket.PACKET_CODEC, EaselLeftPacketHandler::handle);
