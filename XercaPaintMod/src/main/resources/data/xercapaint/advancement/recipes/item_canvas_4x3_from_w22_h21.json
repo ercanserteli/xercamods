@@ -1,0 +1,32 @@
+{
+  "parent": "xercapaint:recipes/root",
+  "rewards": {
+    "recipes": [
+      "xercapaint:item_canvas_4x3_from_w22_h21"
+    ]
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "xercapaint:item_canvas_large"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "xercapaint:item_canvas_4x3_from_w22_h21"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item",
+      "has_the_recipe"
+    ]
+  ]
+}

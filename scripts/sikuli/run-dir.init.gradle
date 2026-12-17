@@ -1,0 +1,19 @@
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def dir = project.property('sikuliRunDir')
+    def player = project.findProperty('sikuliPlayer')
+    def run = player ? 'client' : 'server'
+    if (project.hasProperty('neo_version')) {
+        project.neoForge.runs.named(run).configure { it.gameDirectory.set(project.file(dir)) }
+    } else if (project.hasProperty('forge_version')) {
+        project.minecraft.runs.named(run).configure { it.workingDirectory(project.file(dir)) }
+    } else {
+        project.loom.runConfigs.named(run).configure { it.runDir(dir) }
+    }
+    if (player) {
+        // Append to the launcher's arguments so ModDevGradle keeps its bootstrap argument file.
+        project.tasks.matching { it.name == 'runClient' }.configureEach {
+            it.args '--quickPlayMultiplayer', "127.0.0.1:${project.property('sikuliPort')}", '--username', player
+        }
+    }
+}

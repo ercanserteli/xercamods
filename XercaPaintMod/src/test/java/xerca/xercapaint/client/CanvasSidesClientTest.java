@@ -111,7 +111,7 @@ public final class CanvasSidesClientTest implements FabricClientGameTest {
                 InputConstants.MOUSE_BUTTON_LEFT);
     }
 
-    private static void clickSidesToggle(ClientGameTestContext context) {
+    static void clickSidesToggle(ClientGameTestContext context) {
         double[] toggle = context.computeOnClient(client -> {
             int x = PaintClientTests.<Integer>readField(client.gui.screen(), GuiCanvasEdit.class, "sidesToggleX");
             int y = PaintClientTests.<Integer>readField(client.gui.screen(), GuiCanvasEdit.class, "sidesToggleY");

@@ -2,7 +2,7 @@
   "parent": "xercapaint:recipes/root",
   "rewards": {
     "recipes": [
-      "xercapaint:item_canvas_glass_large"
+      "xercapaint:item_canvas_glass_large_alt_alt"
     ]
   },
   "criteria": {
@@ -19,7 +19,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipes": "xercapaint:item_canvas_glass_large"
+        "recipes": "xercapaint:item_canvas_glass_large_alt_alt"
       }
     }
   },

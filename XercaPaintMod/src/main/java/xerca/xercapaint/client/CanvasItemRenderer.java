@@ -21,6 +21,18 @@ public class CanvasItemRenderer {
     private static final Identifier EMPTY_CANVAS_LOCATION = Mod.id("textures/block/empty.png");
     private static final Identifier GLASS_FRAME_LOCATION = Identifier.fromNamespaceAndPath("minecraft", "textures/block/glass.png");
     private static final int GLASS_INVENTORY_TINT = 0xFFDCE6FF;
+    /**
+     * How far the edge faces of a canvas item sit inside its outline
+     */
+    private static final float EDGE_INSET = 0.001F;
+
+    /**
+     * Scale of canvas geometry drawn as an item; multi-block canvases share the longest side of a 2x2 canvas.
+     */
+    static float itemScale(int width, int height) {
+        int longest = Math.max(width, height);
+        return longest > 16 ? 1.0f / (3.3f * longest) : 1.0f / 64.0f;
+    }
 
     public void renderByItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack matrixStack, SubmitNodeCollector collector, int combinedLight) {
         if (stack.getItem() instanceof ItemCanvas itemCanvas) {
@@ -35,7 +47,7 @@ public class CanvasItemRenderer {
     void renderCanvas(RenderEntityCanvas.@Nullable Instance canvasIns, int width, int height, boolean glass, ItemDisplayContext displayContext, PoseStack matrixStack, SubmitNodeCollector collector, int combinedLight) {
         if (canvasIns != null) {
             int tint = (glass && displayContext == ItemDisplayContext.GUI) ? GLASS_INVENTORY_TINT : RenderEntityCanvas.NO_TINT;
-            canvasIns.render(false, 0, 0, 0, matrixStack, collector, Direction.UP, combinedLight, glass, tint);
+            canvasIns.render(false, 0, 0, 0, matrixStack, collector, Direction.UP, combinedLight, glass, tint, EDGE_INSET);
         } else {
             renderEmptyCanvas(matrixStack, collector, width, height, combinedLight, glass);
         }
@@ -51,13 +63,8 @@ public class CanvasItemRenderer {
 
         ms.pushPose();
 
-        float f = 1.0f / 32.0f;
+        float f = itemScale((int) width, (int) height);
         ms.translate(0.75, 0.5, 0.5);
-        if (wScale > 1 || hScale > 1) {
-            f /= 3.3f;
-        } else {
-            f /= 2.0f;
-        }
 
         ms.rotateDegrees(Axis.YP, 180);
 

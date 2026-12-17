@@ -1,4 +1,4 @@
-# Supervises a SikuliX GUI test run against a Fabric dev client; usage is documented in AGENTS.md
+# Supervises a SikuliX GUI test run against a dev server with two dev clients; usage is documented in AGENTS.md
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Worktree,
@@ -9,7 +9,7 @@ param(
     [string]$Java = 'java',
     [string]$Javac = 'javac',
     [int]$StartupTimeoutSec = 900,
-    [int]$HudSettleSec = 5,
+    [int]$HudSettleSec = 8,
     [int]$TestTimeoutSec = 1800,
     [string]$RunDir,
     [switch]$Supervise
@@ -18,10 +18,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Mods = @{
-    music = @{ Module = 'XercaMusicMod'; Bundle = 'music-fabric' }
-    paint = @{ Module = 'XercaPaintMod'; Bundle = 'painting-fabric' }
+    music = @{ Module = 'XercaMusicMod'; Bundle = 'music' }
+    paint = @{ Module = 'XercaPaintMod'; Bundle = 'painting' }
 }
 $WorldName = 'SikuliTest'
+$TesterName = 'SikuliTester'
+$PeerName = 'SikuliPeer'
+# Relative to the module; the mods keep client files in the working directory, so the peer cannot share the tester's
+$ServerRunDir = 'run/sikuli-server'
+$PeerRunDir = 'run/sikuli-peer'
+# Behind the tester, out of its first-person and third-person-back views but well within the mods' packet ranges
+$PeerPlacement = "execute at $TesterName run tp $PeerName ~ ~ ~-6 0 0"
 $PassMarker = 'SIKULI_PASS'
 $ClientSize = @(854, 480)
 $LockPath = Join-Path ([IO.Path]::GetTempPath()) 'xercamods-sikuli.lock'
@@ -53,6 +60,8 @@ $TestOptions = [ordered]@{
     guiScale = '0'
     fullscreen = 'false'
     pauseOnLostFocus = 'false'
+    # The first multiplayer join otherwise shows the social interactions toast
+    joinedFirstServer = 'true'
     # Vsync throttles a covered window to about 24 frames per second, and Minecraft only handles input once per frame
     enableVsync = 'false'
     maxFps = '120'
@@ -62,9 +71,11 @@ $TestOptions = [ordered]@{
 
 $Worktree = (Resolve-Path -LiteralPath $Worktree).Path
 $ModuleDir = Join-Path $Worktree $Mods[$Mod].Module
-$BundleName = $Mods[$Mod].Bundle
-$BundleDir = Join-Path $Worktree "scripts\sikuli\$BundleName.sikuli"
 $properties = Get-Content -LiteralPath (Join-Path $ModuleDir 'gradle.properties') -Raw
+$IsForge = $properties -match '(?m)^forge_version\s*='
+$suffix = if ($IsForge) { 'creative' } elseif ($properties -match '(?m)^neo_version\s*=') { 'neoforge' } else { 'fabric' }
+$BundleName = "$($Mods[$Mod].Bundle)-$suffix"
+$BundleDir = Join-Path $Worktree "scripts\sikuli\$BundleName.sikuli"
 $minecraftVersion = [regex]::Match($properties, '(?m)^minecraft_version\s*=\s*(\d+\.\d+)').Groups[1].Value
 $UseSdlInput = $minecraftVersion -and [version]$minecraftVersion -ge [version]'26.3'
 $ModernWorldVersion = if ($UseSdlInput) { '26.3' } elseif ($minecraftVersion -eq '26.2') { '26.2' } elseif ($minecraftVersion -eq '26.1') { '26.1.2' }
@@ -91,6 +102,7 @@ function New-Status {
         tests = $TestNames
         supervisorPid = $null
         clientPid = $null
+        peerPid = $null
         startedAt = (Get-Date).ToString('o')
         updatedAt = $null
         finishedAt = $null
@@ -104,11 +116,15 @@ function New-Status {
         screenshot = $null
         logs = [ordered]@{
             supervisor = Join-Path $RunDir 'supervisor.log'
+            server = Join-Path $RunDir 'server.log'
+            peer = Join-Path $RunDir 'peer.log'
             client = Join-Path $RunDir 'client.log'
             sikuli = Join-Path $RunDir 'sikuli.log'
             sikuliErr = Join-Path $RunDir 'sikuli.err.log'
         }
         clientLogTail = @()
+        peerLogTail = @()
+        serverLogTail = @()
     }
 }
 
@@ -206,6 +222,7 @@ public static class SikuliWin32 {
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
     [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, EnumWindowsProc proc, IntPtr lParam);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
 
     delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -245,7 +262,11 @@ public static class SikuliWin32 {
         EnumThreadWindows(thread, (w, l) => {
             StringBuilder name = new StringBuilder(64);
             GetClassName(w, name, name.Capacity);
-            if (name.ToString() != "GLFW3 Helper") return true;
+            // LWJGL 3.3.1 uses the same GLFW30 class for the game and its hidden message window.
+            if (name.ToString() == "GLFW30") {
+                GetWindowText(w, name, name.Capacity);
+                if (name.ToString() != "GLFW message window") return true;
+            } else if (name.ToString() != "GLFW3 Helper") return true;
             helper = w;
             return false;
         }, IntPtr.Zero);
@@ -282,6 +303,13 @@ public static class SikuliWin32 {
         SetWindowPos(hWnd, new IntPtr(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
     }
 
+    // Minecraft centers every window, and IsMouseGrabbed cannot tell two windows with the same rectangle apart
+    public static void Offset(IntPtr hWnd, int dx, int dy) {
+        RECT r;
+        GetWindowRect(hWnd, out r);
+        SetWindowPos(hWnd, IntPtr.Zero, r.Left + dx, r.Top + dy, 0, 0, 0x0001 | 0x0004 | 0x0010);
+    }
+
     // A minimized window stops rendering, which would blank the captures
     public static bool Unminimize(IntPtr hWnd) {
         if (!IsIconic(hWnd)) return false;
@@ -314,10 +342,17 @@ $Status.supervisorPid = $PID
 $SupervisorLog = $Status.logs.supervisor
 $LastBeat = Get-Date
 $HoldsLock = $false
+$ServerGradle = $null
+$PeerGradle = $null
 $Gradle = $null
+$Peer = $null
 $Client = $null
 $SdlClient = $false
 $Sikuli = $null
+$Rcon = $null
+$ServerPort = 0
+$RconPort = 0
+$RconPassword = [guid]::NewGuid().ToString('N')
 
 function Write-Log([string]$Message) {
     [IO.File]::AppendAllText($SupervisorLog, ('{0:HH:mm:ss} {1}{2}' -f (Get-Date), $Message, [Environment]::NewLine), $Utf8)
@@ -332,6 +367,7 @@ function Set-Phase([string]$Phase) {
 function Update-Heartbeat {
     if (((Get-Date) - $script:LastBeat).TotalSeconds -ge 5) {
         $script:LastBeat = Get-Date
+        Assert-Connected
         Save-Status
     }
 }
@@ -350,24 +386,127 @@ function Enter-Lock {
     $script:HoldsLock = $true
 }
 
-function Test-Ready([string]$Path) {
-    try { (Test-Path -LiteralPath $Path) -and ((Get-Content -LiteralPath $Path -Raw) -match $WorldName) } catch { $false }
-}
-
 function Get-MinecraftWindows {
     Get-Process | Where-Object { $_.MainWindowTitle -like '*Minecraft*' }
 }
 
-function Find-Client {
+# Both clients share a title, so each is told apart by the username on its command line
+function Find-Client([string]$Name) {
     Get-Process -Name java, javaw -ErrorAction SilentlyContinue |
             Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.MainWindowTitle -like 'Minecraft*' } |
+            Where-Object { (Get-CimInstance Win32_Process -Filter "ProcessId = $($_.Id)").CommandLine -match "--username $Name\b" } |
             Select-Object -First 1
 }
 
-function Assert-ClientAlive([string]$Doing) {
-    if ($Gradle.HasExited -or ($Client -and $Client.HasExited)) {
-        throw "Minecraft exited $Doing (gradle exit code $(if ($Gradle.HasExited) { $Gradle.ExitCode } else { 'n/a' }))"
+function Assert-Running([string]$Name, $GradleProcess, $GameProcess, [string]$Doing) {
+    if ($GradleProcess -and ($GradleProcess.HasExited -or ($GameProcess -and $GameProcess.HasExited))) {
+        throw "$Name exited $Doing (gradle exit code $(if ($GradleProcess.HasExited) { $GradleProcess.ExitCode } else { 'n/a' }))"
     }
+}
+
+function Assert-Alive([string]$Doing) {
+    Assert-Running 'The server' $ServerGradle $null $Doing
+    Assert-Running 'The peer client' $PeerGradle $Peer $Doing
+    Assert-Running 'The test client' $Gradle $Client $Doing
+}
+
+function Start-Gradle([string]$Arguments, [string]$Log) {
+    $cmdArgs = "/d /c .\gradlew.bat --console=plain $Arguments > `"$Log`" 2>&1"
+    $process = Start-Process -FilePath $env:ComSpec -ArgumentList $cmdArgs -WorkingDirectory $ModuleDir -WindowStyle Hidden -PassThru
+    $null = $process.Handle
+    $process
+}
+
+# Both listeners stay open until every port is read, so the ports differ
+function Get-FreePorts([int]$Count) {
+    $listeners = @(1..$Count | ForEach-Object { $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $l })
+    $ports = @($listeners | ForEach-Object { $_.LocalEndpoint.Port })
+    $listeners | ForEach-Object { $_.Stop() }
+    $ports
+}
+
+# Packets are a little-endian length, id, type and NUL-terminated body; the server echoes the id, or sends -1 for a bad password
+function Send-Rcon([int]$Type, [string]$Body) {
+    $Rcon.Id++
+    $payload = $Utf8.GetBytes($Body)
+    $packet = New-Object IO.MemoryStream
+    $writer = [IO.BinaryWriter]::new($packet)
+    $writer.Write([int](10 + $payload.Length))
+    $writer.Write([int]$Rcon.Id)
+    $writer.Write($Type)
+    $writer.Write($payload)
+    $writer.Write([uint16]0)
+    $writer.Flush()
+    # Minecraft drops the connection unless a packet arrives in a single read
+    $Rcon.Stream.Write($packet.ToArray(), 0, [int]$packet.Length)
+    $length = $Rcon.Reader.ReadInt32()
+    $reply = $Rcon.Reader.ReadBytes($length)
+    if ($reply.Length -lt $length) { throw 'The server closed the RCON connection' }
+    $id = [BitConverter]::ToInt32($reply, 0)
+    if ($id -ne $Rcon.Id) { throw "RCON answered request $($Rcon.Id) with id $id" }
+    $Utf8.GetString($reply, 8, $length - 10)
+}
+
+# One connection serves the whole run, since the server logs every RCON connection
+function Connect-Rcon {
+    $tcp = New-Object Net.Sockets.TcpClient
+    try {
+        $tcp.Connect([Net.IPAddress]::Loopback, $RconPort)
+        $stream = $tcp.GetStream()
+        $stream.ReadTimeout = 30000
+        $script:Rcon = @{ Tcp = $tcp; Stream = $stream; Reader = [IO.BinaryReader]::new($stream); Id = 0 }
+        $null = Send-Rcon 3 $RconPassword
+    } catch {
+        $tcp.Dispose()
+        $script:Rcon = $null
+        throw
+    }
+}
+
+function Invoke-Rcon([string]$Command) {
+    Send-Rcon 2 $Command
+}
+
+function Get-OfflinePlayers {
+    $online = Invoke-Rcon 'list'
+    @($PeerName, $TesterName | Where-Object { $online -notmatch "\b$_\b" })
+}
+
+function Assert-Online([string]$Doing) {
+    $offline = @(Get-OfflinePlayers)
+    if ($offline.Count) { throw "$($offline -join ' and ') left the server $Doing" }
+}
+
+# The server logs the reason whenever it drops a client, such as a failed handshake or a packet it could not handle
+function Assert-Connected {
+    if (-not $ServerGradle) { return }
+    $lost = Get-Content -LiteralPath $Status.logs.server -ErrorAction SilentlyContinue |
+            Select-String -Pattern "\b($TesterName|$PeerName)\b.* lost connection: (.*)" | Select-Object -First 1
+    if ($lost) { throw "$($lost.Matches[0].Groups[1].Value) lost connection: $($lost.Matches[0].Groups[2].Value)" }
+}
+
+function New-ServerDir([string]$Dir) {
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    Write-Utf8 (Join-Path $Dir 'eula.txt') "eula=true`n"
+    $properties = [ordered]@{
+        'online-mode' = 'false'
+        'enforce-secure-profile' = 'false'
+        # Newer servers turn the whitelist on by default
+        'white-list' = 'false'
+        # Loopback only, so Java needs no firewall exception
+        'server-ip' = '127.0.0.1'
+        'server-port' = $ServerPort
+        'enable-rcon' = 'true'
+        'rcon.port' = $RconPort
+        'rcon.password' = $RconPassword
+        'broadcast-rcon-to-ops' = 'false'
+        'level-name' = $WorldName
+        'gamemode' = 'creative'
+        'difficulty' = 'peaceful'
+        'spawn-protection' = '0'
+    }
+    Write-Utf8 (Join-Path $Dir 'server.properties') ((@($properties.Keys | ForEach-Object { "$_=$($properties[$_])" }) -join "`n") + "`n")
+    New-TestWorld (Join-Path $Dir $WorldName)
 }
 
 function Set-TestOptions([string]$Path) {
@@ -629,11 +768,17 @@ function Protect-Desktop([IntPtr]$Hwnd) {
     if ([SikuliWin32]::Unminimize($Hwnd)) { Write-Log 'restored the minimized client' }
 }
 
-function Wait-Client([IntPtr]$Hwnd, [int]$Milliseconds, [string]$Doing) {
+function Protect-Clients {
+    foreach ($process in @($Peer, $Client)) {
+        if ($process) { Protect-Desktop $process.MainWindowHandle }
+    }
+}
+
+function Wait-Client([int]$Milliseconds, [string]$Doing) {
     $until = (Get-Date).AddMilliseconds($Milliseconds)
     while ((Get-Date) -lt $until) {
-        Assert-ClientAlive $Doing
-        Protect-Desktop $Hwnd
+        Assert-Alive $Doing
+        Protect-Clients
         Update-Heartbeat
         Start-Sleep -Milliseconds 100
     }
@@ -642,25 +787,43 @@ function Wait-Client([IntPtr]$Hwnd, [int]$Milliseconds, [string]$Doing) {
 # Tells Minecraft it is focused while the chat screen has the mouse released, the one state where WM_SETFOCUS cannot make GLFW grab it
 function Set-ClientFocus([IntPtr]$Hwnd) {
     [SikuliWin32]::PostKey($Hwnd, 0x14)
-    Wait-Client $Hwnd 1000 'while opening the chat'
+    Wait-Client 1000 'while opening the chat'
     [SikuliWin32]::PostFocus($Hwnd)
-    Wait-Client $Hwnd 300 'while focusing the client'
+    Wait-Client 300 'while focusing the client'
     [SikuliWin32]::PostKey($Hwnd, 0x01)
-    Wait-Client $Hwnd 700 'while closing the chat'
+    Wait-Client 700 'while closing the chat'
 }
 
-function Stop-Client {
+function Close-Client($Process) {
+    if ($Process -and -not $Process.HasExited) {
+        $null = $Process.CloseMainWindow()
+        if (-not $Process.WaitForExit(30000)) { Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# A build whose game never started is killed at once; killing the gradle client also makes its daemon stop the game
+function Stop-Gradle($Process, [bool]$Started) {
+    if ($Process -and -not $Process.WaitForExit($(if ($Started) { 30000 } else { 0 }))) {
+        Write-Log "killing the gradle process tree of $($Process.Id)"
+        & taskkill.exe /T /F /PID $Process.Id 2>&1 | Out-Null
+    }
+}
+
+function Stop-Run {
     if ($Sikuli -and -not $Sikuli.HasExited) { Stop-Process -Id $Sikuli.Id -Force -ErrorAction SilentlyContinue }
-    if ($Gradle -and -not $Client) { $script:Client = Find-Client }
-    if ($Client -and -not $Client.HasExited) {
-        Write-Log 'closing Minecraft'
-        $null = $Client.CloseMainWindow()
-        if (-not $Client.WaitForExit(30000)) { Stop-Process -Id $Client.Id -Force -ErrorAction SilentlyContinue }
+    if ($Gradle -and -not $Client) { $script:Client = Find-Client $TesterName }
+    if ($PeerGradle -and -not $Peer) { $script:Peer = Find-Client $PeerName }
+    Write-Log 'closing Minecraft'
+    Close-Client $Client
+    Close-Client $Peer
+    if ($Rcon) {
+        # The server may close the connection before it answers
+        try { $null = Invoke-Rcon 'stop' } catch { }
+        $Rcon.Tcp.Dispose()
     }
-    if ($Gradle -and -not $Gradle.WaitForExit($(if ($Client) { 30000 } else { 0 }))) {
-        Write-Log 'killing the gradle process tree'
-        & taskkill.exe /T /F /PID $Gradle.Id 2>&1 | Out-Null
-    }
+    Stop-Gradle $Gradle ([bool]$Client)
+    Stop-Gradle $PeerGradle ([bool]$Peer)
+    Stop-Gradle $ServerGradle ([bool]$Rcon)
 }
 
 try {
@@ -674,30 +837,60 @@ try {
     if ($others.Count) { throw "Close windows with Minecraft in the title first: $($others -join '; ')" }
 
     Set-Phase 'world'
-    $gameDir = Join-Path $ModuleDir 'run'
-    New-Item -ItemType Directory -Path $gameDir -Force | Out-Null
-    Set-TestOptions (Join-Path $gameDir 'options.txt')
-    New-TestWorld (Join-Path $gameDir "saves\$WorldName")
+    foreach ($dir in @('run', $PeerRunDir)) {
+        $gameDir = Join-Path $ModuleDir $dir
+        New-Item -ItemType Directory -Path $gameDir -Force | Out-Null
+        Set-TestOptions (Join-Path $gameDir 'options.txt')
+    }
+    $ServerPort, $RconPort = Get-FreePorts 2
+    New-ServerDir (Join-Path $ModuleDir $ServerRunDir)
     $staged = Copy-Bundle
     Write-Log "staged $staged with $($Status.craftingHandoffs) crafting handoff(s)"
 
+    Set-Phase 'server'
+    $runDirInit = '--init-script ' + (Get-Quoted (Join-Path $PSScriptRoot 'run-dir.init.gradle'))
+    $ServerGradle = Start-Gradle "$runDirInit -PsikuliRunDir=$ServerRunDir runServer" $Status.logs.server
+    $deadline = (Get-Date).AddSeconds($StartupTimeoutSec)
+    # RCON opens once the world has loaded
+    while (-not $Rcon) {
+        Assert-Alive 'during startup'
+        if ((Get-Date) -gt $deadline) { throw "The server did not start within $StartupTimeoutSec s" }
+        Update-Heartbeat
+        Start-Sleep -Seconds 1
+        try { Connect-Rcon } catch { }
+    }
+    Write-Log "server listening on 127.0.0.1:$ServerPort"
+
     Set-Phase 'launch'
     $userWindow = [SikuliWin32]::GetForegroundWindow()
-    $readyName = "sikuli-ready-$(Split-Path $RunDir -Leaf).json"
-    $readyPath = Join-Path $gameDir $readyName
-    $initArg = ''
+    $sdlInit = ''
     if ($UseSdlInput) {
         $env:SIKULI_SDL_INPUT_DIR = Join-Path $PSScriptRoot 'sdl-input'
-        $initArg = '--init-script ' + (Get-Quoted (Join-Path $env:SIKULI_SDL_INPUT_DIR 'build.init.gradle'))
+        $sdlInit = '--init-script ' + (Get-Quoted (Join-Path $env:SIKULI_SDL_INPUT_DIR 'build.init.gradle'))
     }
-    $gradleArgs = "/d /c .\gradlew.bat --console=plain $initArg runClient `"--args=--quickPlaySingleplayer $WorldName --quickPlayPath $readyName`" > `"$($Status.logs.client)`" 2>&1"
-    $Gradle = Start-Process -FilePath $env:ComSpec -ArgumentList $gradleArgs -WorkingDirectory $ModuleDir -WindowStyle Hidden -PassThru
-    $null = $Gradle.Handle
+    $clientArgs = "$sdlInit $runDirInit -PsikuliPort=$ServerPort runClient"
+    $PeerGradle = Start-Gradle "$clientArgs -PsikuliRunDir=$PeerRunDir -PsikuliPlayer=$PeerName" $Status.logs.peer
     $deadline = (Get-Date).AddSeconds($StartupTimeoutSec)
-    while (-not (Test-Ready $readyPath)) {
-        Assert-ClientAlive 'during startup'
-        if (-not $Client) {
-            $Client = Find-Client
+    $offline = @($PeerName, $TesterName)
+    while ($offline.Count -or -not $Client -or -not $Peer) {
+        Assert-Alive 'during startup'
+        # Concurrent builds of one project could run the same task at once, so the tester's waits until the peer's is launching
+        if (-not $Gradle -and (Select-String -LiteralPath $Status.logs.peer -Pattern '^> Task :runClient' -Quiet -ErrorAction SilentlyContinue)) {
+            $Gradle = Start-Gradle "$clientArgs -PsikuliRunDir=run -PsikuliPlayer=$TesterName" $Status.logs.client
+        }
+        if (-not $Peer) {
+            $Peer = Find-Client $PeerName
+            if ($Peer) {
+                $null = $Peer.Handle
+                $Status.peerPid = $Peer.Id
+                $SdlClient = [SikuliWin32]::IsSdlWindow($Peer.MainWindowHandle)
+                [SikuliWin32]::Offset($Peer.MainWindowHandle, 64, 64)
+                [SikuliWin32]::SendToBack($Peer.MainWindowHandle)
+                Write-Log "peer window '$($Peer.MainWindowTitle)' pid $($Peer.Id)"
+            }
+        }
+        if ($Gradle -and -not $Client) {
+            $Client = Find-Client $TesterName
             if ($Client) {
                 $null = $Client.Handle
                 $Status.clientPid = $Client.Id
@@ -706,27 +899,30 @@ try {
                 Write-Log "client window '$($Client.MainWindowTitle)' pid $($Client.Id)"
             }
         }
-        if ($Client) {
-            if ($userWindow -ne [IntPtr]::Zero -and [SikuliWin32]::GetForegroundWindow() -eq $Client.MainWindowHandle) {
-                Write-Log "client took the foreground, handed it back: $([SikuliWin32]::Focus($userWindow))"
+        foreach ($process in @($Peer, $Client)) {
+            if ($process -and $userWindow -ne [IntPtr]::Zero -and [SikuliWin32]::GetForegroundWindow() -eq $process.MainWindowHandle) {
+                Write-Log "client $($process.Id) took the foreground, handed it back: $([SikuliWin32]::Focus($userWindow))"
             }
-            Protect-Desktop $Client.MainWindowHandle
         }
-        if ((Get-Date) -gt $deadline) { throw "Quick Play did not open $WorldName within $StartupTimeoutSec s" }
+        Protect-Clients
+        if ((Get-Date) -gt $deadline) { throw "$($offline -join ' and ') did not join within $StartupTimeoutSec s" }
         Update-Heartbeat
         Start-Sleep -Milliseconds 500
+        $offline = @(Get-OfflinePlayers)
     }
-    Remove-Item -LiteralPath $readyPath -Force -ErrorAction SilentlyContinue
-    if (-not $Client) { throw 'Quick Play finished but no Minecraft window was found' }
+    Write-Log "rcon: $(Invoke-Rcon "op $TesterName")"
+    Write-Log "rcon: $(Invoke-Rcon $PeerPlacement)"
 
     Set-Phase 'hud'
     $hwnd = $Client.MainWindowHandle
-    Wait-Client $hwnd ($HudSettleSec * 1000) 'while loading the world'
+    # Also outlasts the 5 s toast that every join to an offline-mode server shows
+    Wait-Client ($HudSettleSec * 1000) 'while loading the world'
     $size = [SikuliWin32]::ClientSize($hwnd)
     if ($size[0] -ne $ClientSize[0] -or $size[1] -ne $ClientSize[1]) {
         throw "Client area is $($size[0])x$($size[1]), the bundles are calibrated for $($ClientSize[0])x$($ClientSize[1])"
     }
     if (-not $UseSdlInput) { Set-ClientFocus $hwnd }
+    Assert-Online 'while loading the world'
 
     Set-Phase 'test'
     $env:SIKULI_MC_HWND = [string]$hwnd.ToInt64()
@@ -737,8 +933,8 @@ try {
     $null = $Sikuli.Handle
     $deadline = (Get-Date).AddSeconds($TestTimeoutSec)
     while (-not $Sikuli.HasExited) {
-        Assert-ClientAlive 'during the test'
-        Protect-Desktop $hwnd
+        Assert-Alive 'during the test'
+        Protect-Clients
         if ((Get-Date) -gt $deadline) { throw "Test did not finish within $TestTimeoutSec s" }
         Update-Heartbeat
         Start-Sleep -Milliseconds 250
@@ -750,6 +946,9 @@ try {
         if (-not $reason) { $reason = "SikuliX exited with $($Status.sikuliExitCode), pass marker found: $($Status.passMarker)" }
         throw $reason
     }
+    Assert-Alive 'during the test'
+    Assert-Connected
+    Assert-Online 'during the test'
     $Status.state = 'passed'
     $Status.phase = 'done'
 } catch {
@@ -757,6 +956,8 @@ try {
     $Status.error = $_.Exception.Message
     Write-Log "failed in phase $($Status.phase): $($Status.error)"
     $Status.clientLogTail = @(Get-Tail $Status.logs.client 30)
+    $Status.peerLogTail = @(Get-Tail $Status.logs.peer 30)
+    $Status.serverLogTail = @(Get-Tail $Status.logs.server 30)
     if ($Client -and -not $Client.HasExited) {
         try {
             $shot = Join-Path $RunDir 'failure.png'
@@ -767,7 +968,7 @@ try {
         }
     }
 } finally {
-    try { Stop-Client } catch { Write-Log "cleanup failed: $($_.Exception.Message)" }
+    try { Stop-Run } catch { Write-Log "cleanup failed: $($_.Exception.Message)" }
     if ($Status.state -ne 'passed') { $Status.state = 'failed' }
     if ($HoldsLock) { Remove-Item -LiteralPath $LockPath -Force -ErrorAction SilentlyContinue }
     $Status.finishedAt = (Get-Date).ToString('o')

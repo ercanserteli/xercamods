@@ -1,0 +1,32 @@
+{
+  "parent": "xercapaint:recipes/root",
+  "rewards": {
+    "recipes": [
+      "xercapaint:item_canvas_glass_2x3_from_w11_h111"
+    ]
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "xercapaint:item_canvas_glass"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "xercapaint:item_canvas_glass_2x3_from_w11_h111"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item",
+      "has_the_recipe"
+    ]
+  ]
+}

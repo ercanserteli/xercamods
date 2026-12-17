@@ -4,8 +4,10 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import xerca.xercapaint.CanvasSides;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
-import xerca.xercapaint.entity.EntityEasel;
+import xerca.xercapaint.entity.CanvasHolder;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
@@ -17,30 +19,30 @@ public class CanvasUpdatePacketHandler implements ServerPlayNetworking.PlayPaylo
     public static void processMessage(CanvasUpdatePacket msg, ServerPlayer pl) {
         ItemStack canvas;
         ItemStack palette;
-        EntityEasel easel = null;
+        CanvasHolder holder = null;
 
-        if (msg.easelId() > -1) {
-            Entity entity = pl.level().getEntity(msg.easelId());
+        if (msg.holderId() > -1) {
+            Entity entity = pl.level().getEntity(msg.holderId());
             if (entity == null) {
-                Mod.LOGGER.error("CanvasUpdatePacketHandler: Easel entity not found! easelId: {}", msg.easelId());
+                Mod.LOGGER.error("CanvasUpdatePacketHandler: Canvas holder entity not found! holderId: {}", msg.holderId());
                 return;
             }
-            if (!(entity instanceof EntityEasel entityEasel)) {
-                Mod.LOGGER.error("CanvasUpdatePacketHandler: Entity found is not an easel! easelId: {}", msg.easelId());
+            if (!(entity instanceof CanvasHolder canvasHolder)) {
+                Mod.LOGGER.error("CanvasUpdatePacketHandler: Entity found is not a canvas holder! holderId: {}", msg.holderId());
                 return;
             }
-            if (entityEasel.getPainter() == null || !entityEasel.getPainter().getUUID().equals(pl.getUUID())) {
-                Mod.LOGGER.warn("CanvasUpdatePacketHandler: Unauthorized paint update. easelId: {} player: {}", msg.easelId(), pl.getName().getString());
+            if (!canvasHolder.getPaintLock().isHeldBy(pl)) {
+                Mod.LOGGER.warn("CanvasUpdatePacketHandler: Unauthorized paint update. holderId: {} player: {}", msg.holderId(), pl.getName().getString());
                 return;
             }
-            if (pl.distanceToSqr(entityEasel) > 64.0D) {
-                Mod.LOGGER.warn("CanvasUpdatePacketHandler: Player too far from easel. easelId: {} player: {}", msg.easelId(), pl.getName().getString());
+            if (pl.distanceToSqr(entity) > 64.0D) {
+                Mod.LOGGER.warn("CanvasUpdatePacketHandler: Player too far from canvas holder. holderId: {} player: {}", msg.holderId(), pl.getName().getString());
                 return;
             }
-            easel = entityEasel;
-            canvas = easel.getItem();
+            holder = canvasHolder;
+            canvas = holder.getItem();
             if (!(canvas.getItem() instanceof ItemCanvas)) {
-                Mod.LOGGER.error("CanvasUpdatePacketHandler: Canvas not found inside easel!");
+                Mod.LOGGER.error("CanvasUpdatePacketHandler: Canvas not found inside canvas holder!");
                 return;
             }
             ItemStack mainHandItem = pl.getMainHandItem();
@@ -51,6 +53,8 @@ public class CanvasUpdatePacketHandler implements ServerPlayNetworking.PlayPaylo
                 palette = offHandItem;
             } else {
                 Mod.LOGGER.error("CanvasUpdatePacketHandler: Palette not found on player's hands!");
+                // This update comes from a closing editor, so its lock must not outlive the rejection
+                canvasHolder.getPaintLock().release();
                 return;
             }
         } else {
@@ -63,7 +67,14 @@ public class CanvasUpdatePacketHandler implements ServerPlayNetworking.PlayPaylo
             }
         }
 
-        if (!canvas.isEmpty() && canvas.getItem() instanceof ItemCanvas) {
+        if (!canvas.isEmpty() && canvas.getItem() instanceof ItemCanvas itemCanvas) {
+            if (!fitsCanvas(itemCanvas.getCanvasType(), msg.canvasType(), msg.pixels(), msg.sidePixels())) {
+                Mod.LOGGER.warn("CanvasUpdatePacketHandler: Painting does not fit the canvas. canvasId: {} player: {}", msg.canvasId(), pl.getName().getString());
+                if (holder != null) {
+                    holder.getPaintLock().release();
+                }
+                return;
+            }
             canvas.set(Items.CANVAS_PIXELS, Arrays.stream(msg.pixels()).boxed().toList());
             canvas.set(Items.CANVAS_ID, msg.canvasId());
             canvas.set(Items.CANVAS_VERSION, msg.version());
@@ -83,13 +94,21 @@ public class CanvasUpdatePacketHandler implements ServerPlayNetworking.PlayPaylo
                 palette.set(Items.PALETTE_CUSTOM_COLORS, new ItemPalette.ComponentCustomColor(msg.paletteColors()));
             }
 
-            if (easel != null) {
-                easel.setItem(canvas, false);
-                easel.setPainter(null);
+            if (holder != null) {
+                holder.savePainting(canvas);
+                holder.getPaintLock().release();
             }
 
             Mod.LOGGER.debug("Handling canvas update: Name: {} V: {}", msg.canvasId(), msg.version());
         }
+    }
+
+    /**
+     * Whether painted pixels and side pixels have the sizes of the canvas they are saved into
+     */
+    static boolean fitsCanvas(CanvasType canvasType, CanvasType paintedType, int[] pixels, int[] sidePixels) {
+        return canvasType == paintedType && pixels.length == CanvasType.getWidth(canvasType) * CanvasType.getHeight(canvasType)
+                && (sidePixels.length == 0 || sidePixels.length == CanvasSides.count(canvasType));
     }
 
     @Override
