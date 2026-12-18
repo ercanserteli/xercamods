@@ -7,7 +7,7 @@ import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.PaletteUtil;
 
-public record CanvasUpdatePacket(int[] pixels, boolean signed, String title, String canvasId, int version, int easelId,
+public record CanvasUpdatePacket(int[] pixels, boolean signed, String title, String canvasId, int version, int holderId,
                                  PaletteUtil.CustomColor[] paletteColors,
                                  CanvasType canvasType, boolean sidesActive,
                                  int[] sidePixels) implements CustomPacketPayload {
@@ -18,7 +18,7 @@ public record CanvasUpdatePacket(int[] pixels, boolean signed, String title, Str
         for (PaletteUtil.CustomColor color : paletteColors) {
             color.writeToBuffer(buf);
         }
-        buf.writeInt(easelId);
+        buf.writeInt(holderId);
         buf.writeByte(canvasType.toByte());
         buf.writeInt(version);
         buf.writeUtf(canvasId);
@@ -34,7 +34,7 @@ public record CanvasUpdatePacket(int[] pixels, boolean signed, String title, Str
         for (int i = 0; i < paletteColors.length; i++) {
             paletteColors[i] = new PaletteUtil.CustomColor(buf);
         }
-        int easelId = buf.readInt();
+        int holderId = buf.readInt();
         CanvasType canvasType = CanvasType.fromByte(buf.readByte());
         int version = buf.readInt();
         String canvasId = buf.readUtf(64);
@@ -44,7 +44,7 @@ public record CanvasUpdatePacket(int[] pixels, boolean signed, String title, Str
         int[] pixels = buf.readVarIntArray(area);
         boolean sidesActive = buf.readBoolean();
         int[] sidePixels = buf.readVarIntArray(xerca.xercapaint.CanvasSides.count(canvasType));
-        return new CanvasUpdatePacket(pixels, signed, title, canvasId, version, easelId, paletteColors, canvasType, sidesActive, sidePixels);
+        return new CanvasUpdatePacket(pixels, signed, title, canvasId, version, holderId, paletteColors, canvasType, sidesActive, sidePixels);
     }
 
     public CanvasUpdatePacket {

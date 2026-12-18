@@ -1,11 +1,18 @@
 package xerca.xercapaint.client;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetTooltipHolder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 
@@ -35,6 +42,16 @@ final class PaintClientTests {
             }
         });
         context.waitTick();
+    }
+
+    // Presses the key the current keyboard layout types the letter with, where the default bindings sit
+    static void pressLayoutKey(ClientGameTestContext context, int keyCode, int modifiers) {
+        int key = context.computeOnClient(client -> ControlBinding.layoutKey(keyCode, 0).key().getValue());
+        pressKey(context, key, 0, modifiers);
+    }
+
+    static boolean cursorVisible(Minecraft client) {
+        return GLFW.glfwGetInputMode(client.getWindow().handle(), GLFW.GLFW_CURSOR) == GLFW.GLFW_CURSOR_NORMAL;
     }
 
     static void clickAt(ClientGameTestContext context, double x, double y, int button) {
@@ -110,5 +127,10 @@ final class PaintClientTests {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Failed to read field " + owner.getSimpleName() + "." + name, e);
         }
+    }
+
+    static @Nullable Component tooltipMessage(AbstractWidget widget) {
+        Tooltip tooltip = PaintClientTests.<WidgetTooltipHolder>readField(widget, AbstractWidget.class, "tooltip").get();
+        return tooltip == null ? null : readField(tooltip, Tooltip.class, "message");
     }
 }

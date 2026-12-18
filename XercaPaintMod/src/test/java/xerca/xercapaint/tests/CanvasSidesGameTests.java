@@ -68,7 +68,7 @@ public class CanvasSidesGameTests {
 
     @GameTest
     public void canvasUpdatePacketRoundTripsSides(GameTestHelper helper) {
-        CanvasType type = CanvasType.LARGE;
+        CanvasType type = CanvasType.SIZE_2X2;
         int area = CanvasType.getWidth(type) * CanvasType.getHeight(type);
         int[] pixels = new int[area];
         Arrays.fill(pixels, 0xFF112233);

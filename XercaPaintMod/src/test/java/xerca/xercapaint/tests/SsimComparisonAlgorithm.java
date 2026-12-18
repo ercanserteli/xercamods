@@ -43,6 +43,13 @@ public record SsimComparisonAlgorithm(double threshold, int window) implements T
     }
 
     /**
+     * Mean SSIM of two equally sized ARGB images given as row-major pixel arrays.
+     */
+    public double similarity(int[] a, int[] b, int width, int height) {
+        return meanSsim(toLuminance(a, 0, 0, width, width, height), toLuminance(b, 0, 0, width, width, height), width, height);
+    }
+
+    /**
      * Extract an nw x nh luminance block from {@code data} (row stride {@code stride}) at (offX, offY).
      */
     private static double[] toLuminance(int[] data, int offX, int offY, int stride, int nw, int nh) {
