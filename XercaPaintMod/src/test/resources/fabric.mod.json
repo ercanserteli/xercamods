@@ -11,8 +11,11 @@
       "xerca.xercapaint.tests.CanvasSidesGameTests",
       "xerca.xercapaint.tests.CanvasTagCompatibilityGameTests",
       "xerca.xercapaint.tests.CanvasRecipeGameTests",
+      "xerca.xercapaint.tests.CanvasSizeGameTests",
+      "xerca.xercapaint.tests.CanvasCornerGameTests",
       "xerca.xercapaint.tests.PaletteDropperGameTests",
-      "xerca.xercapaint.tests.EaselTests"
+      "xerca.xercapaint.tests.EaselTests",
+      "xerca.xercapaint.tests.CanvasWallPaintingGameTests"
     ]
   },
   "depends": {

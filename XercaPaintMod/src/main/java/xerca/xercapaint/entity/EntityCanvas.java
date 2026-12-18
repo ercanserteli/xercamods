@@ -4,6 +4,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,12 +16,15 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -36,8 +40,11 @@ import org.jetbrains.annotations.Nullable;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.item.ItemCanvas;
+import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.packets.ClientboundAddCanvasPacket;
+import xerca.xercapaint.packets.OpenGuiPacket;
 import xerca.xercapaint.packets.PictureRequestPacket;
+import xerca.xercapaint.packets.PictureSendPacket;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -45,36 +52,35 @@ import java.util.Objects;
 import java.util.Set;
 
 
-public class EntityCanvas extends HangingEntity {
+public class EntityCanvas extends HangingEntity implements CanvasHolder {
     private static final int[] NO_PIXELS = new int[0];
+    /**
+     * One canvas pixel in blocks
+     */
+    private static final double EDGE_LEEWAY = 1.0D / 16.0D;
 
     private String canvasName = "";
-    @Nullable
-    private String canvasTitle;
-    @Nullable
-    private String canvasAuthor;
-    private int canvasVersion;
-    private int canvasGeneration;
-    private boolean canvasSigned;
+    private final PaintLock paintLock = new PaintLock();
     private int tickCounter1;
     private CanvasType canvasType = CanvasType.SMALL;
     private boolean glass;
     private static final EntityDataAccessor<Integer> ROTATION = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.INT);
-    public static final Map<String, Picture> PICTURES = Maps.newHashMap();
+    private static final EntityDataAccessor<Integer> CANVAS_VERSION = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> CANVAS_ROTATION_LOCKED = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> CANVAS_SIGNED = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> CANVAS_TITLE = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> CANVAS_AUTHOR = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> CANVAS_GENERATION = SynchedEntityData.defineId(EntityCanvas.class, EntityDataSerializers.INT);
+    // Concurrent since the integrated server and the client thread share it in singleplayer
+    public static final Map<String, Picture> PICTURES = Maps.newConcurrentMap();
     private static final Set<String> PICTURE_REQUESTS = Sets.newHashSet();
 
     public EntityCanvas(Level world, CompoundTag canvasNBT, BlockPos pos, Direction facing, CanvasType canvasType, boolean glass, int rotation) {
         super(Entities.CANVAS, world, pos);
         this.canvasName = canvasNBT.getString(ItemCanvas.TAG_CANVAS_ID);
-        this.canvasVersion = canvasNBT.getInt(ItemCanvas.TAG_VERSION);
-        if (canvasNBT.contains(ItemCanvas.TAG_TITLE) && canvasNBT.contains(ItemCanvas.TAG_AUTHOR)) {
-            this.canvasSigned = true;
-            this.canvasTitle = canvasNBT.getString(ItemCanvas.TAG_TITLE);
-            this.canvasAuthor = canvasNBT.getString(ItemCanvas.TAG_AUTHOR);
-            this.canvasGeneration = canvasNBT.getInt(ItemCanvas.TAG_GENERATION);
-        } else {
-            this.canvasSigned = false;
-        }
+        int version = canvasNBT.getInt(ItemCanvas.TAG_VERSION);
+        this.setCanvasVersion(version);
+        this.readSignature(canvasNBT);
         this.canvasType = canvasType;
         this.glass = glass;
         this.setRotation(rotation);
@@ -82,10 +88,33 @@ public class EntityCanvas extends HangingEntity {
         this.setDirection(facing);
 
         Picture picture = PICTURES.get(canvasName);
-        if (picture == null || picture.version < canvasVersion) {
-            PICTURES.put(canvasName, new Picture(canvasVersion, canvasNBT.getIntArray(ItemCanvas.TAG_PIXELS),
-                    canvasNBT.getBoolean(ItemCanvas.TAG_SIDES_ACTIVE), canvasNBT.getIntArray(ItemCanvas.TAG_SIDE_PIXELS)));
+        if (picture == null || picture.version < version) {
+            PICTURES.put(canvasName, pictureOf(canvasNBT, version));
         }
+    }
+
+    private void readSignature(CompoundTag canvasNBT) {
+        if (canvasNBT.contains(ItemCanvas.TAG_TITLE) && canvasNBT.contains(ItemCanvas.TAG_AUTHOR)) {
+            setSignature(true, canvasNBT.getString(ItemCanvas.TAG_TITLE), canvasNBT.getString(ItemCanvas.TAG_AUTHOR), canvasNBT.getInt(ItemCanvas.TAG_GENERATION));
+        } else {
+            setSignature(false, "", "", 0);
+        }
+    }
+
+    private void setSignature(boolean signed, String title, String author, int generation) {
+        this.getEntityData().set(CANVAS_SIGNED, signed);
+        this.getEntityData().set(CANVAS_TITLE, title);
+        this.getEntityData().set(CANVAS_AUTHOR, author);
+        this.getEntityData().set(CANVAS_GENERATION, generation);
+    }
+
+    public boolean isSigned() {
+        return this.getEntityData().get(CANVAS_SIGNED);
+    }
+
+    private static Picture pictureOf(CompoundTag canvasNBT, int version) {
+        return new Picture(version, canvasNBT.getIntArray(ItemCanvas.TAG_PIXELS),
+                canvasNBT.getBoolean(ItemCanvas.TAG_SIDES_ACTIVE), canvasNBT.getIntArray(ItemCanvas.TAG_SIDE_PIXELS));
     }
 
     public EntityCanvas(EntityType<? extends HangingEntity> entityCanvasEntityType, Level world) {
@@ -95,6 +124,20 @@ public class EntityCanvas extends HangingEntity {
     @Override
     protected void defineSynchedData() {
         this.getEntityData().define(ROTATION, 0);
+        this.getEntityData().define(CANVAS_VERSION, 0);
+        this.getEntityData().define(CANVAS_ROTATION_LOCKED, false);
+        this.getEntityData().define(CANVAS_SIGNED, false);
+        this.getEntityData().define(CANVAS_TITLE, "");
+        this.getEntityData().define(CANVAS_AUTHOR, "");
+        this.getEntityData().define(CANVAS_GENERATION, 0);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (CANVAS_VERSION.equals(key) && this.level().isClientSide) {
+            requestPictureIfStale();
+        }
     }
 
     @Override
@@ -153,7 +196,11 @@ public class EntityCanvas extends HangingEntity {
     }
 
     public int getCanvasVersion() {
-        return canvasVersion;
+        return this.getEntityData().get(CANVAS_VERSION);
+    }
+
+    private void setCanvasVersion(int version) {
+        this.getEntityData().set(CANVAS_VERSION, version);
     }
 
     @Override
@@ -163,28 +210,89 @@ public class EntityCanvas extends HangingEntity {
             if (brokenEntity instanceof Player player && player.getAbilities().instabuild) {
                 return;
             }
+            this.spawnAtLocation(getItem());
+        }
+    }
 
-            ItemStack canvasItem = new ItemStack(ItemCanvas.canvasItemFor(canvasType, glass));
-            CompoundTag nbt = new CompoundTag();
-            nbt.putString(ItemCanvas.TAG_CANVAS_ID, canvasName);
-            nbt.putInt(ItemCanvas.TAG_VERSION, canvasVersion);
-            nbt.putInt(ItemCanvas.TAG_GENERATION, 0);
-            if (canvasSigned && canvasAuthor != null && canvasTitle != null) {
-                nbt.putString(ItemCanvas.TAG_AUTHOR, canvasAuthor);
-                nbt.putString(ItemCanvas.TAG_TITLE, canvasTitle);
-                nbt.putInt(ItemCanvas.TAG_GENERATION, canvasGeneration);
+    @Override
+    public ItemStack getItem() {
+        ItemStack canvasItem = new ItemStack(ItemCanvas.canvasItemFor(canvasType, glass));
+        CompoundTag nbt = new CompoundTag();
+        nbt.putString(ItemCanvas.TAG_CANVAS_ID, canvasName);
+        nbt.putInt(ItemCanvas.TAG_VERSION, getCanvasVersion());
+        // Generation 0 marks an unsigned painting, which the copy recipe must not take for a blank canvas
+        nbt.putInt(ItemCanvas.TAG_GENERATION, this.getEntityData().get(CANVAS_GENERATION));
+        if (isSigned()) {
+            nbt.putString(ItemCanvas.TAG_AUTHOR, this.getEntityData().get(CANVAS_AUTHOR));
+            nbt.putString(ItemCanvas.TAG_TITLE, this.getEntityData().get(CANVAS_TITLE));
+        }
+        Picture picture = PICTURES.get(canvasName);
+        if (picture != null) {
+            nbt.putIntArray(ItemCanvas.TAG_PIXELS, picture.pixels());
+            if (picture.sidePixels().length > 0) {
+                nbt.putBoolean(ItemCanvas.TAG_SIDES_ACTIVE, picture.sidesActive());
+                nbt.putIntArray(ItemCanvas.TAG_SIDE_PIXELS, picture.sidePixels());
             }
-            Picture picture = PICTURES.get(canvasName);
-            if (picture != null) {
-                nbt.putIntArray(ItemCanvas.TAG_PIXELS, picture.pixels());
-                if (picture.sidePixels().length > 0) {
-                    nbt.putBoolean(ItemCanvas.TAG_SIDES_ACTIVE, picture.sidesActive());
-                    nbt.putIntArray(ItemCanvas.TAG_SIDE_PIXELS, picture.sidePixels());
-                }
-            }
+        }
 
-            canvasItem.setTag(nbt);
-            this.spawnAtLocation(canvasItem);
+        canvasItem.setTag(nbt);
+        return canvasItem;
+    }
+
+    @Override
+    public void savePainting(ItemStack canvasStack) {
+        CompoundTag canvasNBT = canvasStack.getTag();
+        if (canvasNBT == null || !canvasName.equals(canvasNBT.getString(ItemCanvas.TAG_CANVAS_ID)) || !canvasNBT.contains(ItemCanvas.TAG_PIXELS)) {
+            Mod.LOGGER.warn("Rejected a painting without pixels or with another id for canvas {}", canvasName);
+            return;
+        }
+        // Only the server advances the version, which must grow past every canvas sharing the picture for clients to redraw
+        Picture shared = PICTURES.get(canvasName);
+        int version = Math.max(getCanvasVersion(), shared == null ? 0 : shared.version()) + 1;
+        Picture picture = pictureOf(canvasNBT, version);
+        PICTURES.put(canvasName, picture);
+        readSignature(canvasNBT);
+        // Sent ahead of the version change, so tracking clients already hold the picture when they redraw
+        FriendlyByteBuf packet = picturePacket(picture);
+        for (ServerPlayer player : PlayerLookup.tracking(this)) {
+            ServerPlayNetworking.send(player, Mod.PICTURE_SEND_PACKET_ID, new FriendlyByteBuf(packet.copy()));
+        }
+        setCanvasVersion(version);
+    }
+
+    private FriendlyByteBuf picturePacket(Picture picture) {
+        return new PictureSendPacket(canvasName, picture.version(), picture.pixels(), picture.sidesActive(), picture.sidePixels()).encode();
+    }
+
+    @Override
+    public PaintLock getPaintLock() {
+        return paintLock;
+    }
+
+    @Override
+    public boolean hurt(DamageSource damageSource, float amount) {
+        if (this.level().isClientSide || paintLock.getPainter() == null || this.isInvulnerableTo(damageSource)) {
+            return super.hurt(damageSource, amount);
+        }
+        paintLock.breakOrDefer(() -> super.hurt(damageSource, amount));
+        return true;
+    }
+
+    @Override
+    public void push(double x, double y, double z) {
+        if (paintLock.getPainter() == null || x * x + y * y + z * z <= 0) {
+            super.push(x, y, z);
+        } else {
+            paintLock.breakOrDefer(() -> super.push(x, y, z));
+        }
+    }
+
+    @Override
+    public void move(MoverType moverType, Vec3 movement) {
+        if (paintLock.getPainter() == null || movement.lengthSqr() <= 0) {
+            super.move(moverType, movement);
+        } else {
+            paintLock.breakOrDefer(() -> super.move(moverType, movement));
         }
     }
 
@@ -198,10 +306,20 @@ public class EntityCanvas extends HangingEntity {
         if (shouldCheckSurvival && !this.level().isClientSide) {
             this.tickCounter1 = 0;
             if (this.isAlive() && !this.survives()) {
-                this.remove(RemovalReason.DISCARDED);
-                this.dropItem(null);
+                paintLock.breakOrDefer(() -> {
+                    this.remove(RemovalReason.DISCARDED);
+                    this.dropItem(null);
+                });
             }
         }
+        if (!this.level().isClientSide) {
+            // Another canvas of the same picture may have advanced it, which this canvas's trackers must redraw too
+            Picture shared = PICTURES.get(canvasName);
+            if (shared != null && shared.version() > getCanvasVersion()) {
+                setCanvasVersion(shared.version());
+            }
+        }
+        paintLock.tick(this);
     }
 
     @Override
@@ -272,19 +390,55 @@ public class EntityCanvas extends HangingEntity {
 
     @Override
     public boolean survives() {
-        if (direction.getAxis().isHorizontal()) {
-            return super.survives();
-        }
         Level level = this.level();
         if (!level.noCollision(this)) {
             return false;
+        }
+        boolean supported;
+        if (this.direction.getAxis().isHorizontal()) {
+            supported = wallSupported(level);
         } else {
             BlockPos supportPos = this.pos.relative(this.direction.getOpposite());
-            BlockState state = level.getBlockState(supportPos);
-            return (state.isFaceSturdy(level, supportPos, this.direction) ||
-                    (this.direction.getAxis().isHorizontal() && DiodeBlock.isDiode(state)))
-                    && level.getEntities(this, this.getBoundingBox(), HANGING_ENTITY).isEmpty();
+            supported = level.getBlockState(supportPos).isFaceSturdy(level, supportPos, this.direction);
         }
+        return supported && level.getEntities(this, this.getBoundingBox(), this::blocksPlacement).isEmpty();
+    }
+
+    /**
+     * Only other canvases may share the rim, since a 1.20.1 painting or item frame pops off when anything hangs in its box
+     */
+    private boolean blocksPlacement(Entity other) {
+        return other instanceof EntityCanvas ? other.getBoundingBox().intersects(this.coexistenceBox()) : HANGING_ENTITY.test(other);
+    }
+
+    /**
+     * The support check of vanilla's survives, which also checks every hanging entity in the full bounding box
+     */
+    private boolean wallSupported(Level level) {
+        int blocksWide = Math.max(1, this.getWidth() / 16);
+        int blocksHigh = Math.max(1, this.getHeight() / 16);
+        BlockPos supportOrigin = this.pos.relative(this.direction.getOpposite());
+        Direction along = this.direction.getCounterClockWise();
+        BlockPos.MutableBlockPos supportPos = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < blocksWide; k++) {
+            for (int l = 0; l < blocksHigh; l++) {
+                supportPos.set(supportOrigin).move(along, k + (blocksWide - 1) / -2).move(Direction.UP, l + (blocksHigh - 1) / -2);
+                BlockState state = level.getBlockState(supportPos);
+                if (!state.isSolid() && !DiodeBlock.isDiode(state)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The bounding box without its one-pixel rim along the canvas plane, so canvases may overlap there and meet at inner corners
+     */
+    private AABB coexistenceBox() {
+        Direction.Axis axis = this.direction.getAxis();
+        return this.getBoundingBox().deflate(axis == Direction.Axis.X ? 0.0D : EDGE_LEEWAY,
+                axis == Direction.Axis.Y ? 0.0D : EDGE_LEEWAY, axis == Direction.Axis.Z ? 0.0D : EDGE_LEEWAY);
     }
 
     @Override
@@ -298,6 +452,17 @@ public class EntityCanvas extends HangingEntity {
 
     private void setRotation(int rotation) {
         this.getEntityData().set(ROTATION, rotation % 4);
+    }
+
+    /**
+     * Whether right clicks leave a square canvas's rotation alone; kept on the placed canvas only, not on its item
+     */
+    public boolean isRotationLocked() {
+        return this.getEntityData().get(CANVAS_ROTATION_LOCKED);
+    }
+
+    public void setRotationLocked(boolean locked) {
+        this.getEntityData().set(CANVAS_ROTATION_LOCKED, locked);
     }
 
     @Override
@@ -315,19 +480,14 @@ public class EntityCanvas extends HangingEntity {
         if (tagCompound.contains("canvas")) {
             canvasNBT = tagCompound.getCompound("canvas");
         }
-        this.canvasSigned = canvasNBT.contains(ItemCanvas.TAG_AUTHOR) && canvasNBT.contains(ItemCanvas.TAG_TITLE);
         this.canvasName = canvasNBT.getString(ItemCanvas.TAG_CANVAS_ID);
-        this.canvasVersion = canvasNBT.getInt(ItemCanvas.TAG_VERSION);
-        if (canvasSigned) {
-            this.canvasAuthor = canvasNBT.getString(ItemCanvas.TAG_AUTHOR);
-            this.canvasTitle = canvasNBT.getString(ItemCanvas.TAG_TITLE);
-            this.canvasGeneration = canvasNBT.getInt(ItemCanvas.TAG_GENERATION);
-        }
+        int version = canvasNBT.getInt(ItemCanvas.TAG_VERSION);
+        this.setCanvasVersion(version);
+        this.readSignature(canvasNBT);
 
         Picture picture = PICTURES.get(canvasName);
-        if (picture == null || picture.version < canvasVersion) {
-            PICTURES.put(canvasName, new Picture(canvasVersion, canvasNBT.getIntArray(ItemCanvas.TAG_PIXELS),
-                    canvasNBT.getBoolean(ItemCanvas.TAG_SIDES_ACTIVE), canvasNBT.getIntArray(ItemCanvas.TAG_SIDE_PIXELS)));
+        if (picture == null || picture.version < version) {
+            PICTURES.put(canvasName, pictureOf(canvasNBT, version));
         }
 
         this.canvasType = CanvasType.fromByte(tagCompound.getByte("ctype"));
@@ -340,6 +500,7 @@ public class EntityCanvas extends HangingEntity {
             this.setDirection(Direction.from3DDataValue(tagCompound.getByte("RealFace")));
         }
         this.setRotation(tagCompound.getByte("Rotation"));
+        this.setRotationLocked(tagCompound.getBoolean("RotationLocked"));
     }
 
     @Override
@@ -349,16 +510,17 @@ public class EntityCanvas extends HangingEntity {
         tagCompound.putInt("TileY", blockpos.getY());
         tagCompound.putInt("TileZ", blockpos.getZ());
         tagCompound.putString(ItemCanvas.TAG_CANVAS_ID, canvasName);
-        tagCompound.putInt(ItemCanvas.TAG_VERSION, canvasVersion);
-        if (canvasSigned && canvasAuthor != null && canvasTitle != null) {
-            tagCompound.putString(ItemCanvas.TAG_AUTHOR, canvasAuthor);
-            tagCompound.putString(ItemCanvas.TAG_TITLE, canvasTitle);
-            tagCompound.putInt(ItemCanvas.TAG_GENERATION, canvasGeneration);
+        tagCompound.putInt(ItemCanvas.TAG_VERSION, getCanvasVersion());
+        if (isSigned()) {
+            tagCompound.putString(ItemCanvas.TAG_AUTHOR, this.getEntityData().get(CANVAS_AUTHOR));
+            tagCompound.putString(ItemCanvas.TAG_TITLE, this.getEntityData().get(CANVAS_TITLE));
+            tagCompound.putInt(ItemCanvas.TAG_GENERATION, this.getEntityData().get(CANVAS_GENERATION));
         }
         tagCompound.putByte("ctype", canvasType.toByte());
         tagCompound.putBoolean("glass", glass);
         tagCompound.putByte("RealFace", (byte) this.direction.get3DDataValue());
         tagCompound.putByte("Rotation", (byte) this.getRotation());
+        tagCompound.putBoolean("RotationLocked", isRotationLocked());
 
         Picture picture = PICTURES.get(canvasName);
         if (picture != null) {
@@ -370,7 +532,11 @@ public class EntityCanvas extends HangingEntity {
         }
     }
 
-    private void requestPicture() {
+    private void requestPictureIfStale() {
+        Picture picture = PICTURES.get(canvasName);
+        if (canvasName.isEmpty() || (picture != null && picture.version >= getCanvasVersion())) {
+            return;
+        }
         if (!isPictureRequested(canvasName)) {
             markPictureRequested(canvasName);
             PictureRequestPacket pack = new PictureRequestPacket(canvasName);
@@ -383,12 +549,8 @@ public class EntityCanvas extends HangingEntity {
         super.recreateFromPacket(clientboundAddEntityPacket);
         if (clientboundAddEntityPacket instanceof ClientboundAddCanvasPacket cp) {
             this.canvasName = cp.getCanvasName();
-            this.canvasVersion = cp.getCanvasVersion();
-
-            Picture picture = PICTURES.get(canvasName);
-            if (picture == null || picture.version < canvasVersion) {
-                requestPicture();
-            }
+            this.setCanvasVersion(cp.getCanvasVersion());
+            requestPictureIfStale();
             direction = Direction.from3DDataValue(cp.getDirectionVal());
             canvasType = CanvasType.fromByte(cp.getCanvasTypeVal());
             glass = cp.isGlass();
@@ -400,13 +562,37 @@ public class EntityCanvas extends HangingEntity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (canvasType == CanvasType.SMALL || canvasType == CanvasType.LARGE) {
+        // A palette opens the editor on an unsigned canvas and the view on a signed one
+        if (player.getItemInHand(hand).getItem() instanceof ItemPalette) {
+            if (this.level().isClientSide) {
+                return InteractionResult.SUCCESS;
+            }
+            if (!isSigned()) {
+                openEditor(player, hand);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                ServerPlayNetworking.send(serverPlayer, Mod.OPEN_GUI_PACKET_ID, new OpenGuiPacket(this.getId(), true, false, hand).encode());
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (canvasType.isSquare() && !isRotationLocked()) {
             if (!this.level().isClientSide) {
                 setRotation(getRotation() + 1);
             }
             return InteractionResult.SUCCESS;
         } else {
             return InteractionResult.PASS;
+        }
+    }
+
+    private void openEditor(Player player, InteractionHand hand) {
+        boolean allowed = paintLock.tryAcquire(player);
+        if (player instanceof ServerPlayer serverPlayer) {
+            Picture picture = PICTURES.get(canvasName);
+            if (allowed && picture != null) {
+                // The editor starts from the client's copy of the picture, which must not lag behind
+                ServerPlayNetworking.send(serverPlayer, Mod.PICTURE_SEND_PACKET_ID, picturePacket(picture));
+            }
+            ServerPlayNetworking.send(serverPlayer, Mod.OPEN_GUI_PACKET_ID, new OpenGuiPacket(this.getId(), allowed, true, hand).encode());
         }
     }
 

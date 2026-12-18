@@ -6,7 +6,6 @@ import xerca.xercapaint.CanvasSides;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.PaletteUtil;
-import xerca.xercapaint.entity.EntityEasel;
 
 import java.util.Arrays;
 
@@ -18,12 +17,12 @@ public class CanvasUpdatePacket {
     private CanvasType canvasType;
     private String name; //name must be unique
     private int version;
-    private int easelId;
+    private int holderId;
     private boolean sidesActive;
     private int[] sidePixels;
     private boolean messageIsValid;
 
-    public CanvasUpdatePacket(int[] pixels, boolean signed, String title, String name, int version, EntityEasel easel, PaletteUtil.CustomColor[] paletteColors, CanvasType canvasType, boolean sidesActive, int[] sidePixels) {
+    public CanvasUpdatePacket(int[] pixels, boolean signed, String title, String name, int version, int holderId, PaletteUtil.CustomColor[] paletteColors, CanvasType canvasType, boolean sidesActive, int[] sidePixels) {
         this.paletteColors = Arrays.copyOfRange(paletteColors, 0, 12);
         this.signed = signed;
         this.title = title;
@@ -34,11 +33,7 @@ public class CanvasUpdatePacket {
         this.pixels = Arrays.copyOfRange(pixels, 0, area);
         this.sidesActive = sidesActive;
         this.sidePixels = Arrays.copyOfRange(sidePixels, 0, CanvasSides.count(canvasType));
-        if (easel == null) {
-            easelId = -1;
-        } else {
-            easelId = easel.getId();
-        }
+        this.holderId = holderId;
     }
 
     public CanvasUpdatePacket() {
@@ -50,7 +45,7 @@ public class CanvasUpdatePacket {
         for (PaletteUtil.CustomColor color : paletteColors) {
             color.writeToBuffer(buf);
         }
-        buf.writeInt(easelId);
+        buf.writeInt(holderId);
         buf.writeByte(canvasType.toByte());
         buf.writeInt(version);
         buf.writeUtf(name);
@@ -69,7 +64,7 @@ public class CanvasUpdatePacket {
             for (int i = 0; i < result.paletteColors.length; i++) {
                 result.paletteColors[i] = new PaletteUtil.CustomColor(buf);
             }
-            result.easelId = buf.readInt();
+            result.holderId = buf.readInt();
             result.canvasType = CanvasType.fromByte(buf.readByte());
             result.version = buf.readInt();
             result.name = buf.readUtf(64);
@@ -115,8 +110,8 @@ public class CanvasUpdatePacket {
         return version;
     }
 
-    public int getEaselId() {
-        return easelId;
+    public int getHolderId() {
+        return holderId;
     }
 
     public CanvasType getCanvasType() {

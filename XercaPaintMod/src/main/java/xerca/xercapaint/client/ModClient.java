@@ -8,16 +8,20 @@ import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.item.ClampedItemPropertyFunction;
 import net.fabricmc.fabric.api.object.builder.v1.client.model.FabricModelPredicateProviderRegistry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.entity.Entities;
+import xerca.xercapaint.entity.EntityCanvas;
 import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
@@ -51,6 +55,34 @@ public class ModClient implements ClientModInitializer {
                     Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
                     canvasItem.getCanvasType(), canvasItem.isGlass(), easel));
         }
+    }
+
+    /**
+     * Whether the open screen is the editor of this canvas holder, or the controls screen over that editor
+     */
+    public static boolean isEditing(Entity holder) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof PaintControlsScreen controls) {
+            screen = controls.parent;
+        }
+        return screen instanceof GuiCanvasEdit editor && editor.isEditing(holder);
+    }
+
+    public static void showCanvasGui(EntityCanvas canvas, ItemStack paletteStack) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack canvasStack = canvas.getItem();
+        if (paletteStack.isEmpty()) {
+            minecraft.setScreen(new GuiCanvasView(canvasStack, Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
+                    canvas.getCanvasType(), canvas.isGlass(), canvas));
+            return;
+        }
+        CompoundTag canvasTag = canvasStack.getTag();
+        if (minecraft.player == null || canvasTag == null || !canvasTag.contains(ItemCanvas.TAG_PIXELS)) {
+            Mod.LOGGER.error("Could not find the picture of canvas {} to edit", canvas.getCanvasName());
+            return;
+        }
+        minecraft.setScreen(new GuiCanvasEdit(minecraft.player, canvasStack, paletteStack,
+                Component.translatable(ITEM_CANVAS_TRANSLATION_KEY), canvas.getCanvasType(), canvas.isGlass(), canvas));
     }
 
     public static void showCanvasGui(Player player) {
@@ -91,14 +123,10 @@ public class ModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         canvasItemRenderer = new CanvasItemRenderer(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_LARGE, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_LONG, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_TALL, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_GLASS, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_GLASS_LARGE, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_GLASS_LONG, canvasItemRenderer);
-        BuiltinItemRendererRegistry.INSTANCE.register(Items.ITEM_CANVAS_GLASS_TALL, canvasItemRenderer);
+        for (CanvasType canvasType : CanvasType.values()) {
+            BuiltinItemRendererRegistry.INSTANCE.register(ItemCanvas.canvasItemFor(canvasType, false), canvasItemRenderer);
+            BuiltinItemRendererRegistry.INSTANCE.register(ItemCanvas.canvasItemFor(canvasType, true), canvasItemRenderer);
+        }
 
         EntityRendererRegistry.register(Entities.EASEL, new RenderEntityEasel.RenderEntityEaselFactory());
         EntityRendererRegistry.register(Entities.CANVAS, new RenderEntityCanvas.RenderEntityCanvasFactory());
@@ -112,14 +140,10 @@ public class ModClient implements ClientModInitializer {
         };
         ClampedItemPropertyFunction colors = (stack, worldIn, entityIn, i) ->
                 ItemPalette.basicColorCount(stack) / 16.0F;
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_LARGE, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_LONG, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_TALL, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_GLASS, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_GLASS_LARGE, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_GLASS_LONG, Mod.id(DRAWN_PREDICATE_ID), drawn);
-        FabricModelPredicateProviderRegistry.register(Items.ITEM_CANVAS_GLASS_TALL, Mod.id(DRAWN_PREDICATE_ID), drawn);
+        for (CanvasType canvasType : CanvasType.values()) {
+            FabricModelPredicateProviderRegistry.register(ItemCanvas.canvasItemFor(canvasType, false), Mod.id(DRAWN_PREDICATE_ID), drawn);
+            FabricModelPredicateProviderRegistry.register(ItemCanvas.canvasItemFor(canvasType, true), Mod.id(DRAWN_PREDICATE_ID), drawn);
+        }
         FabricModelPredicateProviderRegistry.register(Items.ITEM_PALETTE, Mod.id("colors"), colors);
 
         ClientPlayNetworking.registerGlobalReceiver(Mod.CLOSE_GUI_PACKET_ID, new CloseGuiPacketHandler());

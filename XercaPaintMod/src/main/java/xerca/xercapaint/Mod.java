@@ -20,6 +20,7 @@ public class Mod implements ModInitializer {
 
     public static final ResourceLocation CANVAS_UPDATE_PACKET_ID = id("canvas_update");
     public static final ResourceLocation CANVAS_MINI_UPDATE_PACKET_ID = id("canvas_mini_update");
+    public static final ResourceLocation CANVAS_ROTATION_LOCK_PACKET_ID = id("canvas_rotation_lock");
     public static final ResourceLocation CLOSE_GUI_PACKET_ID = id("close_gui");
     public static final ResourceLocation EASEL_LEFT_PACKET_ID = id("easel_left");
     public static final ResourceLocation EXPORT_PAINTING_PACKET_ID = id("export_painting");
@@ -40,6 +41,7 @@ public class Mod implements ModInitializer {
 
         ServerPlayNetworking.registerGlobalReceiver(CANVAS_UPDATE_PACKET_ID, new CanvasUpdatePacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(CANVAS_MINI_UPDATE_PACKET_ID, new CanvasMiniUpdatePacketHandler());
+        ServerPlayNetworking.registerGlobalReceiver(CANVAS_ROTATION_LOCK_PACKET_ID, new CanvasRotationLockPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(EASEL_LEFT_PACKET_ID, new EaselLeftPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(IMPORT_PAINTING_SEND_PACKET_ID, new ImportPaintingSendPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(PALETTE_UPDATE_PACKET_ID, new PaletteUpdatePacketHandler());

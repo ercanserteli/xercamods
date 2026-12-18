@@ -5,7 +5,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import xerca.xercapaint.CanvasSides;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
-import xerca.xercapaint.entity.EntityEasel;
 
 import java.util.Arrays;
 
@@ -14,12 +13,12 @@ public class CanvasMiniUpdatePacket {
     private CanvasType canvasType;
     private String name; //name must be unique
     private int version;
-    private int easelId;
+    private int holderId;
     private boolean sidesActive;
     private int[] sidePixels;
     private boolean messageIsValid;
 
-    public CanvasMiniUpdatePacket(int[] pixels, String name, int version, EntityEasel easel, CanvasType canvasType, boolean sidesActive, int[] sidePixels) {
+    public CanvasMiniUpdatePacket(int[] pixels, String name, int version, int holderId, CanvasType canvasType, boolean sidesActive, int[] sidePixels) {
         this.name = name;
         this.version = version;
         this.canvasType = canvasType;
@@ -27,11 +26,7 @@ public class CanvasMiniUpdatePacket {
         this.pixels = Arrays.copyOfRange(pixels, 0, area);
         this.sidesActive = sidesActive;
         this.sidePixels = Arrays.copyOfRange(sidePixels, 0, CanvasSides.count(canvasType));
-        if (easel == null) {
-            easelId = -1;
-        } else {
-            easelId = easel.getId();
-        }
+        this.holderId = holderId;
     }
 
     public CanvasMiniUpdatePacket() {
@@ -40,7 +35,7 @@ public class CanvasMiniUpdatePacket {
 
     public FriendlyByteBuf encode() {
         FriendlyByteBuf buf = PacketByteBufs.create();
-        buf.writeInt(easelId);
+        buf.writeInt(holderId);
         buf.writeByte(canvasType.toByte());
         buf.writeInt(version);
         buf.writeUtf(name);
@@ -53,7 +48,7 @@ public class CanvasMiniUpdatePacket {
     public static CanvasMiniUpdatePacket decode(FriendlyByteBuf buf) {
         CanvasMiniUpdatePacket result = new CanvasMiniUpdatePacket();
         try {
-            result.easelId = buf.readInt();
+            result.holderId = buf.readInt();
             result.canvasType = CanvasType.fromByte(buf.readByte());
             result.version = buf.readInt();
             result.name = buf.readUtf(64);
@@ -85,8 +80,8 @@ public class CanvasMiniUpdatePacket {
         return version;
     }
 
-    public int getEaselId() {
-        return easelId;
+    public int getHolderId() {
+        return holderId;
     }
 
     public CanvasType getCanvasType() {

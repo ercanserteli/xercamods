@@ -20,11 +20,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import xerca.xercapaint.CanvasSides;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.PaletteUtil;
 import xerca.xercapaint.entity.EntityCanvas;
 import xerca.xercapaint.item.ItemCanvas;
 
+import java.util.Arrays;
 import java.util.Map;
 
 @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
@@ -37,13 +39,19 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
      * Alpha of the faint glass sheet drawn behind a tinted glass painting so transparent pixels are tinted too
      */
     private static final int GLASS_TINT_OVERLAY_ALPHA = 0x40;
+    /**
+     * Edge face recess per squared block of camera distance; the fixed-point depth buffer's step grows with the square of the distance
+     */
+    private static final double EDGE_INSET_PER_DISTANCE_SQR = 5.0E-6;
+    /**
+     * Largest recess per axis step in blocks, reached at about 64 blocks, so the deepest edge face stays within the one-pixel rim
+     */
+    private static final double MAX_EDGE_INSET_STEP = 1.0 / 48.0;
     private static final int[] EMPTY_PIXELS;
 
     static {
-        EMPTY_PIXELS = new int[1024];
-        for (int i = 0; i < 1024; i++) {
-            EMPTY_PIXELS[i] = PaletteUtil.Color.WHITE.rgbVal();
-        }
+        EMPTY_PIXELS = new int[CanvasType.MAX_AREA];
+        Arrays.fill(EMPTY_PIXELS, PaletteUtil.Color.WHITE.rgbVal());
     }
 
     private final TextureManager textureManager;
@@ -77,7 +85,20 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
     @Override
     public void render(EntityCanvas entity, float entityYaw, float partialTicks, PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn) {
         super.render(entity, entityYaw, partialTicks, matrixStackIn, bufferIn, packedLightIn);
-        getCanvasRendererInstance(entity).render(entity, entityYaw, entity.getXRot(), matrixStackIn, bufferIn, entity.getDirection(), packedLightIn, entity.isGlass(), NO_TINT);
+        getCanvasRendererInstance(entity).render(entity, entityYaw, entity.getXRot(), matrixStackIn, bufferIn, entity.getDirection(), packedLightIn, entity.isGlass(), NO_TINT, edgeInset(entity));
+    }
+
+    /**
+     * Recesses the edge faces by a per-axis amount that the depth buffer resolves yet stays far below a pixel, so canvases overlapping at an inner corner never share an edge plane
+     */
+    private float edgeInset(EntityCanvas canvas) {
+        double reach = Math.sqrt(entityRenderDispatcher.distanceToSqr(canvas)) + Math.max(canvas.getWidth(), canvas.getHeight()) / 16.0;
+        int axisStep = switch (canvas.getDirection().getAxis()) {
+            case X -> 1;
+            case Y -> 2;
+            case Z -> 3;
+        };
+        return (float) (axisStep * Math.min(EDGE_INSET_PER_DISTANCE_SQR * reach * reach, MAX_EDGE_INSET_STEP) * 32.0);
     }
 
     public static class RenderEntityCanvasFactory implements EntityRendererProvider<EntityCanvas> {
@@ -120,11 +141,11 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
         String key = rendererKey(name, width, height);
         Instance instance = this.loadedCanvases.get(key);
         if (instance == null) {
-            instance = new Instance(key, name, version, width, height);
+            instance = new Instance(key, name, width, height);
             this.loadedCanvases.put(key, instance);
         } else {
             if (instance.version < version || !instance.loaded) {
-                instance.updateCanvasTexture(name, version);
+                instance.updateCanvasTexture(name);
             }
         }
 
@@ -143,7 +164,7 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
         public final DynamicTexture canvasTexture;
         public final ResourceLocation location;
 
-        private Instance(String key, String name, int version, int width, int height) {
+        private Instance(String key, String name, int width, int height) {
             this.started = false;
             this.loaded = false;
             this.width = width;
@@ -151,7 +172,7 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
             this.canvasTexture = new DynamicTexture(width, height, true);
             this.location = RenderEntityCanvas.this.textureManager.register("canvas/" + key, this.canvasTexture);
 
-            updateCanvasTexture(name, version);
+            updateCanvasTexture(name);
         }
 
         private int swapColor(int color) {
@@ -163,16 +184,23 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
             return k << 16 | j << 8 | i | (a << 24);
         }
 
-        private void updateCanvasTexture(String name, int version) {
+        private void updateCanvasTexture(String name) {
             int[] pixels = EMPTY_PIXELS;
-            if (EntityCanvas.PICTURES.containsKey(name)) {
-                EntityCanvas.Picture picture = EntityCanvas.PICTURES.get(name);
+            int pictureVersion = 0;
+            EntityCanvas.Picture picture = EntityCanvas.PICTURES.get(name);
+            if (picture != null) {
+                // Until a requested newer picture arrives, the cached one is already on the texture
+                if (loaded && picture.version() <= this.version) {
+                    return;
+                }
                 pixels = picture.pixels();
+                pictureVersion = picture.version();
                 this.sidesActive = picture.sidesActive();
                 this.sidePixels = picture.sidePixels();
                 loaded = true;
             }
             if (loaded || !started) {
+                this.version = pictureVersion;
                 if (pixels.length < width * height) {
                     Mod.LOGGER.warn("Pixels array length ({}) is smaller than canvas area ({})", pixels.length, height * width);
                     return;
@@ -187,13 +215,15 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
                         }
                     }
                     canvasTexture.upload();
-                    this.version = version;
                     this.started = true;
                 }
             }
         }
 
-        public void render(@Nullable EntityCanvas canvas, float yaw, float pitch, PoseStack ms, MultiBufferSource buffer, Direction facing, int packedLight, boolean glass, int tint) {
+        /**
+         * Draws the canvas with its four edge faces edgeInset inside its outline, in pose units (1/32 block for a placed canvas).
+         */
+        public void render(@Nullable EntityCanvas canvas, float yaw, float pitch, PoseStack ms, MultiBufferSource buffer, Direction facing, int packedLight, boolean glass, int tint, float edgeInset) {
             final float wScale = width / 16.0f;
             final float hScale = height / 16.0f;
 
@@ -220,11 +250,7 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
                 }
             } else {
                 ms.translate(0.75d, 0.5d, 0.5d);
-                if (wScale > 1 || hScale > 1) {
-                    f /= 3.3f;
-                } else {
-                    f /= 2.0f;
-                }
+                f = CanvasItemRenderer.itemScale(width, height);
             }
 
             ms.mulPose(Axis.XP.rotationDegrees(pitch));
@@ -267,12 +293,12 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
                     // Painted side pixels (no-cull so they are visible from inside the canvas too)
                     RenderSystem.setShaderTexture(0, RenderEntityCanvas.this.whiteLocation);
                     VertexConsumer sides = buffer.getBuffer(RenderType.entityCutoutNoCull(RenderEntityCanvas.this.whiteLocation));
-                    renderPaintedSides(sides, pose, w32, h32, packedLight, true);
+                    renderPaintedSides(sides, pose, w32, h32, packedLight, true, edgeInset);
                 } else {
                     // Glass-pane frame
                     RenderSystem.setShaderTexture(0, GLASS_FRAME_LOCATION);
                     VertexConsumer frame = buffer.getBuffer(RenderType.entityTranslucent(GLASS_FRAME_LOCATION));
-                    renderGlassFrame(frame, pose, w32, h32, packedLight);
+                    renderGlassFrame(frame, pose, w32, h32, packedLight, edgeInset);
                 }
                 ms.popPose();
                 return;
@@ -288,34 +314,38 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
 
             boolean paintedSides = sidesActive;
             if (!paintedSides) {
+                float left = edgeInset;
+                float top = h32 - edgeInset;
+                float right = w32 - edgeInset;
+                float bottom = edgeInset;
                 // LEFT SIDE (x = 0, normal -X)
-                addVertex(back, pose, 0.0D, 0.0D, 1.0D, sideWidth, 0.0F, packedLight, -1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, 0.0D, h32, 1.0D, sideWidth, 1.0F, packedLight, -1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, 0.0D, h32, -1.0D, 0.0F, 1.0F, packedLight, -1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, 0.0D, 0.0D, -1.0D, 0.0F, 0.0F, packedLight, -1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, left, 0.0D, 1.0D, sideWidth, 0.0F, packedLight, -1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, left, h32, 1.0D, sideWidth, 1.0F, packedLight, -1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, left, h32, -1.0D, 0.0F, 1.0F, packedLight, -1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, left, 0.0D, -1.0D, 0.0F, 0.0F, packedLight, -1.0F, 0.0F, 0.0F);
 
                 // TOP SIDE (y = 32*hScale, normal +Y)
-                addVertex(back, pose, 0.0D, h32, 1.0D, 0.0F, 0.0F, packedLight, 0.0F, 1.0F, 0.0F);
-                addVertex(back, pose, w32, h32, 1.0D, 1.0F, 0.0F, packedLight, 0.0F, 1.0F, 0.0F);
-                addVertex(back, pose, w32, h32, -1.0D, 1.0F, sideWidth, packedLight, 0.0F, 1.0F, 0.0F);
-                addVertex(back, pose, 0.0D, h32, -1.0D, 0.0F, sideWidth, packedLight, 0.0F, 1.0F, 0.0F);
+                addVertex(back, pose, 0.0D, top, 1.0D, 0.0F, 0.0F, packedLight, 0.0F, 1.0F, 0.0F);
+                addVertex(back, pose, w32, top, 1.0D, 1.0F, 0.0F, packedLight, 0.0F, 1.0F, 0.0F);
+                addVertex(back, pose, w32, top, -1.0D, 1.0F, sideWidth, packedLight, 0.0F, 1.0F, 0.0F);
+                addVertex(back, pose, 0.0D, top, -1.0D, 0.0F, sideWidth, packedLight, 0.0F, 1.0F, 0.0F);
 
                 // RIGHT SIDE (x = 32*wScale, normal +X)
-                addVertex(back, pose, w32, 0.0D, -1.0F, 0.0F, 0.0F, packedLight, 1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, w32, h32, -1.0F, 0.0F, 1.0F, packedLight, 1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, w32, h32, 1.0F, sideWidth, 1.0F, packedLight, 1.0F, 0.0F, 0.0F);
-                addVertex(back, pose, w32, 0.0D, 1.0F, sideWidth, 0.0F, packedLight, 1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, right, 0.0D, -1.0F, 0.0F, 0.0F, packedLight, 1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, right, h32, -1.0F, 0.0F, 1.0F, packedLight, 1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, right, h32, 1.0F, sideWidth, 1.0F, packedLight, 1.0F, 0.0F, 0.0F);
+                addVertex(back, pose, right, 0.0D, 1.0F, sideWidth, 0.0F, packedLight, 1.0F, 0.0F, 0.0F);
 
                 // BOTTOM SIDE (y = 0, normal -Y)
-                addVertex(back, pose, 0.0D, 0.0D, -1.0F, 0.0F, 1.0F, packedLight, 0.0F, -1.0F, 0.0F);
-                addVertex(back, pose, w32, 0.0D, -1.0F, 1.0F, 1.0F, packedLight, 0.0F, -1.0F, 0.0F);
-                addVertex(back, pose, w32, 0.0D, 1.0F, 1.0F, 1.0F - sideWidth, packedLight, 0.0F, -1.0F, 0.0F);
-                addVertex(back, pose, 0.0D, 0.0D, 1.0F, 0.0F, 1.0F - sideWidth, packedLight, 0.0F, -1.0F, 0.0F);
+                addVertex(back, pose, 0.0D, bottom, -1.0F, 0.0F, 1.0F, packedLight, 0.0F, -1.0F, 0.0F);
+                addVertex(back, pose, w32, bottom, -1.0F, 1.0F, 1.0F, packedLight, 0.0F, -1.0F, 0.0F);
+                addVertex(back, pose, w32, bottom, 1.0F, 1.0F, 1.0F - sideWidth, packedLight, 0.0F, -1.0F, 0.0F);
+                addVertex(back, pose, 0.0D, bottom, 1.0F, 0.0F, 1.0F - sideWidth, packedLight, 0.0F, -1.0F, 0.0F);
             } else {
                 // No-cull so painted sides are visible from inside the canvas too
                 RenderSystem.setShaderTexture(0, RenderEntityCanvas.this.whiteLocation);
                 VertexConsumer sides = buffer.getBuffer(RenderType.entityCutoutNoCull(RenderEntityCanvas.this.whiteLocation));
-                renderPaintedSides(sides, pose, w32, h32, packedLight, false);
+                renderPaintedSides(sides, pose, w32, h32, packedLight, false, edgeInset);
             }
 
             ms.popPose();
@@ -372,8 +402,8 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
         /**
          * Renders the four glass-canvas edges using the vanilla glass-pane texture.
          */
-        private void renderGlassFrame(VertexConsumer vb, PoseStack.Pose pose, float w32, float h32, int packedLight) {
-            double eps = 0.001;
+        private void renderGlassFrame(VertexConsumer vb, PoseStack.Pose pose, float w32, float h32, int packedLight, float edgeInset) {
+            double eps = edgeInset;
             // LEFT (x = 0, normal -X)
             addFrameVertex(vb, pose, eps, eps, 1.0D, 0.0F, 0.0F, packedLight, -1.0F, 0.0F, 0.0F);
             addFrameVertex(vb, pose, eps, h32 - eps, 1.0D, 0.0F, 1.0F, packedLight, -1.0F, 0.0F, 0.0F);
@@ -401,8 +431,8 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas> {
          * ordering matches {@link CanvasSides} so painted sides line up with the adjacent front pixels.
          * When skipTransparent is set (glass), fully transparent side pixels are skipped.
          */
-        private void renderPaintedSides(VertexConsumer vb, PoseStack.Pose pose, float w32, float h32, int packedLight, boolean skipTransparent) {
-            double eps = 0.001;
+        private void renderPaintedSides(VertexConsumer vb, PoseStack.Pose pose, float w32, float h32, int packedLight, boolean skipTransparent, float edgeInset) {
+            double eps = edgeInset;
             final float unit = 2.0F; // one image pixel spans two local units along an edge
             final int topOffset = 0;
             final int bottomOffset = width;

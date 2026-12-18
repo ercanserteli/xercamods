@@ -90,6 +90,10 @@ public class CommandImport {
 
         byte canvasType = tag.getByte("ct");
         CanvasType importedCanvasType = CanvasType.fromByte(canvasType);
+        if (tag.getIntArray(ItemCanvas.TAG_PIXELS).length != CanvasType.getWidth(importedCanvasType) * CanvasType.getHeight(importedCanvasType)) {
+            notifyBrokenPaintFile(player);
+            return;
+        }
         boolean importedGlass = tag.getBoolean("glass");
         tag.remove("ct");
         tag.remove("glass");
