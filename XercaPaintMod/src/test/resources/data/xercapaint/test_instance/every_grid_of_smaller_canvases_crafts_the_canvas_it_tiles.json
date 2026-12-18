@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "xercapaint:every_grid_of_smaller_canvases_crafts_the_canvas_it_tiles",
+  "structure": "xercapaint:empty",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

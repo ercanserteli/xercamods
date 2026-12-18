@@ -44,6 +44,7 @@ public class Mod {
         registrar.playToClient(PictureSendPacket.PACKET_ID, PictureSendPacket.PACKET_CODEC);
         registrar.playToServer(CanvasUpdatePacket.PACKET_ID, CanvasUpdatePacket.PACKET_CODEC, CanvasUpdatePacketHandler::handle);
         registrar.playToServer(CanvasMiniUpdatePacket.PACKET_ID, CanvasMiniUpdatePacket.PACKET_CODEC, CanvasMiniUpdatePacketHandler::handle);
+        registrar.playToServer(CanvasRotationLockPacket.PACKET_ID, CanvasRotationLockPacket.PACKET_CODEC, CanvasRotationLockPacketHandler::handle);
         registrar.playToServer(EaselLeftPacket.PACKET_ID, EaselLeftPacket.PACKET_CODEC, EaselLeftPacketHandler::handle);
         registrar.playToServer(ImportPaintingSendPacket.PACKET_ID, ImportPaintingSendPacket.PACKET_CODEC, ImportPaintingSendPacketHandler::handle);
         registrar.playToServer(PaletteUpdatePacket.PACKET_ID, PaletteUpdatePacket.PACKET_CODEC, PaletteUpdatePacketHandler::handle);

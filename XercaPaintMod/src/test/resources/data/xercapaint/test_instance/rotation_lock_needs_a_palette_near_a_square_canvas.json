@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "xercapaint:rotation_lock_needs_a_palette_near_a_square_canvas",
+  "structure": "xercapaint:empty",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

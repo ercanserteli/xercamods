@@ -6,14 +6,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 
-public record CanvasMiniUpdatePacket(int[] pixels, String canvasId, int version, int easelId,
+public record CanvasMiniUpdatePacket(int[] pixels, String canvasId, int version, int holderId,
                                      CanvasType canvasType, boolean sidesActive,
                                      int[] sidePixels) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<CanvasMiniUpdatePacket> PACKET_ID = new CustomPacketPayload.Type<>(Mod.id("canvas_mini_update"));
     public static final StreamCodec<FriendlyByteBuf, CanvasMiniUpdatePacket> PACKET_CODEC = StreamCodec.ofMember(CanvasMiniUpdatePacket::encode, CanvasMiniUpdatePacket::decode);
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeInt(easelId);
+        buf.writeInt(holderId);
         buf.writeByte(canvasType.toByte());
         buf.writeInt(version);
         buf.writeUtf(canvasId);
@@ -23,7 +23,7 @@ public record CanvasMiniUpdatePacket(int[] pixels, String canvasId, int version,
     }
 
     public static CanvasMiniUpdatePacket decode(FriendlyByteBuf buf) {
-        int easelId = buf.readInt();
+        int holderId = buf.readInt();
         CanvasType canvasType = CanvasType.fromByte(buf.readByte());
         int version = buf.readInt();
         String canvasId = buf.readUtf(64);
@@ -31,7 +31,7 @@ public record CanvasMiniUpdatePacket(int[] pixels, String canvasId, int version,
         int[] pixels = buf.readVarIntArray(area);
         boolean sidesActive = buf.readBoolean();
         int[] sidePixels = buf.readVarIntArray(xerca.xercapaint.CanvasSides.count(canvasType));
-        return new CanvasMiniUpdatePacket(pixels, canvasId, version, easelId, canvasType, sidesActive, sidePixels);
+        return new CanvasMiniUpdatePacket(pixels, canvasId, version, holderId, canvasType, sidesActive, sidePixels);
     }
 
     public CanvasMiniUpdatePacket {

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "xercapaint:paint_updates_from_others_or_for_other_canvases_are_ignored",
+  "structure": "xercapaint:empty",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

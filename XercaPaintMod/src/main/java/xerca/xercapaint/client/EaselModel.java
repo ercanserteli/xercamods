@@ -7,6 +7,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.util.Mth;
 import xerca.xercapaint.CanvasType;
 
 public class EaselModel extends EntityModel<EaselRenderState> {
@@ -56,21 +57,13 @@ public class EaselModel extends EntityModel<EaselRenderState> {
     @Override
     public void setupAnim(EaselRenderState state) {
         CanvasType canvasType = state.canvasType;
-        if (canvasType != null) {
-            if (canvasType == CanvasType.LONG) {
-                bottomBar.y = 13.5f;
-                bottomBar.z = -3.25f;
-                topBar.y = 16.25f;
-                topBar.z = -4.0f;
-                return;
-            }
-            if (canvasType == CanvasType.LARGE || canvasType == CanvasType.TALL) {
-                bottomBar.y = 16.6f;
-                bottomBar.z = -4.0f;
-                topBar.y = 9.8f;
-                topBar.z = -2.25f;
-                return;
-            }
+        if (canvasType != null && canvasType != CanvasType.SMALL) {
+            float squareness = squareness(canvasType);
+            bottomBar.y = Mth.lerp(squareness, 13.5f, 16.6f);
+            bottomBar.z = Mth.lerp(squareness, -3.25f, -4.0f);
+            topBar.y = Mth.lerp(squareness, 16.25f, 9.8f);
+            topBar.z = Mth.lerp(squareness, -4.0f, -2.25f);
+            return;
         }
 
         // Default values
@@ -78,5 +71,13 @@ public class EaselModel extends EntityModel<EaselRenderState> {
         bottomBar.z = -4.0f;
         topBar.y = 16.75f;
         topBar.z = -4.0f;
+    }
+
+    /**
+     * Blends multi-block easel layouts from a canvas twice as wide as tall (0) to a square or portrait one (1).
+     */
+    static float squareness(CanvasType canvasType) {
+        float ratio = (float) CanvasType.getHeight(canvasType) / CanvasType.getWidth(canvasType);
+        return Mth.clamp(ratio * 2 - 1, 0, 1);
     }
 }

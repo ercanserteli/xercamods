@@ -6,6 +6,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -24,26 +28,15 @@ import net.minecraft.world.phys.Vec3;
 import xerca.xercapaint.entity.Entities;
 import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.Items;
+import xerca.xercapaint.packets.CloseGuiPacket;
+import xerca.xercapaint.packets.OpenGuiPacket;
 
-import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-@SuppressWarnings({"PMD.AvoidAccessibilityAlteration", "unused"})
+@SuppressWarnings("unused")
 public class EaselTests {
-    private static final Field PAINTER_FIELD;
-    private static final Field DROP_DEFERRED_FIELD;
-
-    static {
-        try {
-            PAINTER_FIELD = EntityEasel.class.getDeclaredField("painter");
-            PAINTER_FIELD.setAccessible(true);
-            DROP_DEFERRED_FIELD = EntityEasel.class.getDeclaredField("dropDeferred");
-            DROP_DEFERRED_FIELD.setAccessible(true);
-        } catch (ReflectiveOperationException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
 
     private static EntityEasel requireSingleEaselNear(GameTestHelper helper, BlockPos relativePos, String failureMessage) {
         AABB searchBox = new AABB(helper.absolutePos(relativePos)).inflate(1.5D, 2.0D, 1.5D);
@@ -55,24 +48,6 @@ public class EaselTests {
     private static long countItemDropsNear(GameTestHelper helper, BlockPos relativePos, Item item) {
         AABB searchBox = new AABB(helper.absolutePos(relativePos)).inflate(2.5D, 2.5D, 2.5D);
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, searchBox, it -> it.getItem().is(item)).size();
-    }
-
-    private static Player getPainter(GameTestHelper helper, EntityEasel easel) {
-        try {
-            return (Player) PAINTER_FIELD.get(easel);
-        } catch (IllegalAccessException e) {
-            TestAsserts.assertTrue(helper, false, "Failed to read easel painter field: " + e);
-            throw new IllegalStateException("Unreachable after GameTest assertion failure", e);
-        }
-    }
-
-    private static Runnable getDeferredDrop(GameTestHelper helper, EntityEasel easel) {
-        try {
-            return (Runnable) DROP_DEFERRED_FIELD.get(easel);
-        } catch (IllegalAccessException e) {
-            TestAsserts.assertTrue(helper, false, "Failed to read easel deferred-drop field: " + e);
-            throw new IllegalStateException("Unreachable after GameTest assertion failure", e);
-        }
     }
 
     public void placingEaselFacesPlayerFromAllEightDirections(GameTestHelper helper) {
@@ -135,12 +110,12 @@ public class EaselTests {
         player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         InteractionResult viewResult = player.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
         TestAsserts.assertTrue(helper, viewResult.consumesAction(), "Expected empty-hand interaction to consume interaction");
-        TestAsserts.assertTrue(helper, getPainter(helper, easel) == null, "Expected empty-hand interaction to stay in view mode (no editor lock)");
+        TestAsserts.assertTrue(helper, easel.getPaintLock().getPainter() == null, "Expected empty-hand interaction to stay in view mode (no editor lock)");
 
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ITEM_PALETTE, 1));
         InteractionResult editResult = player.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
         TestAsserts.assertTrue(helper, editResult.consumesAction(), "Expected palette interaction to consume interaction");
-        TestAsserts.assertTrue(helper, Objects.equals(getPainter(helper, easel), player), "Expected palette interaction to acquire easel editor lock");
+        TestAsserts.assertTrue(helper, Objects.equals(easel.getPaintLock().getPainter(), player), "Expected palette interaction to acquire easel editor lock");
 
         helper.succeed();
     }
@@ -167,20 +142,20 @@ public class EaselTests {
 
         firstPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ITEM_PALETTE, 1));
         firstPlayer.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
-        TestAsserts.assertTrue(helper, Objects.equals(getPainter(helper, easel), firstPlayer), "First player should hold the edit lock");
+        TestAsserts.assertTrue(helper, Objects.equals(easel.getPaintLock().getPainter(), firstPlayer), "First player should hold the edit lock");
 
         secondPlayer.snapTo(target.x - 1.0D, absEaselLand.getY(), target.z, 0.0F, 0.0F);
         secondPlayer.lookAt(EntityAnchorArgument.Anchor.EYES, target);
         secondPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ITEM_PALETTE, 1));
         secondPlayer.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
-        TestAsserts.assertTrue(helper, Objects.equals(getPainter(helper, easel), firstPlayer), "Second player should not replace first player as editor");
+        TestAsserts.assertTrue(helper, Objects.equals(easel.getPaintLock().getPainter(), firstPlayer), "Second player should not replace first player as editor");
 
         DamageSource secondAttack = helper.getLevel().damageSources().playerAttack(secondPlayer);
         easel.hurtServer(helper.getLevel(), secondAttack, 1.0F);
-        TestAsserts.assertTrue(helper, getDeferredDrop(helper, easel) != null, "Expected deferred drop while first player editor is still active");
+        TestAsserts.assertTrue(helper, easel.getPaintLock().isBreakPending(), "Expected deferred drop while first player editor is still active");
 
         // In GameTests we don't have a real client ack; clear painter to emulate GUI close ack
-        easel.setPainter(null);
+        easel.getPaintLock().release();
         easel.tick();
 
         TestAsserts.assertTrue(helper, easel.getItem().isEmpty(), "Expected canvas to be removed from easel after deferred drop runs");
@@ -258,5 +233,82 @@ public class EaselTests {
                 "Invulnerable easel should not drop canvas on damage");
 
         helper.succeed();
+    }
+
+    public void painterCanReopenTheEditorUntilTheEaselBreaks(GameTestHelper helper) {
+        final BlockPos easelLand = new BlockPos(3, 1, 2);
+        EntityEasel easel = spawnEaselWithCanvas(helper, easelLand);
+        JoinedPlayer joined = JoinedPlayer.join(helper, "easel-painter", besideEasel(helper, easelLand));
+        ServerPlayer painter = joined.player();
+        try {
+            painter.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ITEM_PALETTE, 1));
+            sentPayloads(joined);
+            // A held use key can send a second open before the first editor opens, and the painter must not be denied
+            painter.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
+            painter.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
+            List<OpenGuiPacket> opens = sentPayloads(joined).stream().filter(OpenGuiPacket.class::isInstance).map(OpenGuiPacket.class::cast).toList();
+            TestAsserts.assertTrue(helper, opens.size() == 2 && opens.stream().allMatch(open -> open.allowed() && open.edit()),
+                    "Expected the painter to reopen the editor, got " + opens);
+            TestAsserts.assertTrue(helper, easel.getPaintLock().isHeldBy(painter), "Expected the painter to keep the edit lock");
+
+            Player breaker = helper.makeMockPlayer(GameType.SURVIVAL);
+            easel.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(breaker), 1.0F);
+            painter.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
+            List<CustomPacketPayload> sent = sentPayloads(joined);
+            TestAsserts.assertTrue(helper, sent.stream().anyMatch(CloseGuiPacket.class::isInstance), "Expected the break to close the painter's editor");
+            TestAsserts.assertTrue(helper, sent.stream().anyMatch(payload -> payload instanceof OpenGuiPacket open && !open.allowed()),
+                    "Expected a pending break to deny reopening the editor");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(painter);
+        }
+        helper.succeed();
+    }
+
+    public void explosionWhilePaintingDropsEverythingOnceThePainterLeaves(GameTestHelper helper) {
+        final BlockPos easelLand = new BlockPos(3, 1, 2);
+        EntityEasel easel = spawnEaselWithCanvas(helper, easelLand);
+        Player painter = helper.makeMockPlayer(GameType.SURVIVAL);
+        painter.snapTo(besideEasel(helper, easelLand));
+        painter.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ITEM_PALETTE, 1));
+        painter.interactOn(easel, InteractionHand.MAIN_HAND, easel.position());
+        TestAsserts.assertTrue(helper, easel.getPaintLock().isHeldBy(painter), "Expected the palette to take the edit lock");
+
+        // A removed easel no longer ticks, so it has to stand until the drop that waits for the painter has run
+        easel.hurtServer(helper.getLevel(), helper.getLevel().damageSources().explosion(null, null), 1.0F);
+        easel.tick();
+        TestAsserts.assertTrue(helper, !easel.isRemoved() && countItemDropsNear(helper, easelLand, Items.ITEM_CANVAS) == 0,
+                "Expected the explosion to wait for the painter's last strokes");
+
+        easel.getPaintLock().release();
+        easel.tick();
+        TestAsserts.assertTrue(helper, easel.isRemoved(), "Expected the easel to break once its painter left the editor");
+        TestAsserts.assertTrue(helper, countItemDropsNear(helper, easelLand, Items.ITEM_CANVAS) == 1
+                && countItemDropsNear(helper, easelLand, Items.ITEM_EASEL) == 1, "Expected the canvas and the easel to drop once each");
+        helper.succeed();
+    }
+
+    private static EntityEasel spawnEaselWithCanvas(GameTestHelper helper, BlockPos easelLand) {
+        helper.setBlock(easelLand, Blocks.STONE);
+        EntityEasel easel = new EntityEasel(helper.getLevel());
+        easel.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(easelLand.above())));
+        helper.getLevel().addFreshEntity(easel);
+        easel.setItem(new ItemStack(Items.ITEM_CANVAS, 1));
+        return easel;
+    }
+
+    private static Vec3 besideEasel(GameTestHelper helper, BlockPos easelLand) {
+        return Vec3.atBottomCenterOf(helper.absolutePos(easelLand.above())).add(1.0D, 0.0D, 0.0D);
+    }
+
+    private static List<CustomPacketPayload> sentPayloads(JoinedPlayer joined) {
+        List<Packet<?>> sent = new ArrayList<>();
+        joined.readSentPackets(sent);
+        List<CustomPacketPayload> payloads = new ArrayList<>();
+        for (Packet<?> packet : sent) {
+            if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
+                payloads.add(payload);
+            }
+        }
+        return payloads;
     }
 }

@@ -91,6 +91,11 @@ public class CommandImport {
 
         byte canvasType = tag.getByteOr("ct", (byte) 0);
         CanvasType importedCanvasType = CanvasType.fromByte(canvasType);
+        int[] pixels = tag.getIntArray("pixels").orElse(new int[0]);
+        if (pixels.length != CanvasType.getWidth(importedCanvasType) * CanvasType.getHeight(importedCanvasType)) {
+            notifyBrokenPaintFile(player);
+            return;
+        }
         boolean importedGlass = tag.getBooleanOr("glass", false);
         tag.remove("ct");
         tag.remove("glass");
@@ -131,7 +136,7 @@ public class CommandImport {
 
         itemStack.set(Items.CANVAS_VERSION, tag.getIntOr("v", 1));
         itemStack.set(Items.CANVAS_ID, canvasId);
-        itemStack.set(Items.CANVAS_PIXELS, Arrays.stream(tag.getIntArray("pixels").orElse(new int[0])).boxed().toList());
+        itemStack.set(Items.CANVAS_PIXELS, Arrays.stream(pixels).boxed().toList());
         itemStack.set(Items.CANVAS_GENERATION, tag.getIntOr(TAG_GENERATION, 0));
         int[] sidePixels = tag.getIntArray("sidePixels").orElse(null);
         if (sidePixels != null && sidePixels.length == CanvasSides.count(importedCanvasType)) {

@@ -1,10 +1,12 @@
 package xerca.xercapaint.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -16,6 +18,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import org.jspecify.annotations.Nullable;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.entity.Entities;
+import xerca.xercapaint.entity.EntityCanvas;
 import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
@@ -60,6 +63,33 @@ public class ModClient {
                     Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
                     canvasItem.getCanvasType(), canvasItem.isGlass(), easel));
         }
+    }
+
+    /**
+     * Whether the open screen is the editor of this canvas holder, or the controls screen over that editor
+     */
+    public static boolean isEditing(Entity holder) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof PaintControlsScreen controls) {
+            screen = controls.parent;
+        }
+        return screen instanceof GuiCanvasEdit editor && editor.isEditing(holder);
+    }
+
+    public static void showCanvasGui(EntityCanvas canvas, ItemStack paletteStack) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack canvasStack = canvas.getItem();
+        if (paletteStack.isEmpty()) {
+            minecraft.setScreen(new GuiCanvasView(canvasStack, Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
+                    canvas.getCanvasType(), canvas.isGlass(), canvas));
+            return;
+        }
+        if (minecraft.player == null || !canvasStack.has(Items.CANVAS_PIXELS)) {
+            Mod.LOGGER.error("Could not find the picture of canvas {} to edit", canvas.getCanvasID());
+            return;
+        }
+        minecraft.setScreen(new GuiCanvasEdit(minecraft.player, canvasStack, paletteStack,
+                Component.translatable(ITEM_CANVAS_TRANSLATION_KEY), canvas.getCanvasType(), canvas.isGlass(), canvas));
     }
 
     public static void showCanvasGui(Player player) {

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "xercapaint:import_refuses_pictures_of_the_wrong_size",
+  "structure": "xercapaint:empty",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

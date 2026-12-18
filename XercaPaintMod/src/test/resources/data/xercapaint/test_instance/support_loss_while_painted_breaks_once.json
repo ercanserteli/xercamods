@@ -1,8 +1,8 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "xercapaint:small_fresh_glass_canvases_craft_long_tall_and_large",
-  "structure": "minecraft:empty",
+  "function": "xercapaint:support_loss_while_painted_breaks_once",
+  "structure": "xercapaint:empty",
   "max_ticks": 200,
   "setup_ticks": 0,
   "required": true

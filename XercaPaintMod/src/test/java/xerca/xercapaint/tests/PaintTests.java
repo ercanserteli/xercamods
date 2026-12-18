@@ -19,8 +19,10 @@ public class PaintTests {
             helper.register(Mod.id("small_canvas_crafts_from_paper_and_sticks"), baseCrafting::smallCanvasCraftsFromPaperAndSticks);
 
             CanvasRecipeGameTests canvasRecipe = new CanvasRecipeGameTests();
-            helper.register(Mod.id("small_fresh_canvases_craft_long_tall_and_large"), canvasRecipe::smallFreshCanvasesCraftLongTallAndLarge);
-            helper.register(Mod.id("small_fresh_glass_canvases_craft_long_tall_and_large"), canvasRecipe::smallFreshGlassCanvasesCraftLongTallAndLarge);
+            helper.register(Mod.id("small_fresh_canvases_craft_bigger_canvases"), canvasRecipe::smallFreshCanvasesCraftBiggerCanvases);
+            helper.register(Mod.id("small_fresh_glass_canvases_craft_bigger_canvases"), canvasRecipe::smallFreshGlassCanvasesCraftBiggerCanvases);
+            helper.register(Mod.id("every_grid_of_smaller_canvases_crafts_the_canvas_it_tiles"), canvasRecipe::everyGridOfSmallerCanvasesCraftsTheCanvasItTiles);
+            helper.register(Mod.id("lone_canvases_that_are_not_square_turn_into_their_rotated_size"), canvasRecipe::loneCanvasesThatAreNotSquareTurnIntoTheirRotatedSize);
             helper.register(Mod.id("glass_canvas_crafts_from_glass_pane_and_sticks"), canvasRecipe::glassCanvasCraftsFromGlassPaneAndSticks);
             helper.register(Mod.id("painted_canvases_cannot_be_used_in_fresh_canvas_recipes"), canvasRecipe::paintedCanvasesCannotBeUsedInFreshCanvasRecipes);
             helper.register(Mod.id("foreign_tagged_fresh_canvases_can_be_used_in_fresh_canvas_recipes"), canvasRecipe::foreignTaggedFreshCanvasesCanBeUsedInFreshCanvasRecipes);
@@ -37,6 +39,7 @@ public class PaintTests {
             helper.register(Mod.id("canvas_rotation_does_not_clobber_vanilla_rotation_key"), tagCompat::canvasRotationDoesNotClobberVanillaRotationKey);
 
             PaletteDropperGameTests paletteDropper = new PaletteDropperGameTests();
+            helper.register(Mod.id("palette_stores_custom_colors_by_value"), paletteDropper::paletteStoresCustomColorsByValue);
             helper.register(Mod.id("dropping_pure_black_into_custom_slot_does_not_divide_by_zero"), paletteDropper::droppingPureBlackIntoCustomSlotDoesNotDivideByZero);
             helper.register(Mod.id("dropping_single_color_keeps_exact_color"), paletteDropper::droppingSingleColorKeepsExactColor);
             helper.register(Mod.id("dropping_two_saturated_colors_mixes_predictably"), paletteDropper::droppingTwoSaturatedColorsMixesPredictably);
@@ -62,6 +65,36 @@ public class PaintTests {
             helper.register(Mod.id("second_player_cannot_steal_edit_lock_and_can_break_and_drop_both_items"), easel::secondPlayerCannotStealEditLockAndCanBreakAndDropBothItems);
             helper.register(Mod.id("easel_can_be_broken_by_explosion"), easel::easelCanBeBrokenByExplosion);
             helper.register(Mod.id("invulnerable_tagged_easel_ignores_player_and_explosion_damage"), easel::invulnerableTaggedEaselIgnoresPlayerAndExplosionDamage);
+            helper.register(Mod.id("painter_can_reopen_the_editor_until_the_easel_breaks"), easel::painterCanReopenTheEditorUntilTheEaselBreaks);
+            helper.register(Mod.id("explosion_while_painting_drops_everything_once_the_painter_leaves"), easel::explosionWhilePaintingDropsEverythingOnceThePainterLeaves);
+
+            CanvasSizeGameTests canvasSize = new CanvasSizeGameTests();
+            helper.register(Mod.id("every_canvas_size_has_its_own_paper_and_glass_item"), canvasSize::everyCanvasSizeHasItsOwnPaperAndGlassItem);
+            helper.register(Mod.id("every_canvas_size_hangs_on_a_wall_and_drops_itself"), canvasSize::everyCanvasSizeHangsOnAWallAndDropsItself);
+            helper.register(Mod.id("every_canvas_size_fits_through_the_picture_packet"), canvasSize::everyCanvasSizeFitsThroughThePicturePacket);
+
+            CanvasCornerGameTests canvasCorner = new CanvasCornerGameTests();
+            helper.register(Mod.id("canvases_of_every_size_meet_at_an_inner_corner"), canvasCorner::canvasesOfEverySizeMeetAtAnInnerCorner);
+            helper.register(Mod.id("canvases_still_block_deeper_overlaps"), canvasCorner::canvasesStillBlockDeeperOverlaps);
+
+            CanvasWallPaintingGameTests wallPainting = new CanvasWallPaintingGameTests();
+            helper.register(Mod.id("palette_takes_the_paint_lock_instead_of_rotating"), wallPainting::paletteTakesThePaintLockInsteadOfRotating);
+            helper.register(Mod.id("rotation_lock_stops_right_clicks_from_rotating"), wallPainting::rotationLockStopsRightClicksFromRotating);
+            helper.register(Mod.id("rotation_lock_needs_a_palette_near_a_square_canvas"), wallPainting::rotationLockNeedsAPaletteNearASquareCanvas);
+            helper.register(Mod.id("rotation_lock_of_an_unsigned_canvas_needs_its_paint_lock"), wallPainting::rotationLockOfAnUnsignedCanvasNeedsItsPaintLock);
+            helper.register(Mod.id("rotation_lock_stays_with_the_canvas_and_not_its_item"), wallPainting::rotationLockStaysWithTheCanvasAndNotItsItem);
+            helper.register(Mod.id("palette_opens_the_view_of_signed_canvas"), wallPainting::paletteOpensTheViewOfSignedCanvas);
+            helper.register(Mod.id("paint_updates_save_into_the_canvas"), wallPainting::paintUpdatesSaveIntoTheCanvas);
+            helper.register(Mod.id("paint_updates_from_others_or_for_other_canvases_are_ignored"), wallPainting::paintUpdatesFromOthersOrForOtherCanvasesAreIgnored);
+            helper.register(Mod.id("paint_updates_that_do_not_fit_the_canvas_are_ignored"), wallPainting::paintUpdatesThatDoNotFitTheCanvasAreIgnored);
+            helper.register(Mod.id("unsigned_painting_leaves_the_wall_marked_as_painted"), wallPainting::unsignedPaintingLeavesTheWallMarkedAsPainted);
+            helper.register(Mod.id("breaking_waits_for_the_painters_last_strokes"), wallPainting::breakingWaitsForThePaintersLastStrokes);
+            helper.register(Mod.id("explosion_push_waits_for_the_painters_last_strokes"), wallPainting::explosionPushWaitsForThePaintersLastStrokes);
+            helper.register(Mod.id("mob_hits_that_cannot_grief_leave_the_painted_canvas_alone"), wallPainting::mobHitsThatCannotGriefLeaveThePaintedCanvasAlone);
+            helper.register(Mod.id("support_loss_while_painted_breaks_once"), wallPainting::supportLossWhilePaintedBreaksOnce);
+            helper.register(Mod.id("import_refuses_pictures_of_the_wrong_size"), wallPainting::importRefusesPicturesOfTheWrongSize);
+            helper.register(Mod.id("tracking_players_get_the_picture_before_the_new_version"), wallPainting::trackingPlayersGetThePictureBeforeTheNewVersion);
+            helper.register(Mod.id("canvases_that_share_a_picture_advance_to_its_latest_version"), wallPainting::canvasesThatShareAPictureAdvanceToItsLatestVersion);
 
             PayloadRegistrationGameTests payloads = new PayloadRegistrationGameTests();
             helper.register(Mod.id("common_payload_registration_avoids_client_classes"), payloads::commonPayloadRegistrationAvoidsClientClasses);

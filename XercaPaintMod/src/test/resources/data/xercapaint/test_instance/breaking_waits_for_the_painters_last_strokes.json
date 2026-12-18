@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "xercapaint:breaking_waits_for_the_painters_last_strokes",
+  "structure": "xercapaint:empty",
+  "max_ticks": 200,
+  "setup_ticks": 0,
+  "required": true
+}

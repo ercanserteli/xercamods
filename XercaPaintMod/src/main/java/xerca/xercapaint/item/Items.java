@@ -55,13 +55,29 @@ public final class Items {
 
     public static final ItemPalette ITEM_PALETTE = new ItemPalette(props("item_palette"));
     public static final ItemCanvas ITEM_CANVAS = new ItemCanvas(CanvasType.SMALL, false, props("item_canvas"));
-    public static final ItemCanvas ITEM_CANVAS_LARGE = new ItemCanvas(CanvasType.LARGE, false, props("item_canvas_large"));
-    public static final ItemCanvas ITEM_CANVAS_LONG = new ItemCanvas(CanvasType.LONG, false, props("item_canvas_long"));
-    public static final ItemCanvas ITEM_CANVAS_TALL = new ItemCanvas(CanvasType.TALL, false, props("item_canvas_tall"));
+    public static final ItemCanvas ITEM_CANVAS_2X2 = new ItemCanvas(CanvasType.SIZE_2X2, false, props("item_canvas_large"));
+    public static final ItemCanvas ITEM_CANVAS_2X1 = new ItemCanvas(CanvasType.SIZE_2X1, false, props("item_canvas_long"));
+    public static final ItemCanvas ITEM_CANVAS_1X2 = new ItemCanvas(CanvasType.SIZE_1X2, false, props("item_canvas_tall"));
+    public static final ItemCanvas ITEM_CANVAS_3X2 = new ItemCanvas(CanvasType.SIZE_3X2, false, props("item_canvas_3x2"));
+    public static final ItemCanvas ITEM_CANVAS_2X3 = new ItemCanvas(CanvasType.SIZE_2X3, false, props("item_canvas_2x3"));
+    public static final ItemCanvas ITEM_CANVAS_3X3 = new ItemCanvas(CanvasType.SIZE_3X3, false, props("item_canvas_3x3"));
+    public static final ItemCanvas ITEM_CANVAS_4X2 = new ItemCanvas(CanvasType.SIZE_4X2, false, props("item_canvas_4x2"));
+    public static final ItemCanvas ITEM_CANVAS_2X4 = new ItemCanvas(CanvasType.SIZE_2X4, false, props("item_canvas_2x4"));
+    public static final ItemCanvas ITEM_CANVAS_4X3 = new ItemCanvas(CanvasType.SIZE_4X3, false, props("item_canvas_4x3"));
+    public static final ItemCanvas ITEM_CANVAS_3X4 = new ItemCanvas(CanvasType.SIZE_3X4, false, props("item_canvas_3x4"));
+    public static final ItemCanvas ITEM_CANVAS_4X4 = new ItemCanvas(CanvasType.SIZE_4X4, false, props("item_canvas_4x4"));
     public static final ItemCanvas ITEM_CANVAS_GLASS = new ItemCanvas(CanvasType.SMALL, true, props("item_canvas_glass"));
-    public static final ItemCanvas ITEM_CANVAS_GLASS_LARGE = new ItemCanvas(CanvasType.LARGE, true, props("item_canvas_glass_large"));
-    public static final ItemCanvas ITEM_CANVAS_GLASS_LONG = new ItemCanvas(CanvasType.LONG, true, props("item_canvas_glass_long"));
-    public static final ItemCanvas ITEM_CANVAS_GLASS_TALL = new ItemCanvas(CanvasType.TALL, true, props("item_canvas_glass_tall"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_2X2 = new ItemCanvas(CanvasType.SIZE_2X2, true, props("item_canvas_glass_large"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_2X1 = new ItemCanvas(CanvasType.SIZE_2X1, true, props("item_canvas_glass_long"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_1X2 = new ItemCanvas(CanvasType.SIZE_1X2, true, props("item_canvas_glass_tall"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_3X2 = new ItemCanvas(CanvasType.SIZE_3X2, true, props("item_canvas_glass_3x2"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_2X3 = new ItemCanvas(CanvasType.SIZE_2X3, true, props("item_canvas_glass_2x3"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_3X3 = new ItemCanvas(CanvasType.SIZE_3X3, true, props("item_canvas_glass_3x3"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_4X2 = new ItemCanvas(CanvasType.SIZE_4X2, true, props("item_canvas_glass_4x2"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_2X4 = new ItemCanvas(CanvasType.SIZE_2X4, true, props("item_canvas_glass_2x4"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_4X3 = new ItemCanvas(CanvasType.SIZE_4X3, true, props("item_canvas_glass_4x3"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_3X4 = new ItemCanvas(CanvasType.SIZE_3X4, true, props("item_canvas_glass_3x4"));
+    public static final ItemCanvas ITEM_CANVAS_GLASS_4X4 = new ItemCanvas(CanvasType.SIZE_4X4, true, props("item_canvas_glass_4x4"));
     public static final ItemEasel ITEM_EASEL = new ItemEasel(props("item_easel").stacksTo(1));
 
     private static Item.Properties props(String name) {
@@ -93,13 +109,29 @@ public final class Items {
                 output.accept(ITEM_PALETTE);
                 output.accept(fullPalette);
                 output.accept(ITEM_CANVAS);
-                output.accept(ITEM_CANVAS_LONG);
-                output.accept(ITEM_CANVAS_TALL);
-                output.accept(ITEM_CANVAS_LARGE);
+                output.accept(ITEM_CANVAS_2X1);
+                output.accept(ITEM_CANVAS_1X2);
+                output.accept(ITEM_CANVAS_2X2);
+                output.accept(ITEM_CANVAS_3X2);
+                output.accept(ITEM_CANVAS_2X3);
+                output.accept(ITEM_CANVAS_3X3);
+                output.accept(ITEM_CANVAS_4X2);
+                output.accept(ITEM_CANVAS_2X4);
+                output.accept(ITEM_CANVAS_4X3);
+                output.accept(ITEM_CANVAS_3X4);
+                output.accept(ITEM_CANVAS_4X4);
                 output.accept(ITEM_CANVAS_GLASS);
-                output.accept(ITEM_CANVAS_GLASS_LONG);
-                output.accept(ITEM_CANVAS_GLASS_TALL);
-                output.accept(ITEM_CANVAS_GLASS_LARGE);
+                output.accept(ITEM_CANVAS_GLASS_2X1);
+                output.accept(ITEM_CANVAS_GLASS_1X2);
+                output.accept(ITEM_CANVAS_GLASS_2X2);
+                output.accept(ITEM_CANVAS_GLASS_3X2);
+                output.accept(ITEM_CANVAS_GLASS_2X3);
+                output.accept(ITEM_CANVAS_GLASS_3X3);
+                output.accept(ITEM_CANVAS_GLASS_4X2);
+                output.accept(ITEM_CANVAS_GLASS_2X4);
+                output.accept(ITEM_CANVAS_GLASS_4X3);
+                output.accept(ITEM_CANVAS_GLASS_3X4);
+                output.accept(ITEM_CANVAS_GLASS_4X4);
                 output.accept(ITEM_EASEL);
             })
             .title(Component.translatable("itemGroup.xercapaint.paint_tab"))
@@ -114,13 +146,29 @@ public final class Items {
     public static void registerItems(RegisterEvent.RegisterHelper<Item> helper) {
         helper.register(Mod.id("item_palette"), ITEM_PALETTE);
         helper.register(Mod.id("item_canvas"), ITEM_CANVAS);
-        helper.register(Mod.id("item_canvas_large"), ITEM_CANVAS_LARGE);
-        helper.register(Mod.id("item_canvas_long"), ITEM_CANVAS_LONG);
-        helper.register(Mod.id("item_canvas_tall"), ITEM_CANVAS_TALL);
+        helper.register(Mod.id("item_canvas_large"), ITEM_CANVAS_2X2);
+        helper.register(Mod.id("item_canvas_long"), ITEM_CANVAS_2X1);
+        helper.register(Mod.id("item_canvas_tall"), ITEM_CANVAS_1X2);
+        helper.register(Mod.id("item_canvas_3x2"), ITEM_CANVAS_3X2);
+        helper.register(Mod.id("item_canvas_2x3"), ITEM_CANVAS_2X3);
+        helper.register(Mod.id("item_canvas_3x3"), ITEM_CANVAS_3X3);
+        helper.register(Mod.id("item_canvas_4x2"), ITEM_CANVAS_4X2);
+        helper.register(Mod.id("item_canvas_2x4"), ITEM_CANVAS_2X4);
+        helper.register(Mod.id("item_canvas_4x3"), ITEM_CANVAS_4X3);
+        helper.register(Mod.id("item_canvas_3x4"), ITEM_CANVAS_3X4);
+        helper.register(Mod.id("item_canvas_4x4"), ITEM_CANVAS_4X4);
         helper.register(Mod.id("item_canvas_glass"), ITEM_CANVAS_GLASS);
-        helper.register(Mod.id("item_canvas_glass_large"), ITEM_CANVAS_GLASS_LARGE);
-        helper.register(Mod.id("item_canvas_glass_long"), ITEM_CANVAS_GLASS_LONG);
-        helper.register(Mod.id("item_canvas_glass_tall"), ITEM_CANVAS_GLASS_TALL);
+        helper.register(Mod.id("item_canvas_glass_large"), ITEM_CANVAS_GLASS_2X2);
+        helper.register(Mod.id("item_canvas_glass_long"), ITEM_CANVAS_GLASS_2X1);
+        helper.register(Mod.id("item_canvas_glass_tall"), ITEM_CANVAS_GLASS_1X2);
+        helper.register(Mod.id("item_canvas_glass_3x2"), ITEM_CANVAS_GLASS_3X2);
+        helper.register(Mod.id("item_canvas_glass_2x3"), ITEM_CANVAS_GLASS_2X3);
+        helper.register(Mod.id("item_canvas_glass_3x3"), ITEM_CANVAS_GLASS_3X3);
+        helper.register(Mod.id("item_canvas_glass_4x2"), ITEM_CANVAS_GLASS_4X2);
+        helper.register(Mod.id("item_canvas_glass_2x4"), ITEM_CANVAS_GLASS_2X4);
+        helper.register(Mod.id("item_canvas_glass_4x3"), ITEM_CANVAS_GLASS_4X3);
+        helper.register(Mod.id("item_canvas_glass_3x4"), ITEM_CANVAS_GLASS_3X4);
+        helper.register(Mod.id("item_canvas_glass_4x4"), ITEM_CANVAS_GLASS_4X4);
         helper.register(Mod.id("item_easel"), ITEM_EASEL);
     }
 

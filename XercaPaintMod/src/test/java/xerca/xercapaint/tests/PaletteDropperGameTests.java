@@ -1,10 +1,31 @@
 package xerca.xercapaint.tests;
 
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
 import xerca.xercapaint.PaletteUtil;
+import xerca.xercapaint.item.ItemPalette.ComponentCustomColor;
+import xerca.xercapaint.item.Items;
+
+import java.util.Arrays;
 
 @SuppressWarnings("unused")
 public class PaletteDropperGameTests {
+
+    public void paletteStoresCustomColorsByValue(GameTestHelper helper) {
+        PaletteUtil.CustomColor[] colors = new PaletteUtil.CustomColor[ComponentCustomColor.CUSTOM_COLOR_COUNT];
+        Arrays.setAll(colors, i -> new PaletteUtil.CustomColor());
+        ComponentCustomColor empty = new ComponentCustomColor(colors);
+        ItemStack palette = new ItemStack(Items.ITEM_PALETTE);
+        palette.set(Items.PALETTE_CUSTOM_COLORS, empty);
+        colors[0].mix(new PaletteUtil.Color(0xFFFF0000));
+        ComponentCustomColor red = new ComponentCustomColor(colors);
+        TestAsserts.assertTrue(helper, !red.equals(empty), "Mixing must leave the stored palette unchanged");
+        colors[0] = new PaletteUtil.CustomColor();
+        ComponentCustomColor copy = new ComponentCustomColor(colors);
+        copy.colors()[0].mix(new PaletteUtil.Color(0xFF0000FF));
+        TestAsserts.assertTrue(helper, copy.equals(empty) && copy.hashCode() == empty.hashCode(), "Equal palettes must match by value");
+        helper.succeed();
+    }
 
     private static void assertRgb(GameTestHelper helper, PaletteUtil.Color color, int r, int g, int b, String message) {
         TestAsserts.assertTrue(helper, color.r == r && color.g == g && color.b == b,

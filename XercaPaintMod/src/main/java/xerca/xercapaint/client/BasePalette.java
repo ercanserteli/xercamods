@@ -14,11 +14,14 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
 import org.jspecify.annotations.Nullable;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.PaletteUtil;
 import xerca.xercapaint.SoundEvents;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
+
+import java.util.Arrays;
 
 import static xerca.xercapaint.PaletteUtil.EMPTINESS_COLOR;
 
@@ -41,8 +44,15 @@ public abstract class BasePalette extends Screen {
     static final int COLOR_PICKER_POS_Y = 62;
     static final int COLOR_PICKER_SIZE = 14;
 
-    static final double[] PALETTE_XS = {-1000, -1000, -1000, -1000, -1000};
-    static final double[] PALETTE_YS = {-1000, -1000, -1000, -1000, -1000};
+    // One remembered position per canvas type, plus the last slot for the palette-only screen
+    static final double[] PALETTE_XS = unsetPositions(CanvasType.values().length + 1);
+    static final double[] PALETTE_YS = unsetPositions(CanvasType.values().length + 1);
+
+    static double[] unsetPositions(int count) {
+        double[] positions = new double[count];
+        Arrays.fill(positions, -1000);
+        return positions;
+    }
     double paletteX;
     double paletteY;
     static final PaletteUtil.Color WATER_COLOR = new PaletteUtil.Color(53, 118, 191);
@@ -121,7 +131,7 @@ public abstract class BasePalette extends Screen {
 
         ItemPalette.ComponentCustomColor componentCustomColor = paletteStack.get(Items.PALETTE_CUSTOM_COLORS);
         if (componentCustomColor != null) {
-            this.customColors = componentCustomColor.colors;
+            this.customColors = componentCustomColor.colors();
         } else {
             this.customColors = new PaletteUtil.CustomColor[12];
             for (int i = 0; i < customColors.length; i++) {

@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "minecraft:default",
   "function": "xercapaint:signed_canvases_stack_to_sixteen_by_same_generation",
-  "structure": "minecraft:empty",
+  "structure": "xercapaint:empty",
   "max_ticks": 200,
   "setup_ticks": 0,
   "required": true

@@ -29,17 +29,13 @@ import org.jspecify.annotations.Nullable;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
-import xerca.xercapaint.packets.CloseGuiPacket;
 import xerca.xercapaint.packets.OpenGuiPacket;
 
 import java.util.Objects;
 
-public class EntityEasel extends Entity {
-    private static final int MAX_PAINTER_DISTANCE_SQR = 64;
+public class EntityEasel extends Entity implements CanvasHolder {
     private static final EntityDataAccessor<ItemStack> DATA_CANVAS;
-    private @Nullable Player painter;
-    private @Nullable Runnable dropDeferred;
-    private int dropWaitTicks;
+    private final PaintLock paintLock = new PaintLock();
 
     static {
         DATA_CANVAS = SynchedEntityData.defineId(EntityEasel.class, EntityDataSerializers.ITEM_STACK);
@@ -69,13 +65,14 @@ public class EntityEasel extends Entity {
         return Objects.hash(EntityEasel.class, this.getUUID());
     }
 
-    @Nullable
-    public Player getPainter() {
-        return painter;
+    @Override
+    public PaintLock getPaintLock() {
+        return paintLock;
     }
 
-    public void setPainter(@Nullable Player painter) {
-        this.painter = painter;
+    @Override
+    public void savePainting(ItemStack canvasStack) {
+        this.setItem(canvasStack, false);
     }
 
     @Override
@@ -90,12 +87,15 @@ public class EntityEasel extends Entity {
         }
 
         if (!this.isRemoved()) {
+            Entity attacker = damageSource.getEntity();
             if (!getItem().isEmpty() && !damageSource.is(DamageTypeTags.IS_EXPLOSION)) {
-                this.dropItem(damageSource.getEntity(), false);
+                paintLock.breakOrDefer(() -> this.doDrop(attacker, false));
             } else {
-                this.dropItem(damageSource.getEntity());
-                this.kill(serverLevel);
-                this.markHurt();
+                paintLock.breakOrDefer(() -> {
+                    this.doDrop(attacker, true);
+                    this.kill(serverLevel);
+                    this.markHurt();
+                });
             }
         }
         return false;
@@ -116,24 +116,6 @@ public class EntityEasel extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.@NonNull Builder builder) {
         builder.define(DATA_CANVAS, ItemStack.EMPTY);
-    }
-
-    public void dropItem(@Nullable Entity entity) {
-        this.dropItem(entity, true);
-    }
-
-    private void dropItem(@Nullable Entity entity, boolean dropSelf) {
-        if (painter != null) {
-            if (!this.level().isClientSide() && dropDeferred == null) {
-                if (painter instanceof ServerPlayer serverPainter) {
-                    CloseGuiPacket pack = new CloseGuiPacket();
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPainter, pack);
-                }
-                dropDeferred = () -> doDrop(entity, dropSelf);
-            }
-        } else {
-            doDrop(entity, dropSelf);
-        }
     }
 
     public void doDrop(@Nullable Entity entity, boolean dropSelf) {
@@ -158,6 +140,7 @@ public class EntityEasel extends Entity {
         }
     }
 
+    @Override
     public ItemStack getItem() {
         return this.getEntityData().get(DATA_CANVAS);
     }
@@ -226,15 +209,11 @@ public class EntityEasel extends Entity {
                     itemInHand.shrink(1);
                 }
             } else {
-                boolean unused = this.painter == null;
                 boolean toEdit = handHoldsPalette && getItem().getOrDefault(Items.CANVAS_GENERATION, 0) <= 0;
-                boolean allowed = unused || !toEdit;
+                boolean allowed = !toEdit || paintLock.tryAcquire(player);
                 if (player instanceof ServerPlayer serverPlayer) {
                     OpenGuiPacket pack = new OpenGuiPacket(this.getId(), allowed, toEdit, hand);
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer, pack);
-                }
-                if (toEdit && allowed) {
-                    this.painter = player;
                 }
             }
 
@@ -257,17 +236,7 @@ public class EntityEasel extends Entity {
         super.tick();
         move(MoverType.SELF, new Vec3(0, -0.25, 0));
         reapplyPosition();
-        if (!this.level().isClientSide() && dropDeferred != null) {
-            dropWaitTicks++;
-            if (painter == null || dropWaitTicks > 80) {
-                dropDeferred.run();
-                dropDeferred = null;
-                dropWaitTicks = 0;
-            }
-        }
-        if (painter != null && (painter.isRemoved() || !painter.isAlive() || painter.distanceToSqr(this) > MAX_PAINTER_DISTANCE_SQR)) {
-            painter = null;
-        }
+        paintLock.tick(this);
     }
 
     @Override

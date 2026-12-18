@@ -1,0 +1,16 @@
+{
+  "type": "xercapaint:crafting_tagless_shaped",
+  "group": "xercapaint:item_canvas_4x3",
+  "pattern": [
+    "aba",
+    "aba",
+    "aba"
+  ],
+  "key": {
+    "a": "xercapaint:item_canvas",
+    "b": "xercapaint:item_canvas_long"
+  },
+  "result": {
+    "id": "xercapaint:item_canvas_4x3"
+  }
+}

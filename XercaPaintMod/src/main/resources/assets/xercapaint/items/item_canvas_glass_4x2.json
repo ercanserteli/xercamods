@@ -1,0 +1,35 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "xercapaint:canvas_pixels",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "xercapaint:item/item_canvas_glass_4x2"
+    },
+    "on_true": {
+      "type": "minecraft:select",
+      "property": "minecraft:display_context",
+      "cases": [
+        {
+          "when": "gui",
+          "model": {
+            "type": "minecraft:special",
+            "base": "xercapaint:item/item_canvas_4x2_drawn",
+            "model": {
+              "type": "xercapaint:canvas",
+              "gui_tint": true
+            }
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:special",
+        "base": "xercapaint:item/item_canvas_4x2_drawn",
+        "model": {
+          "type": "xercapaint:canvas"
+        }
+      }
+    }
+  }
+}

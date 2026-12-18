@@ -69,7 +69,7 @@ public class RecipeCanvasCloningGameTests {
         CraftingInput grid = createGrid(
                 2, 2,
                 createPaintedCanvas(new ItemStack(Items.ITEM_CANVAS), 1, "small"),
-                new ItemStack(Items.ITEM_CANVAS_TALL)
+                new ItemStack(Items.ITEM_CANVAS_1X2)
         );
 
         TestAsserts.assertTrue(helper, !RECIPE.matches(grid, helper.getLevel()),

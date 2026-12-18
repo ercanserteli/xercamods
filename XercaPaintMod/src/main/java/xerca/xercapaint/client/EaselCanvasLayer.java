@@ -5,8 +5,10 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.item.ItemCanvas;
 
 public class EaselCanvasLayer extends RenderLayer<EaselRenderState, EaselModel> {
@@ -20,35 +22,20 @@ public class EaselCanvasLayer extends RenderLayer<EaselRenderState, EaselModel> 
         if (itemstack.getItem() instanceof ItemCanvas itemCanvas) {
             poseStack.pushPose();
 
-            switch (itemCanvas.getCanvasType()) {
-                case SMALL -> {
-                    poseStack.scale(1.5F, 1.5f, 1.5f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
-                    poseStack.translate(-0.5, -1.17, -0.5);
-                }
-                case LARGE -> {
-                    poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
-                    poseStack.translate(-0.45, -1.015, -0.5);
-                }
-                case LONG -> {
-                    poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
-                    poseStack.translate(-0.45, -0.915, -0.5);
-                }
-                case TALL -> {
-                    poseStack.scale(2F, 2f, 2f);
-                    poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-                    poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
-                    poseStack.translate(-0.595, -1.015, -0.5);
-                }
+            CanvasType canvasType = itemCanvas.getCanvasType();
+            boolean small = canvasType == CanvasType.SMALL;
+            float scale = small ? 1.5f : 2f;
+            poseStack.scale(scale, scale, scale);
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-15.0F));
+            if (small) {
+                poseStack.translate(-0.5, -1.17, -0.5);
+            } else {
+                // Centered horizontally and resting on the bottom bar that EaselModel places
+                int width = itemCanvas.getWidth();
+                float itemWidth = 2 * width * CanvasItemRenderer.itemScale(width, itemCanvas.getHeight());
+                poseStack.translate(itemWidth / 2 - 0.75f, Mth.lerp(EaselModel.squareness(canvasType), -0.915f, -1.015f), -0.5f);
             }
 
             ModClient.requireCanvasItemRenderer().renderByItem(itemstack, ItemDisplayContext.FIXED, poseStack, collector, i);
