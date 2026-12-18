@@ -30,6 +30,7 @@ public class Mod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(PictureSendPacket.PACKET_ID, PictureSendPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(CanvasUpdatePacket.PACKET_ID, CanvasUpdatePacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(CanvasMiniUpdatePacket.PACKET_ID, CanvasMiniUpdatePacket.PACKET_CODEC);
+        PayloadTypeRegistry.playC2S().register(CanvasRotationLockPacket.PACKET_ID, CanvasRotationLockPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(EaselLeftPacket.PACKET_ID, EaselLeftPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(ImportPaintingSendPacket.PACKET_ID, ImportPaintingSendPacket.PACKET_CODEC);
         PayloadTypeRegistry.playC2S().register(PaletteUpdatePacket.PACKET_ID, PaletteUpdatePacket.PACKET_CODEC);
@@ -37,6 +38,7 @@ public class Mod implements ModInitializer {
 
         ServerPlayNetworking.registerGlobalReceiver(CanvasUpdatePacket.PACKET_ID, new CanvasUpdatePacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(CanvasMiniUpdatePacket.PACKET_ID, new CanvasMiniUpdatePacketHandler());
+        ServerPlayNetworking.registerGlobalReceiver(CanvasRotationLockPacket.PACKET_ID, new CanvasRotationLockPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(EaselLeftPacket.PACKET_ID, new EaselLeftPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(ImportPaintingSendPacket.PACKET_ID, new ImportPaintingSendPacketHandler());
         ServerPlayNetworking.registerGlobalReceiver(PaletteUpdatePacket.PACKET_ID, new PaletteUpdatePacketHandler());

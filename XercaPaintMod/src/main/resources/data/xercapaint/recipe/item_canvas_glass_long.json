@@ -1,5 +1,6 @@
 {
   "type": "xercapaint:crafting_tagless_shaped",
+  "group": "xercapaint:item_canvas_glass_long",
   "pattern": [
     "cc"
   ],

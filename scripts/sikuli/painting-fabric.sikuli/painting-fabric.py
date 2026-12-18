@@ -176,6 +176,8 @@ def testDrawOnCanvas(mc, win, mcLoc):
     win.click("1689438634012.png")
     win.type("Masterpiece")
     win.click("1689442068756.png")
+    # The editor opens on the held canvas, so the server must send back the signed one first
+    wait(1)
     rclick(win)
     win.mouseMove(mcLoc.offset(100, 100))
     testAssert(exists("1689442696256.png") and exists("1772393777164.png"))
@@ -196,6 +198,177 @@ def testDrawOnCanvas(mc, win, mcLoc):
     testAssert(exists("1689521073614.png"))
     
     Settings.MinSimilarity = old_similarity
+
+
+# True saves each expected image from the window into the run directory instead of checking it, to record a version's images
+RECORD = False
+
+
+def runCommand(win, command):
+    win.type("t")
+    win.paste(command)
+    win.type(Key.ENTER)
+    wait(0.3)
+
+
+def expectImage(win, image, rect, similarity=0.95, timeout=3, margin=10):
+    x, y, w, h = rect
+    if RECORD:
+        from javax.imageio import ImageIO
+        wait(timeout)
+        path = os.path.join(os.path.dirname(getBundlePath()), image)
+        if not os.path.exists(path):
+            ImageIO.write(win.capture(x, y, w, h).getImage(), "png", File(path))
+        return
+    region = win.getScreen().newRegion(Location(x - margin, y - margin), w + 2 * margin, h + 2 * margin)
+    testAssert(region.exists(Pattern(image).similar(similarity), timeout))
+
+
+def expectNoImage(win, image, rect, similarity, margin=10):
+    if RECORD:
+        return
+    x, y, w, h = rect
+    region = win.getScreen().newRegion(Location(x - margin, y - margin), w + 2 * margin, h + 2 * margin)
+    testAssert(not region.exists(Pattern(image).similar(similarity), 0))
+
+
+FULL_PALETTE = "xercapaint:item_palette[xercapaint:palette_basic_colors=[B;" + ",".join(["1b"] * 16) + "]]"
+SIGN_BUTTON = "1689438634012.png"
+SIGN_AND_CLOSE_BUTTON = "1689442068756.png"
+WALL_CANVAS = (367, 220, 136, 136)
+EDITOR_CANVAS = (474, 113, 316, 316)
+EDITOR_LOCK = (577, 456, 32, 32)
+VIEW_CANVAS = (308, 133, 252, 252)
+VIEW_TITLE = (316, 56, 234, 42)
+VIEW_LOCK = (783, 456, 32, 32)
+AWAY = (400, 440)
+
+
+# Faces a stone wall with a full palette, a canvas, an empty slot and a long canvas in the hotbar, and hides the HUD
+def setUpWall(win):
+    runCommand(win, "/kill @e[type=xercapaint:canvas]")
+    runCommand(win, "/fill -3 4 1 3 7 2 minecraft:air")
+    runCommand(win, "/fill -3 4 3 3 7 3 minecraft:stone")
+    runCommand(win, "/tp @s 0.5 4 0.5 0 0")
+    runCommand(win, "/clear @s")
+    runCommand(win, "/item replace entity @s hotbar.0 with " + FULL_PALETTE)
+    runCommand(win, "/item replace entity @s hotbar.1 with xercapaint:item_canvas")
+    runCommand(win, "/item replace entity @s hotbar.3 with xercapaint:item_canvas_long")
+    win.type(Key.F1)
+    wait(0.5)
+
+
+# Paints a big red mark on the held canvas in the given slot, then hangs it on the wall and empties the hands
+def paintAndHang(win, mcLoc, slot, markAt):
+    runCommand(win, "/item replace entity @s weapon.offhand with " + FULL_PALETTE)
+    win.type(slot)
+    rclick(win)
+    win.wait(SIGN_BUTTON, 5)
+    win.click(mcLoc.offset(115, 405))
+    win.click(mcLoc.offset(810, 128))
+    win.click(mcLoc.offset(805, 337))
+    win.click(mcLoc.offset(*markAt))
+    win.type(Key.ESC)
+    wait(1)
+    rclick(win)
+    wait(1)
+    runCommand(win, "/item replace entity @s weapon.offhand with minecraft:air")
+    win.type("3")
+
+
+def openWallEditor(win, mcLoc):
+    win.type("1")
+    rclick(win)
+    win.wait(SIGN_BUTTON, 5)
+    win.mouseMove(mcLoc.offset(*AWAY))
+
+
+def signOnWall(win, title):
+    win.click(SIGN_BUTTON)
+    win.type(title)
+    win.click(SIGN_AND_CLOSE_BUTTON)
+    # The view opens from the canvas on the wall, so the server must sync the signed one first
+    wait(1)
+
+
+def testWallPainting(mc, win, mcLoc):
+    setUpWall(win)
+    paintAndHang(win, mcLoc, "2", (532, 171))
+    expectImage(win, "wall_one_mark.png", WALL_CANVAS)
+
+    # A palette opens the editor on the canvas on the wall, starting from its picture
+    openWallEditor(win, mcLoc)
+    expectImage(win, "wall_editor_one_mark.png", EDITOR_CANVAS)
+    win.click(mcLoc.offset(110, 350))
+    win.click(mcLoc.offset(805, 337))
+    win.click(mcLoc.offset(732, 371))
+    win.mouseMove(mcLoc.offset(*AWAY))
+    expectImage(win, "wall_editor_two_marks.png", EDITOR_CANVAS)
+
+    # Closing the editor saves the painting into the canvas on the wall
+    win.type(Key.ESC)
+    wait(1)
+    win.type("3")
+    expectImage(win, "wall_two_marks.png", WALL_CANVAS)
+    openWallEditor(win, mcLoc)
+    expectImage(win, "wall_editor_two_marks.png", EDITOR_CANVAS)
+
+    # Signing on the wall turns the canvas into a painting that a palette only views
+    signOnWall(win, "Mural")
+    rclick(win)
+    expectImage(win, "wall_view_title.png", VIEW_TITLE)
+    expectImage(win, "wall_view_two_marks.png", VIEW_CANVAS)
+    win.type(Key.ESC)
+    wait(0.5)
+    win.type(Key.F1)
+
+
+def testRotationLock(mc, win, mcLoc):
+    setUpWall(win)
+    paintAndHang(win, mcLoc, "2", (532, 171))
+    expectImage(win, "wall_one_mark.png", WALL_CANVAS)
+
+    # The editor's button locks the rotation once the server confirms it
+    openWallEditor(win, mcLoc)
+    expectImage(win, "lock_unlocked.png", EDITOR_LOCK, 0.9)
+    win.click(mcLoc.offset(592, 471))
+    win.mouseMove(mcLoc.offset(*AWAY))
+    expectImage(win, "lock_locked.png", EDITOR_LOCK, 0.9)
+    win.type(Key.ESC)
+    wait(0.5)
+
+    # A locked canvas ignores right clicks with an empty hand
+    win.type("3")
+    rclick(win)
+    wait(1)
+    expectImage(win, "wall_one_mark.png", WALL_CANVAS, 0.97)
+
+    # The view of a signed canvas has the same button, which unlocks it
+    openWallEditor(win, mcLoc)
+    signOnWall(win, "Locked")
+    rclick(win)
+    expectImage(win, "lock_locked.png", VIEW_LOCK, 0.9)
+    win.click(mcLoc.offset(798, 471))
+    win.mouseMove(mcLoc.offset(*AWAY))
+    expectImage(win, "lock_unlocked.png", VIEW_LOCK, 0.9)
+    win.type(Key.ESC)
+    wait(0.5)
+
+    # An unlocked canvas turns on a right click with an empty hand
+    win.type("3")
+    rclick(win)
+    wait(1)
+    expectImage(win, "wall_one_mark_rotated.png", WALL_CANVAS, 0.97)
+
+    # Only square canvases rotate, so a long canvas's editor has no button
+    runCommand(win, "/kill @e[type=xercapaint:canvas]")
+    paintAndHang(win, mcLoc, "4", (628, 271))
+    openWallEditor(win, mcLoc)
+    expectNoImage(win, "lock_unlocked.png", EDITOR_LOCK, 0.8)
+    expectNoImage(win, "lock_locked.png", EDITOR_LOCK, 0.8)
+    win.type(Key.ESC)
+    wait(0.5)
+    win.type(Key.F1)
 
 
 def getItem(win, item, count=1):
@@ -464,4 +637,6 @@ if inv:
 
 testItemsInCreative(mc, win, mcLoc)
 testDrawOnCanvas(mc, win, mcLoc)
+testWallPainting(mc, win, mcLoc)
+testRotationLock(mc, win, mcLoc)
 testCrafting(mc, win, mcLoc)
