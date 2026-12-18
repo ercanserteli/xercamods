@@ -1,12 +1,15 @@
 package xerca.xercapaint.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.item.ClampedItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,12 +19,16 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import org.jspecify.annotations.Nullable;
+import xerca.xercapaint.CanvasType;
 import xerca.xercapaint.Mod;
 import xerca.xercapaint.entity.Entities;
+import xerca.xercapaint.entity.EntityCanvas;
 import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.ItemCanvas;
 import xerca.xercapaint.item.ItemPalette;
 import xerca.xercapaint.item.Items;
+import java.util.Arrays;
+import java.util.stream.Stream;
 
 @EventBusSubscriber(modid = Mod.MOD_ID, value = Dist.CLIENT)
 public final class ModClient {
@@ -53,6 +60,33 @@ public final class ModClient {
                     Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
                     canvasItem.getCanvasType(), canvasItem.isGlass(), easel));
         }
+    }
+
+    /**
+     * Whether the open screen is the editor of this canvas holder, or the controls screen over that editor
+     */
+    public static boolean isEditing(Entity holder) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof PaintControlsScreen controls) {
+            screen = controls.parent;
+        }
+        return screen instanceof GuiCanvasEdit editor && editor.isEditing(holder);
+    }
+
+    public static void showCanvasGui(EntityCanvas canvas, ItemStack paletteStack) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack canvasStack = canvas.getItem();
+        if (paletteStack.isEmpty()) {
+            minecraft.setScreen(new GuiCanvasView(canvasStack, Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
+                    canvas.getCanvasType(), canvas.isGlass(), canvas));
+            return;
+        }
+        if (minecraft.player == null || !canvasStack.has(Items.CANVAS_PIXELS)) {
+            Mod.LOGGER.error("Could not find the picture of canvas {} to edit", canvas.getCanvasID());
+            return;
+        }
+        minecraft.setScreen(new GuiCanvasEdit(minecraft.player, canvasStack, paletteStack,
+                Component.translatable(ITEM_CANVAS_TRANSLATION_KEY), canvas.getCanvasType(), canvas.isGlass(), canvas));
     }
 
     public static void showCanvasGui(Player player) {
@@ -112,8 +146,9 @@ public final class ModClient {
                 return canvasItemRenderer;
             }
         };
-        event.registerItem(ext, Items.ITEM_CANVAS, Items.ITEM_CANVAS_LARGE, Items.ITEM_CANVAS_LONG, Items.ITEM_CANVAS_TALL,
-                Items.ITEM_CANVAS_GLASS, Items.ITEM_CANVAS_GLASS_LARGE, Items.ITEM_CANVAS_GLASS_LONG, Items.ITEM_CANVAS_GLASS_TALL);
+        event.registerItem(ext, Arrays.stream(CanvasType.values())
+                .flatMap(canvasType -> Stream.of(ItemCanvas.canvasItemFor(canvasType, false), ItemCanvas.canvasItemFor(canvasType, true)))
+                .toArray(Item[]::new));
     }
 
     @SubscribeEvent
@@ -128,14 +163,10 @@ public final class ModClient {
             };
             ClampedItemPropertyFunction colors = (stack, worldIn, entityIn, i) ->
                     ItemPalette.basicColorCount(stack) / 16.0F;
-            ItemProperties.register(Items.ITEM_CANVAS, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_LARGE, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_LONG, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_TALL, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_GLASS, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_GLASS_LARGE, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_GLASS_LONG, Mod.id(DRAWN_PREDICATE_ID), drawn);
-            ItemProperties.register(Items.ITEM_CANVAS_GLASS_TALL, Mod.id(DRAWN_PREDICATE_ID), drawn);
+            for (CanvasType canvasType : CanvasType.values()) {
+                ItemProperties.register(ItemCanvas.canvasItemFor(canvasType, false), Mod.id(DRAWN_PREDICATE_ID), drawn);
+                ItemProperties.register(ItemCanvas.canvasItemFor(canvasType, true), Mod.id(DRAWN_PREDICATE_ID), drawn);
+            }
             ItemProperties.register(Items.ITEM_PALETTE, Mod.id("colors"), colors);
         });
     }

@@ -12,8 +12,10 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import xerca.xercapaint.CommandExport;
 import xerca.xercapaint.Mod;
+import xerca.xercapaint.entity.EntityCanvas;
 import xerca.xercapaint.entity.EntityEasel;
 import xerca.xercapaint.item.ItemPalette;
+import xerca.xercapaint.packets.EaselLeftPacket;
 import xerca.xercapaint.packets.ExportPaintingPacket;
 import xerca.xercapaint.packets.ImportPaintingPacket;
 import xerca.xercapaint.packets.ImportPaintingSendPacket;
@@ -44,21 +46,37 @@ public final class ClientPacketHandler {
             player.sendSystemMessage(Component.translatable("easel.deny").withStyle(ChatFormatting.RED));
             return;
         }
-        Entity entity = player.level().getEntity(msg.easelId());
-        if (!(entity instanceof EntityEasel easel)) {
-            Mod.LOGGER.error("Could not find easel");
+        Entity entity = player.level().getEntity(msg.holderId());
+        // Replacing the open editor of this holder would make it release the paint lock under the new one
+        if (entity != null && ModClient.isEditing(entity)) {
             return;
         }
         ItemStack itemInHand = player.getItemInHand(msg.hand());
         boolean handHoldsPalette = itemInHand.getItem() instanceof ItemPalette;
-        if (msg.edit()) {
-            if (handHoldsPalette) {
-                ModClient.showCanvasGui(easel, itemInHand);
+        if (entity instanceof EntityEasel easel) {
+            if (msg.edit()) {
+                if (handHoldsPalette) {
+                    ModClient.showCanvasGui(easel, itemInHand);
+                } else {
+                    Mod.LOGGER.error("Could not find palette in hand for editing painting");
+                }
+            } else {
+                ModClient.showCanvasGui(easel, ItemStack.EMPTY);
+            }
+        } else if (entity instanceof EntityCanvas canvas) {
+            if (!msg.edit()) {
+                ModClient.showCanvasGui(canvas, ItemStack.EMPTY);
+            } else if (handHoldsPalette) {
+                ModClient.showCanvasGui(canvas, itemInHand);
             } else {
                 Mod.LOGGER.error("Could not find palette in hand for editing painting");
             }
         } else {
-            ModClient.showCanvasGui(easel, ItemStack.EMPTY);
+            Mod.LOGGER.error("Could not find canvas holder");
+        }
+        // The server holds the paint lock for this player, so an editor that did not open gives it back
+        if (msg.edit() && (entity == null || !ModClient.isEditing(entity))) {
+            PacketDistributor.sendToServer(new EaselLeftPacket(msg.holderId()));
         }
     }
 

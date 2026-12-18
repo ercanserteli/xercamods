@@ -73,7 +73,7 @@ public class ItemPalette extends Item {
 
             if (customColorComp != null) {
                 int fullCount = 0;
-                for (PaletteUtil.CustomColor color : customColorComp.colors) {
+                for (PaletteUtil.CustomColor color : customColorComp.colors()) {
                     if (color.numberOfColors > 0) {
                         fullCount++;
                     }
@@ -85,49 +85,60 @@ public class ItemPalette extends Item {
 
     public static final class ComponentCustomColor {
         public static final int CUSTOM_COLOR_COUNT = 12;
-        public PaletteUtil.CustomColor[] colors;
+        private static final int VALUES_PER_COLOR = 5;
+        private final int[] values;
 
         public ComponentCustomColor(PaletteUtil.CustomColor[] customColors) {
             if (customColors.length != CUSTOM_COLOR_COUNT) {
                 throw new IllegalArgumentException("customColors must have exactly " + CUSTOM_COLOR_COUNT + " elements.");
             }
 
-            colors = customColors;
+            values = Arrays.stream(customColors)
+                    .flatMapToInt(cc -> IntStream.of(cc.totalRed, cc.totalGreen, cc.totalBlue, cc.totalMaximum, cc.numberOfColors))
+                    .toArray();
+        }
+
+        private ComponentCustomColor(int[] values) {
+            this.values = values;
+        }
+
+        public PaletteUtil.CustomColor[] colors() {
+            PaletteUtil.CustomColor[] colors = new PaletteUtil.CustomColor[CUSTOM_COLOR_COUNT];
+            for (int i = 0; i < colors.length; i++) {
+                int offset = i * VALUES_PER_COLOR;
+                colors[i] = new PaletteUtil.CustomColor(values[offset], values[offset + 1], values[offset + 2],
+                        values[offset + 3], values[offset + 4]);
+            }
+            return colors;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof ComponentCustomColor other && Arrays.equals(values, other.values);
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(values);
         }
 
         public static final PrimitiveCodec<ComponentCustomColor> CODEC = new PrimitiveCodec<>() {
             @Override
             public <T> DataResult<ComponentCustomColor> read(final DynamicOps<T> ops, final T input) {
                 return ops.getIntStream(input).flatMap(intStream -> {
-                    int[] allColorsArray = intStream.toArray();
-
-                    if (allColorsArray.length != CUSTOM_COLOR_COUNT * 5) {
-                        return DataResult.error(() -> "Expected " + CUSTOM_COLOR_COUNT * 5 + " integer values, but got: " + allColorsArray.length);
+                    int[] values = intStream.toArray();
+                    int expected = CUSTOM_COLOR_COUNT * VALUES_PER_COLOR;
+                    if (values.length != expected) {
+                        return DataResult.error(() -> "Expected " + expected + " integer values, but got: " + values.length);
                     }
-
-                    PaletteUtil.CustomColor[] customColors = new PaletteUtil.CustomColor[CUSTOM_COLOR_COUNT];
-
-                    for (int i = 0; i < CUSTOM_COLOR_COUNT; i++) {
-                        int baseIndex = i * 5;
-                        int totalRed = allColorsArray[baseIndex];
-                        int totalGreen = allColorsArray[baseIndex + 1];
-                        int totalBlue = allColorsArray[baseIndex + 2];
-                        int totalMaximum = allColorsArray[baseIndex + 3];
-                        int numberOfColors = allColorsArray[baseIndex + 4];
-
-                        customColors[i] = new PaletteUtil.CustomColor(totalRed, totalGreen, totalBlue, totalMaximum, numberOfColors);
-                    }
-
-                    return DataResult.success(new ComponentCustomColor(customColors));
+                    return DataResult.success(new ComponentCustomColor(values));
                 });
             }
 
 
             @Override
             public <T> T write(final DynamicOps<T> ops, final ComponentCustomColor value) {
-                IntStream intStream = Arrays.stream(value.colors)
-                        .flatMapToInt(cc -> Arrays.stream(new int[]{cc.totalRed, cc.totalGreen, cc.totalBlue, cc.totalMaximum, cc.numberOfColors}));
-                return ops.createIntList(intStream);
+                return ops.createIntList(Arrays.stream(value.values));
             }
 
             @Override

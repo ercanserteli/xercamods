@@ -24,6 +24,18 @@ public class CanvasItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final ResourceLocation EMPTY_CANVAS_LOCATION = Mod.id("textures/block/empty.png");
     private static final ResourceLocation GLASS_FRAME_LOCATION = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/block/glass.png");
     private static final int GLASS_INVENTORY_TINT = 0xFFDCE6FF;
+    /**
+     * How far the edge faces of a canvas item sit inside its outline
+     */
+    private static final float EDGE_INSET = 0.001F;
+
+    /**
+     * Scale of canvas geometry drawn as an item; multi-block canvases share the longest side of a 2x2 canvas.
+     */
+    static float itemScale(int width, int height) {
+        int longest = Math.max(width, height);
+        return longest > 16 ? 1.0f / (3.3f * longest) : 1.0f / 64.0f;
+    }
 
     public CanvasItemRenderer(BlockEntityRenderDispatcher dispatcher, EntityModelSet entityModelSet) {
         super(dispatcher, entityModelSet);
@@ -37,7 +49,7 @@ public class CanvasItemRenderer extends BlockEntityWithoutLevelRenderer {
                 RenderEntityCanvas.Instance canvasIns = RenderEntityCanvas.theInstance.getCanvasRendererInstance(stack, itemCanvas.getWidth(), itemCanvas.getHeight());
                 if (canvasIns != null) {
                     int tint = (itemCanvas.isGlass() && displayContext == ItemDisplayContext.GUI) ? GLASS_INVENTORY_TINT : RenderEntityCanvas.NO_TINT;
-                    canvasIns.render(null, 0, 0, matrixStack, buffer, Direction.UP, combinedLight, itemCanvas.isGlass(), tint);
+                    canvasIns.render(null, 0, 0, matrixStack, buffer, Direction.UP, combinedLight, itemCanvas.isGlass(), tint, EDGE_INSET);
                     rendered = true;
                 }
             }
@@ -58,13 +70,8 @@ public class CanvasItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         ms.pushPose();
 
-        float f = 1.0f / 32.0f;
+        float f = itemScale((int) width, (int) height);
         ms.translate(0.75, 0.5, 0.5);
-        if (wScale > 1 || hScale > 1) {
-            f /= 3.3f;
-        } else {
-            f /= 2.0f;
-        }
 
         ms.mulPose(Axis.YP.rotationDegrees(180));
 

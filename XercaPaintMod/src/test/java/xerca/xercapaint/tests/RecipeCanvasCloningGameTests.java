@@ -2,9 +2,9 @@ package xerca.xercapaint.tests;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -81,7 +81,7 @@ public class RecipeCanvasCloningGameTests {
         CraftingInput grid = createGrid(
                 2, 2,
                 createPaintedCanvas(new ItemStack(Items.ITEM_CANVAS), 1, "small"),
-                new ItemStack(Items.ITEM_CANVAS_TALL)
+                new ItemStack(Items.ITEM_CANVAS_1X2)
         );
 
         helper.assertTrue(!RECIPE.matches(grid, helper.getLevel()),

@@ -232,9 +232,17 @@ public class ItemCanvas extends HangingEntityItem {
     public static Item canvasItemFor(CanvasType type, boolean glass) {
         return switch (type) {
             case SMALL -> glass ? Items.ITEM_CANVAS_GLASS : Items.ITEM_CANVAS;
-            case LONG -> glass ? Items.ITEM_CANVAS_GLASS_LONG : Items.ITEM_CANVAS_LONG;
-            case TALL -> glass ? Items.ITEM_CANVAS_GLASS_TALL : Items.ITEM_CANVAS_TALL;
-            case LARGE -> glass ? Items.ITEM_CANVAS_GLASS_LARGE : Items.ITEM_CANVAS_LARGE;
+            case SIZE_2X1 -> glass ? Items.ITEM_CANVAS_GLASS_2X1 : Items.ITEM_CANVAS_2X1;
+            case SIZE_1X2 -> glass ? Items.ITEM_CANVAS_GLASS_1X2 : Items.ITEM_CANVAS_1X2;
+            case SIZE_2X2 -> glass ? Items.ITEM_CANVAS_GLASS_2X2 : Items.ITEM_CANVAS_2X2;
+            case SIZE_3X2 -> glass ? Items.ITEM_CANVAS_GLASS_3X2 : Items.ITEM_CANVAS_3X2;
+            case SIZE_2X3 -> glass ? Items.ITEM_CANVAS_GLASS_2X3 : Items.ITEM_CANVAS_2X3;
+            case SIZE_3X3 -> glass ? Items.ITEM_CANVAS_GLASS_3X3 : Items.ITEM_CANVAS_3X3;
+            case SIZE_4X2 -> glass ? Items.ITEM_CANVAS_GLASS_4X2 : Items.ITEM_CANVAS_4X2;
+            case SIZE_2X4 -> glass ? Items.ITEM_CANVAS_GLASS_2X4 : Items.ITEM_CANVAS_2X4;
+            case SIZE_4X3 -> glass ? Items.ITEM_CANVAS_GLASS_4X3 : Items.ITEM_CANVAS_4X3;
+            case SIZE_3X4 -> glass ? Items.ITEM_CANVAS_GLASS_3X4 : Items.ITEM_CANVAS_3X4;
+            case SIZE_4X4 -> glass ? Items.ITEM_CANVAS_GLASS_4X4 : Items.ITEM_CANVAS_4X4;
         };
     }
 }

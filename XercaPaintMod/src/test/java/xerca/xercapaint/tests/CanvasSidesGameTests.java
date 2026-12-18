@@ -4,9 +4,9 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
@@ -75,7 +75,7 @@ public class CanvasSidesGameTests {
 
     @GameTest(template = BASIC_TEMPLATE, batch = SIDES_BATCH)
     public static void canvasUpdatePacketRoundTripsSides(GameTestHelper helper) {
-        CanvasType type = CanvasType.LARGE;
+        CanvasType type = CanvasType.SIZE_2X2;
         int area = CanvasType.getWidth(type) * CanvasType.getHeight(type);
         int[] pixels = new int[area];
         Arrays.fill(pixels, 0xFF112233);

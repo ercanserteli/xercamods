@@ -176,6 +176,8 @@ def testDrawOnCanvas(mc, win, mcLoc):
     win.click("1689438634012.png")
     win.type("Masterpiece")
     win.click("1689442068756.png")
+    # The editor opens on the held canvas, so the server must send back the signed one first
+    wait(1)
     rclick(win)
     win.mouseMove(mcLoc.offset(100, 100))
     testAssert(exists("1689442696256.png") and exists("1772393777164.png"))
