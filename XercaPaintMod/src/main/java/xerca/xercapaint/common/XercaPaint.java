@@ -19,7 +19,7 @@ import xerca.xercapaint.common.packets.*;
 public class XercaPaint {
     public static final String MODID = "xercapaint";
 
-    private static final String PROTOCOL_VERSION = Integer.toString(1);
+    private static final String PROTOCOL_VERSION = Integer.toString(2);
     public static final SimpleChannel NETWORK_HANDLER = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(XercaPaint.MODID, "main_channel"))
             .clientAcceptedVersions(PROTOCOL_VERSION::equals)
@@ -56,6 +56,7 @@ public class XercaPaint {
         NETWORK_HANDLER.registerMessage(msg_id++, CloseGuiPacket.class, CloseGuiPacket::encode, CloseGuiPacket::decode, CloseGuiPacketHandler::handle);
         NETWORK_HANDLER.registerMessage(msg_id++, CanvasMiniUpdatePacket.class, CanvasMiniUpdatePacket::encode, CanvasMiniUpdatePacket::decode, CanvasMiniUpdatePacketHandler::handle);
         NETWORK_HANDLER.registerMessage(msg_id++, EaselLeftPacket.class, EaselLeftPacket::encode, EaselLeftPacket::decode, EaselLeftPacketHandler::handle);
+        NETWORK_HANDLER.registerMessage(msg_id++, CanvasRotationLockPacket.class, CanvasRotationLockPacket::encode, CanvasRotationLockPacket::decode, CanvasRotationLockPacketHandler::handle);
     }
 
     private void setup(final FMLCommonSetupEvent event) {

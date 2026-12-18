@@ -80,7 +80,7 @@ public class CanvasSidesGameTests {
 
     @GameTest(template = BASIC_TEMPLATE, batch = SIDES_BATCH)
     public static void canvasUpdatePacketRoundTripsSides(GameTestHelper helper) {
-        CanvasType type = CanvasType.LARGE;
+        CanvasType type = CanvasType.SIZE_2X2;
         int area = CanvasType.getWidth(type) * CanvasType.getHeight(type);
         int[] pixels = new int[area];
         Arrays.fill(pixels, 0xFF112233);
@@ -91,7 +91,7 @@ public class CanvasSidesGameTests {
             palette[i] = new PaletteUtil.CustomColor();
         }
 
-        CanvasUpdatePacket original = new CanvasUpdatePacket(pixels, false, "", "canvas-sides", 3, null, palette, type, true, sidePixels);
+        CanvasUpdatePacket original = new CanvasUpdatePacket(pixels, false, "", "canvas-sides", 3, -1, palette, type, true, sidePixels);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         CanvasUpdatePacket.encode(original, buf);
         CanvasUpdatePacket decoded = CanvasUpdatePacket.decode(buf);

@@ -1,12 +1,14 @@
 package xerca.xercapaint.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.item.ClampedItemPropertyFunction;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -16,8 +18,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.jetbrains.annotations.Nullable;
+import xerca.xercapaint.common.CanvasType;
 import xerca.xercapaint.common.XercaPaint;
 import xerca.xercapaint.common.entity.Entities;
+import xerca.xercapaint.common.entity.EntityCanvas;
 import xerca.xercapaint.common.entity.EntityEasel;
 import xerca.xercapaint.common.item.ItemCanvas;
 import xerca.xercapaint.common.item.ItemPalette;
@@ -49,6 +53,34 @@ public class ClientStuff {
                     Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
                     canvasItem.getCanvasType(), canvasItem.isGlass(), easel));
         }
+    }
+
+    /**
+     * Whether the open screen is the editor of this canvas holder, or the controls screen over that editor
+     */
+    public static boolean isEditing(Entity holder) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen instanceof PaintControlsScreen controls) {
+            screen = controls.parent;
+        }
+        return screen instanceof GuiCanvasEdit editor && editor.isEditing(holder);
+    }
+
+    public static void showCanvasGui(EntityCanvas canvas, ItemStack paletteStack) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack canvasStack = canvas.getItem();
+        if (paletteStack.isEmpty()) {
+            minecraft.setScreen(new GuiCanvasView(canvasStack, Component.translatable(ITEM_CANVAS_TRANSLATION_KEY),
+                    canvas.getCanvasType(), canvas.isGlass(), canvas));
+            return;
+        }
+        CompoundTag canvasTag = canvasStack.getTag();
+        if (minecraft.player == null || canvasTag == null || !canvasTag.contains(ItemCanvas.TAG_PIXELS)) {
+            XercaPaint.LOGGER.error("Could not find the picture of canvas {} to edit", canvas.getCanvasName());
+            return;
+        }
+        minecraft.setScreen(new GuiCanvasEdit(minecraft.player, canvasStack, paletteStack,
+                Component.translatable(ITEM_CANVAS_TRANSLATION_KEY), canvas.getCanvasType(), canvas.isGlass(), canvas));
     }
 
     public static void showCanvasGui(Player player) {
@@ -97,14 +129,10 @@ public class ClientStuff {
                 };
                 ClampedItemPropertyFunction colors = (stack, worldIn, entityIn, i) ->
                         ItemPalette.basicColorCount(stack) / (float) ItemPalette.BASIC_COLOR_COUNT;
-                registerDrawn(Items.ITEM_CANVAS.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_LARGE.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_LONG.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_TALL.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_GLASS.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_GLASS_LARGE.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_GLASS_LONG.get(), drawn);
-                registerDrawn(Items.ITEM_CANVAS_GLASS_TALL.get(), drawn);
+                for (CanvasType canvasType : CanvasType.values()) {
+                    registerDrawn(ItemCanvas.canvasItemFor(canvasType, false), drawn);
+                    registerDrawn(ItemCanvas.canvasItemFor(canvasType, true), drawn);
+                }
                 ItemProperties.register(Items.ITEM_PALETTE.get(), new ResourceLocation(XercaPaint.MODID, "colors"), colors);
             });
         }

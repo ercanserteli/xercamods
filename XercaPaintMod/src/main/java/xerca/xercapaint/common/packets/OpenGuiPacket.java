@@ -5,14 +5,14 @@ import xerca.xercapaint.common.XercaPaint;
 import net.minecraft.world.InteractionHand;
 
 public class OpenGuiPacket {
-    private int easelId;
+    private int holderId;
     private boolean allowed;
     private boolean edit;
     private InteractionHand hand;
     private boolean messageIsValid;
 
-    public OpenGuiPacket(int easelId, boolean allowed, boolean edit, InteractionHand hand) {
-        this.easelId = easelId;
+    public OpenGuiPacket(int holderId, boolean allowed, boolean edit, InteractionHand hand) {
+        this.holderId = holderId;
         this.allowed = allowed;
         this.edit = edit;
         this.hand = hand;
@@ -23,7 +23,7 @@ public class OpenGuiPacket {
     }
 
     public static void encode(OpenGuiPacket pkt, FriendlyByteBuf buf) {
-        buf.writeInt(pkt.easelId);
+        buf.writeInt(pkt.holderId);
         buf.writeBoolean(pkt.allowed);
         buf.writeBoolean(pkt.edit);
         buf.writeByte(pkt.hand.ordinal());
@@ -32,7 +32,7 @@ public class OpenGuiPacket {
     public static OpenGuiPacket decode(FriendlyByteBuf buf) {
         OpenGuiPacket result = new OpenGuiPacket();
         try {
-            result.easelId = buf.readInt();
+            result.holderId = buf.readInt();
             result.allowed = buf.readBoolean();
             result.edit = buf.readBoolean();
             int handOrdinal = buf.readByte();
@@ -49,8 +49,8 @@ public class OpenGuiPacket {
         return result;
     }
 
-    public int getEaselId() {
-        return easelId;
+    public int getHolderId() {
+        return holderId;
     }
 
     public boolean isAllowed() {

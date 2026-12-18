@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.network.NetworkEvent;
 import xerca.xercapaint.common.XercaPaint;
-import xerca.xercapaint.common.entity.EntityEasel;
+import xerca.xercapaint.common.entity.CanvasHolder;
 import xerca.xercapaint.common.item.ItemCanvas;
 import xerca.xercapaint.common.item.ItemPalette;
 
@@ -32,29 +32,35 @@ public class CanvasMiniUpdatePacketHandler {
 
     public static void processMessage(CanvasMiniUpdatePacket msg, ServerPlayer pl) {
         ItemStack canvas;
-        Entity entityEasel = null;
+        CanvasHolder holder = null;
 
-        if (msg.getEaselId() > -1) {
-            entityEasel = pl.level().getEntity(msg.getEaselId());
-            if (entityEasel == null) {
-                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Easel entity not found! easelId: {}", msg.getEaselId());
+        if (msg.getHolderId() > -1) {
+            Entity entity = pl.level().getEntity(msg.getHolderId());
+            if (entity == null) {
+                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Canvas holder entity not found! holderId: {}", msg.getHolderId());
                 return;
             }
-            if (!(entityEasel instanceof EntityEasel easel)) {
-                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Entity found is not an easel! easelId: {}", msg.getEaselId());
+            if (!(entity instanceof CanvasHolder canvasHolder)) {
+                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Entity found is not a canvas holder! holderId: {}", msg.getHolderId());
                 return;
             }
-            if (easel.getPainter() == null || !easel.getPainter().getUUID().equals(pl.getUUID())) {
-                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Unauthorized paint update. easelId: {} player: {}", msg.getEaselId(), pl.getName().getString());
+            if (!canvasHolder.getPaintLock().isHeldBy(pl)) {
+                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Unauthorized paint update. holderId: {} player: {}", msg.getHolderId(), pl.getName().getString());
                 return;
             }
-            if (pl.distanceToSqr(easel) > MAX_EASEL_DISTANCE_SQR) {
-                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Player too far from easel. easelId: {} player: {}", msg.getEaselId(), pl.getName().getString());
+            if (pl.distanceToSqr(entity) > MAX_EASEL_DISTANCE_SQR) {
+                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Player too far from canvas holder. holderId: {} player: {}", msg.getHolderId(), pl.getName().getString());
                 return;
             }
-            canvas = easel.getItem();
+            // The editor only opens with a palette in hand, so strokes from a painter who put it away are dropped
+            if (!(pl.getMainHandItem().getItem() instanceof ItemPalette) && !(pl.getOffhandItem().getItem() instanceof ItemPalette)) {
+                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Palette not found on player's hands. holderId: {} player: {}", msg.getHolderId(), pl.getName().getString());
+                return;
+            }
+            holder = canvasHolder;
+            canvas = holder.getItem();
             if (!(canvas.getItem() instanceof ItemCanvas)) {
-                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Canvas not found inside easel!");
+                XercaPaint.LOGGER.error("CanvasMiniUpdatePacket: Canvas not found inside canvas holder!");
                 return;
             }
         } else {
@@ -65,7 +71,11 @@ public class CanvasMiniUpdatePacketHandler {
             }
         }
 
-        if (!canvas.isEmpty() && canvas.getItem() instanceof ItemCanvas) {
+        if (!canvas.isEmpty() && canvas.getItem() instanceof ItemCanvas itemCanvas) {
+            if (!CanvasUpdatePacketHandler.fitsCanvas(itemCanvas.getCanvasType(), msg.getCanvasType(), msg.getPixels(), msg.getSidePixels())) {
+                XercaPaint.LOGGER.warn("CanvasMiniUpdatePacket: Painting does not fit the canvas. canvasId: {} player: {}", msg.getName(), pl.getName().getString());
+                return;
+            }
             CompoundTag comp = canvas.getOrCreateTag();
 
             comp.putIntArray(ItemCanvas.TAG_PIXELS, msg.getPixels());
@@ -77,8 +87,8 @@ public class CanvasMiniUpdatePacketHandler {
                 comp.putIntArray(ItemCanvas.TAG_SIDE_PIXELS, msg.getSidePixels());
             }
 
-            if (entityEasel instanceof EntityEasel easel) {
-                easel.setItem(canvas, false);
+            if (holder != null) {
+                holder.savePainting(canvas);
             }
 
             XercaPaint.LOGGER.debug("Handling canvas update: Name: {} V: {}", msg.getName(), msg.getVersion());

@@ -1,0 +1,17 @@
+{
+  "type": "xercapaint:crafting_tagless_shaped",
+  "group": "xercapaint:item_canvas_glass_2x3",
+  "pattern": [
+    "cc",
+    "cc",
+    "cc"
+  ],
+  "key": {
+    "c": {
+      "item": "xercapaint:item_canvas_glass"
+    }
+  },
+  "result": {
+    "item": "xercapaint:item_canvas_glass_2x3"
+  }
+}

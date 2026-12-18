@@ -1,11 +1,14 @@
 package xerca.xercapaint.common.packets;
 
 import net.minecraft.network.FriendlyByteBuf;
+import xerca.xercapaint.common.CanvasSides;
+import xerca.xercapaint.common.CanvasType;
 import xerca.xercapaint.common.XercaPaint;
 
 import java.util.Arrays;
 
 public class PictureSendPacket {
+    private static final int MAX_SIDE_PIXELS = Arrays.stream(CanvasType.values()).mapToInt(CanvasSides::count).max().orElseThrow();
     private String name;
     private int version;
     private int[] pixels;
@@ -38,10 +41,9 @@ public class PictureSendPacket {
         try {
             result.name = buf.readUtf(64);
             result.version = buf.readInt();
-            result.pixels = buf.readVarIntArray(1024);
+            result.pixels = buf.readVarIntArray(CanvasType.MAX_AREA);
             result.sidesActive = buf.readBoolean();
-            // A canvas has at most 2*(32+32) = 128 side pixels.
-            result.sidePixels = buf.readVarIntArray(128);
+            result.sidePixels = buf.readVarIntArray(MAX_SIDE_PIXELS);
         } catch (RuntimeException ioe) {
             XercaPaint.LOGGER.error("Exception while reading PictureSendPacket", ioe);
             return null;

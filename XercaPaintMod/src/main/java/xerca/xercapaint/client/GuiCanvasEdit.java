@@ -3,27 +3,25 @@ package xerca.xercapaint.client;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 import xerca.xercapaint.common.CanvasSides;
 import xerca.xercapaint.common.XercaPaint;
 import xerca.xercapaint.common.CanvasType;
 import xerca.xercapaint.common.PaletteUtil;
 import xerca.xercapaint.common.SoundEvents;
-import xerca.xercapaint.common.entity.EntityEasel;
 import xerca.xercapaint.common.item.ItemCanvas;
 import xerca.xercapaint.common.packets.CanvasMiniUpdatePacket;
 import xerca.xercapaint.common.packets.CanvasUpdatePacket;
@@ -31,6 +29,7 @@ import xerca.xercapaint.common.packets.EaselLeftPacket;
 import xerca.xercapaint.common.packets.PaletteUpdatePacket;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static org.lwjgl.glfw.GLFW.*;
 import net.minecraftforge.api.distmarker.Dist;
@@ -39,23 +38,24 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public class GuiCanvasEdit extends BasePalette {
     private static final int BRUSH_LEVEL_COUNT = 4;
-    private static final int SMALL_CANVAS_PIXEL_SCALE = 10;
     private static final int MAX_TITLE_LENGTH = 16;
-    private static final int MAX_EASEL_DISTANCE_SQR = 64;
+    private static final int SIGNING_PANEL_WIDTH = 150;
     private static final int MINI_UPDATE_INTERVAL_TICKS = 10;
     private static final int POSITION_UNSET = -1000;
 
     private double canvasX;
     private double canvasY;
-    private static final double[] CANVAS_XS = {-1000, -1000, -1000, -1000};
-    private static final double[] CANVAS_YS = {-1000, -1000, -1000, -1000};
-    private final int canvasWidth;
-    private final int canvasHeight;
+    private static final double[] CANVAS_XS = unsetPositions(CanvasType.values().length);
+    private static final double[] CANVAS_YS = unsetPositions(CanvasType.values().length);
+    private static int positionsWidth;
+    private static int positionsHeight;
+    private int canvasWidth;
+    private int canvasHeight;
     private int brushMeterX;
     private int brushMeterY;
     private int brushOpacityMeterX;
     private int brushOpacityMeterY;
-    private final int canvasPixelScale;
+    private int canvasPixelScale;
     private final int canvasPixelWidth;
     private final int canvasPixelHeight;
     private int brushSize;
@@ -66,6 +66,9 @@ public class GuiCanvasEdit extends BasePalette {
     private @Nullable Button buttonSign;
     private @Nullable Button buttonCancel;
     private @Nullable Button buttonFinalize;
+    private @Nullable RotationLockButton rotationLockButton;
+    private @Nullable Button buttonControls;
+    private boolean controlsOpen;
     private int updateCount;
     private @Nullable BrushSound brushSound;
     private static final int CANVAS_HOLDER_HEIGHT = 10;
@@ -89,26 +92,15 @@ public class GuiCanvasEdit extends BasePalette {
     private String canvasTitle = "";
     private final String canvasId;
     private int version;
-    private final @Nullable EntityEasel easel;
+    private final @Nullable Entity holder;
     private int timeSinceLastUpdate;
     private boolean skippedUpdate;
+    private final CanvasGuiTexture canvasTexture;
 
-    private static final Vec2[] OUTLINE_POSS_1 = {
-            new Vec2(0.f, 199.0f),
-            new Vec2(12.f, 199.0f),
-            new Vec2(34.f, 199.0f),
-            new Vec2(76.f, 199.0f),
-    };
-
-    private static final Vec2[] OUTLINE_POSS_2 = {
-            new Vec2(128.f, 199.0f),
-            new Vec2(135.f, 199.0f),
-            new Vec2(147.f, 199.0f),
-            new Vec2(169.f, 199.0f),
-    };
-
+    private static final int OUTLINE_COLOR = 0xFF4D4D4D;
     private static final int MAX_UNDO_LENGTH = 16;
     private final Deque<Snapshot> undoStack = new ArrayDeque<>(MAX_UNDO_LENGTH);
+    private final Deque<Snapshot> redoStack = new ArrayDeque<>(MAX_UNDO_LENGTH);
 
     /**
      * A snapshot of the editable canvas state for both front and side pixels
@@ -116,33 +108,31 @@ public class GuiCanvasEdit extends BasePalette {
     private record Snapshot(int[] pixels, int[] sidePixels) {
     }
 
-    protected GuiCanvasEdit(Player player, ItemStack canvasStack, ItemStack paletteStack, Component title, CanvasType canvasType, boolean glass, @Nullable EntityEasel easel) {
+    protected GuiCanvasEdit(Player player, ItemStack canvasStack, ItemStack paletteStack, Component title, CanvasType canvasType, boolean glass, @Nullable Entity holder) {
         super(title, paletteStack);
         updateCount = 0;
 
         this.canvasType = canvasType;
         this.glass = glass;
-        this.canvasPixelScale = canvasType == CanvasType.SMALL ? 10 : 5;
+        this.canvasTexture = new CanvasGuiTexture(canvasType, glass);
         this.canvasPixelWidth = CanvasType.getWidth(canvasType);
         this.canvasPixelHeight = CanvasType.getHeight(canvasType);
         int canvasPixelArea = canvasPixelHeight * canvasPixelWidth;
-        this.canvasWidth = this.canvasPixelWidth * this.canvasPixelScale;
-        this.canvasHeight = this.canvasPixelHeight * this.canvasPixelScale;
-        this.easel = easel;
+        this.holder = holder;
 
         this.editingPlayer = player;
         CompoundTag canvasTag = canvasStack.getTag();
         if (canvasTag != null && canvasTag.contains(ItemCanvas.TAG_PIXELS) && canvasTag.contains(ItemCanvas.TAG_CANVAS_ID)) {
-            this.pixels = canvasTag.getIntArray(ItemCanvas.TAG_PIXELS);
+            int[] stackPixels = canvasTag.getIntArray(ItemCanvas.TAG_PIXELS);
+            // A picture of another size, as from a broken paint file, starts over blank instead of breaking the editor
+            this.pixels = stackPixels.length == canvasPixelArea ? stackPixels : blankPixels(canvasPixelArea, glass);
             this.canvasId = canvasTag.getString(ItemCanvas.TAG_CANVAS_ID);
             this.version = canvasTag.contains(ItemCanvas.TAG_VERSION) ? canvasTag.getInt(ItemCanvas.TAG_VERSION) : 1;
 
             canvasTitle = canvasTag.getString(ItemCanvas.TAG_TITLE);
             isSigned = !canvasTitle.isEmpty();
         } else {
-            this.pixels = new int[canvasPixelArea];
-            Arrays.fill(this.pixels, glass ? 0 : BASIC_COLORS[15].rgbVal());
-
+            this.pixels = blankPixels(canvasPixelArea, glass);
             this.canvasId = ItemCanvas.generateName(player);
         }
 
@@ -151,6 +141,12 @@ public class GuiCanvasEdit extends BasePalette {
         if (stackSidePixels.length == CanvasSides.count(canvasType)) {
             this.sidePixels = stackSidePixels;
         }
+    }
+
+    private static int[] blankPixels(int area, boolean glass) {
+        int[] blank = new int[area];
+        Arrays.fill(blank, glass ? 0 : BASIC_COLORS[15].rgbVal());
+        return blank;
     }
 
     private void ensureSidePixels() {
@@ -175,13 +171,23 @@ public class GuiCanvasEdit extends BasePalette {
         if (minecraft == null) {
             return;
         }
-        int typeIndex = canvasType.toByte();
-        canvasX = CANVAS_XS[typeIndex];
-        canvasY = CANVAS_YS[typeIndex];
-        paletteX = PALETTE_XS[typeIndex];
-        paletteY = PALETTE_YS[typeIndex];
+        // Room for the palette and the meters beside the canvas, and for the holder and sign button around it
+        canvasPixelScale = GuiCanvasView.fitPixelScale(canvasType, width - PALETTE_WIDTH - 70, height - 80);
+        canvasWidth = canvasPixelWidth * canvasPixelScale;
+        canvasHeight = canvasPixelHeight * canvasPixelScale;
+
+        // Remembered positions only fit the screen size they were arranged on
+        if (width != positionsWidth || height != positionsHeight) {
+            Arrays.fill(CANVAS_XS, POSITION_UNSET);
+            Arrays.fill(CANVAS_YS, POSITION_UNSET);
+            Arrays.fill(PALETTE_XS, 0, CANVAS_XS.length, POSITION_UNSET);
+            Arrays.fill(PALETTE_YS, 0, CANVAS_YS.length, POSITION_UNSET);
+            positionsWidth = width;
+            positionsHeight = height;
+        }
+        loadPositions();
         if (canvasX == POSITION_UNSET || canvasY == POSITION_UNSET || paletteX == POSITION_UNSET || paletteY == POSITION_UNSET) {
-            resetPositions();
+            resetPositions(false);
         }
 
         updateCanvasPos(0, 0);
@@ -189,20 +195,29 @@ public class GuiCanvasEdit extends BasePalette {
 
         Window window = minecraft.getWindow();
 
-        // Hide mouse cursor
-        glfwSetInputMode(window.getWindow(), GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+        // A resize or a screen closing back to the editor runs init again, so signing keeps its layout and cursor
+        if (gettingSigned) {
+            resetPositions(true);
+            glfwSetInputMode(window.getWindow(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        } else {
+            glfwSetInputMode(window.getWindow(), GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+        }
 
         int x = window.getGuiScaledWidth() - 120;
         int y = window.getGuiScaledHeight() - 30;
         this.buttonSign = this.addRenderableWidget(Button.builder(Component.translatable("canvas.signButton"), button -> {
             if (!isSigned) {
                 gettingSigned = true;
-                resetPositions();
+                resetPositions(true);
                 updateButtons();
 
                 glfwSetInputMode(window.getWindow(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
             }
         }).bounds(x, y, 98, 20).build());
+        this.rotationLockButton = RotationLockButton.forHolder(holder, x - RotationLockButton.SIZE - 5, y);
+        if (this.rotationLockButton != null) {
+            this.addRenderableWidget(this.rotationLockButton);
+        }
         this.buttonFinalize = this.addRenderableWidget(Button.builder(Component.translatable("canvas.finalizeButton"), button -> {
             if (!isSigned) {
                 canvasDirty = true;
@@ -216,6 +231,8 @@ public class GuiCanvasEdit extends BasePalette {
         this.buttonCancel = this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), button -> {
             if (!isSigned) {
                 gettingSigned = false;
+                // Signing moved the canvas and palette without remembering it, so this brings back the editing layout
+                loadPositions();
                 updateButtons();
 
                 glfwSetInputMode(window.getWindow(), GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
@@ -227,11 +244,40 @@ public class GuiCanvasEdit extends BasePalette {
         ToggleHelpButton toggleHelpButton = this.addRenderableWidget(new ToggleHelpButton(x, y, 21, 21, 197, 0, 21,
                 PALETTE_TEXTURES, 256, 256, button -> showHelp = !showHelp));
         toggleHelpButton.setTooltip(Tooltip.create(Component.translatable("canvas.help.toggleHelp")));
+        this.buttonControls = this.addRenderableWidget(new ControlsButton(x - 4 - ControlsButton.SIZE, y, button -> openControls()));
 
         updateButtons();
     }
 
+    // The editor keeps its canvas while the controls screen is over it, and closes once that screen goes
+    private void openControls() {
+        controlsOpen = true;
+        PaintControlsScreen controls = new PaintControlsScreen(this, () -> {
+            controlsOpen = false;
+            removed();
+        });
+        minecraft.setScreen(controls);
+        // Another mod may cancel or replace the screen as it opens, which must not leave the editor half closed
+        if (minecraft.screen != controls) {
+            controlsOpen = false;
+            if (minecraft.screen != this) {
+                removed();
+            }
+        }
+    }
+
+    @Override
+    public void added() {
+        controlsOpen = false;
+    }
+
     private void updateButtons() {
+        if (this.rotationLockButton != null) {
+            this.rotationLockButton.visible = !this.gettingSigned;
+        }
+        if (this.buttonControls != null) {
+            this.buttonControls.visible = !this.gettingSigned;
+        }
         if (!this.isSigned) {
             if (this.buttonSign != null) {
                 this.buttonSign.visible = !this.gettingSigned;
@@ -248,10 +294,6 @@ public class GuiCanvasEdit extends BasePalette {
         }
     }
 
-    private int getPixelAt(int x, int y) {
-        return this.pixels[y * canvasPixelWidth + x];
-    }
-
     private static final int[][][] BRUSH_OFFSETS = {
             {{0, 0}},
             {{0, 0}, {-1, 0}, {0, -1}, {-1, -1}},
@@ -263,10 +305,11 @@ public class GuiCanvasEdit extends BasePalette {
      */
     private static final boolean[] BRUSH_CORNER_ANCHOR = {false, true, true, false};
     /**
-     * The smallest offset and the span (in cells) of each brush's bounding box, used to draw the outline.
+     * The cells of each brush as cell keys, which the outline traces.
      */
-    private static final int[] BRUSH_MIN_OFFSET = {0, -1, -2, -2};
-    private static final int[] BRUSH_SPAN = {1, 2, 4, 5};
+    private static final List<Set<Long>> BRUSH_CELLS = Arrays.stream(BRUSH_OFFSETS)
+            .map(offsets -> Arrays.stream(offsets).map(offset -> cellKey(offset[0], offset[1])).collect(Collectors.toUnmodifiableSet()))
+            .toList();
 
     private int brushAnchor(int mousePos, int origin, boolean corner) {
         int rel = mousePos - origin + (corner ? canvasPixelScale / 2 : 0);
@@ -339,6 +382,7 @@ public class GuiCanvasEdit extends BasePalette {
 
     private void paintAt(int mouseX, int mouseY, int mouseButton) {
         touchedCanvas = true;
+        redoStack.clear();
         boolean erase = mouseButton == GLFW_MOUSE_BUTTON_RIGHT;
         PaletteUtil.Color color = erase ? PaletteUtil.Color.WHITE : currentColor;
         float opacity = erase ? 1.0f : BRUSH_OPACITIES[brushOpacitySetting];
@@ -349,6 +393,7 @@ public class GuiCanvasEdit extends BasePalette {
             paintCell(anchorCol + offset[0], anchorRow + offset[1], color, opacity, erase);
         }
         canvasDirty = true;
+        canvasTexture.markDirty();
     }
 
     private boolean overSide(int mouseX, int mouseY) {
@@ -382,11 +427,25 @@ public class GuiCanvasEdit extends BasePalette {
         return null;
     }
 
-    private void resetPositions() {
+    boolean isEditing(Entity entity) {
+        return entity.equals(holder);
+    }
+
+    private void loadPositions() {
+        int typeIndex = canvasType.toByte();
+        canvasX = CANVAS_XS[typeIndex];
+        canvasY = CANVAS_YS[typeIndex];
+        paletteX = PALETTE_XS[typeIndex];
+        paletteY = PALETTE_YS[typeIndex];
+    }
+
+    private void resetPositions(boolean signing) {
         final int padding = 40;
-        final int paletteCanvasX = (this.width - (PALETTE_WIDTH + canvasWidth + padding)) / 2;
+        // The signing panel reaches past a canvas drawn narrower than it
+        int layoutWidth = signing ? Math.max(canvasWidth, SIGNING_PANEL_WIDTH) : canvasWidth;
+        final int paletteCanvasX = (this.width - (PALETTE_WIDTH + layoutWidth + padding)) / 2;
         canvasX = (double) paletteCanvasX + PALETTE_WIDTH + padding;
-        if (canvasType == CanvasType.LONG) {
+        if (canvasType == CanvasType.SIZE_2X1) {
             canvasY = 80;
         } else {
             canvasY = 40;
@@ -401,9 +460,12 @@ public class GuiCanvasEdit extends BasePalette {
         ++this.updateCount;
         ++this.timeSinceLastUpdate;
 
-        if (easel != null) {
-            if (easel.getItem().isEmpty() || easel.isRemoved() || easel.distanceToSqr(editingPlayer) > MAX_EASEL_DISTANCE_SQR) {
+        if (holder != null) {
+            if (GuiCanvasView.holderLost(holder, editingPlayer)) {
                 this.onClose();
+            }
+            if (rotationLockButton != null) {
+                rotationLockButton.refresh();
             }
             if (skippedUpdate && timeSinceLastUpdate > 20 && canvasDirty) {
                 updateCanvas(false);
@@ -422,37 +484,14 @@ public class GuiCanvasEdit extends BasePalette {
             super.superRender(guiGraphics, mouseX, mouseY, f);
         }
 
-        // Write cells straight into the shared GUI buffer (guiGraphics.fill flushes per quad and tanks the FPS)
-        Matrix4f matrix = guiGraphics.pose().last().pose();
-        VertexConsumer canvasBuffer = guiGraphics.bufferSource().getBuffer(RenderType.gui());
-
         // Draw the canvas holder
         int holderMargin = sideMargin();
-        batchFill(canvasBuffer, matrix, (int) (canvasX + canvasWidth * 0.25), (int) canvasY - CANVAS_HOLDER_HEIGHT - holderMargin, (int) (canvasX + canvasWidth * 0.75), (int) canvasY - holderMargin, 0xffe1e1e1);
+        guiGraphics.fill((int) (canvasX + canvasWidth * 0.25), (int) canvasY - CANVAS_HOLDER_HEIGHT - holderMargin, (int) (canvasX + canvasWidth * 0.75), (int) canvasY - holderMargin, 0xffe1e1e1);
 
-        // For glass canvases, draw a transparency checkerboard so empty cells are visible
-        if (glass) {
-            for (int i = 0; i < canvasPixelHeight; i++) {
-                for (int j = 0; j < canvasPixelWidth; j++) {
-                    fillChecker(canvasBuffer, matrix, (int) canvasX + j * canvasPixelScale, (int) canvasY + i * canvasPixelScale, i + j);
-                }
-            }
-        }
-
-        // Draw the canvas
-        for (int i = 0; i < canvasPixelHeight; i++) {
-            for (int j = 0; j < canvasPixelWidth; j++) {
-                int y = (int) canvasY + i * canvasPixelScale;
-                int x = (int) canvasX + j * canvasPixelScale;
-                batchFill(canvasBuffer, matrix, x, y, x + canvasPixelScale, y + canvasPixelScale, getPixelAt(j, i));
-            }
-        }
+        // Draw the canvas, with its paintable sides outside signing
+        canvasTexture.draw(guiGraphics, (int) canvasX, (int) canvasY, canvasPixelScale, pixels, sidesActive && !gettingSigned, sidePixels);
 
         if (!gettingSigned) {
-            // Draw the paintable sides and the toggle button
-            if (sidesActive) {
-                drawSideLines(canvasBuffer, matrix);
-            }
             drawSidesToggle(guiGraphics);
 
             // Draw brush meter
@@ -527,28 +566,49 @@ public class GuiCanvasEdit extends BasePalette {
     }
 
     private void drawOutline(GuiGraphics guiGraphics, int mouseX, int mouseY, int brushSize) {
-        // The outline is the brush stamp's bounding box, so it follows the cursor onto the sides too.
+        // The outline traces the brush stamp, so it follows the cursor onto the sides too.
         if (!inPaintable(mouseX, mouseY)) {
             return;
         }
         boolean corner = BRUSH_CORNER_ANCHOR[brushSize];
         int anchorCol = brushAnchor(mouseX, (int) canvasX, corner);
         int anchorRow = brushAnchor(mouseY, (int) canvasY, corner);
-        int minOffset = BRUSH_MIN_OFFSET[brushSize];
-        int outlineSize = BRUSH_SPAN[brushSize] * canvasPixelScale + 2;
-        int x = (anchorCol + minOffset) * canvasPixelScale + (int) canvasX - 1;
-        int y = (anchorRow + minOffset) * canvasPixelScale + (int) canvasY - 1;
+        Set<Long> cells = BRUSH_CELLS.get(brushSize);
+        int s = canvasPixelScale;
+        for (int[] offset : BRUSH_OFFSETS[brushSize]) {
+            int dx = offset[0];
+            int dy = offset[1];
+            int x = (anchorCol + dx) * s + (int) canvasX;
+            int y = (anchorRow + dy) * s + (int) canvasY;
+            // Each open side gets a line one pixel outside the cell, reaching the corner pixel unless that is inside the brush
+            if (!cells.contains(cellKey(dx - 1, dy))) {
+                guiGraphics.fill(x - 1, y - outlineReach(cells, dx - 1, dy - 1), x, y + s + outlineReach(cells, dx - 1, dy + 1), OUTLINE_COLOR);
+            }
+            if (!cells.contains(cellKey(dx + 1, dy))) {
+                guiGraphics.fill(x + s, y - outlineReach(cells, dx + 1, dy - 1), x + s + 1, y + s + outlineReach(cells, dx + 1, dy + 1), OUTLINE_COLOR);
+            }
+            if (!cells.contains(cellKey(dx, dy - 1))) {
+                guiGraphics.fill(x - outlineReach(cells, dx - 1, dy - 1), y - 1, x + s + outlineReach(cells, dx + 1, dy - 1), y, OUTLINE_COLOR);
+            }
+            if (!cells.contains(cellKey(dx, dy + 1))) {
+                guiGraphics.fill(x - outlineReach(cells, dx - 1, dy + 1), y + s, x + s + outlineReach(cells, dx + 1, dy + 1), y + s + 1, OUTLINE_COLOR);
+            }
+        }
+    }
 
-        Vec2 textureVec = (canvasPixelScale == SMALL_CANVAS_PIXEL_SCALE) ? OUTLINE_POSS_1[brushSize] : OUTLINE_POSS_2[brushSize];
-        RenderSystem.setShaderColor(0.3F, 0.3F, 0.3F, 1.0F);
-        guiGraphics.blit(PALETTE_TEXTURES, x, y, (int) textureVec.x, (int) textureVec.y, outlineSize, outlineSize);
+    private static long cellKey(int dx, int dy) {
+        return ((long) dx << 32) | (dy & 0xFFFFFFFFL);
+    }
+
+    private static int outlineReach(Set<Long> cells, int dx, int dy) {
+        return cells.contains(cellKey(dx, dy)) ? 0 : 1;
     }
 
     private void drawSigning(GuiGraphics guiGraphics) {
         int i = (int) canvasX;
         int j = (int) canvasY;
 
-        guiGraphics.fill(i + 10, j + 10, i + 150, j + 150, 0xFFEEEEEE);
+        guiGraphics.fill(i + 10, j + 10, i + SIGNING_PANEL_WIDTH, j + 150, 0xFFEEEEEE);
         String s = this.canvasTitle;
 
         if (!this.isSigned) {
@@ -588,27 +648,56 @@ public class GuiCanvasEdit extends BasePalette {
                 }
             }
             return true;
-        } else {
-            if (keyCode == GLFW_KEY_Z && (modifiers & GLFW_MOD_CONTROL) == GLFW_MOD_CONTROL) {
-                if (!undoStack.isEmpty()) {
-                    Snapshot snapshot = undoStack.pop();
-                    pixels = snapshot.pixels();
-                    sidePixels = snapshot.sidePixels();
-                    canvasDirty = true;
-                    if (easel != null) {
-                        updateCanvas(false);
-                    }
+        }
+        PaintControl control = PaintControl.forKey(keyCode, scanCode, modifiers);
+        if (control == null) {
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+        switch (control) {
+            case UNDO -> restoreSnapshot(undoStack, redoStack);
+            case REDO, REDO_ALT -> restoreSnapshot(redoStack, undoStack);
+            case COLOR_PICKER -> {
+                if (paletteComplete && !isCarryingWater && !isCarryingColor) {
+                    setPickingColor();
+                    playSound(SoundEvents.COLOR_PICKER.get());
                 }
-                return true;
-            } else {
-                if (keyCode == GLFW_KEY_O) {
-                    brushOpacitySetting += 1;
-                    if (brushOpacitySetting >= BRUSH_LEVEL_COUNT) {
-                        brushOpacitySetting = 0;
-                    }
-                }
-                return super.keyPressed(keyCode, scanCode, modifiers);
             }
+            case CYCLE_BRUSH_SIZE -> brushSize = (brushSize + 1) % BRUSH_LEVEL_COUNT;
+            case CYCLE_OPACITY -> brushOpacitySetting = (brushOpacitySetting + 1) % BRUSH_LEVEL_COUNT;
+            case BRUSH_SIZE_1, BRUSH_SIZE_2, BRUSH_SIZE_3, BRUSH_SIZE_4 ->
+                    brushSize = PaintControl.BRUSH_SIZES.indexOf(control);
+            // Opacity settings run from opaque to faint
+            case OPACITY_25, OPACITY_50, OPACITY_75, OPACITY_100 ->
+                    brushOpacitySetting = BRUSH_LEVEL_COUNT - 1 - PaintControl.OPACITIES.indexOf(control);
+        }
+        return true;
+    }
+
+    private Snapshot snapshot() {
+        return new Snapshot(pixels.clone(), sidePixels != null ? sidePixels.clone() : CanvasSides.defaultPixels(canvasType, glass));
+    }
+
+    private static void pushBounded(Deque<Snapshot> stack, Snapshot snapshot) {
+        if (stack.size() >= MAX_UNDO_LENGTH) {
+            stack.removeLast();
+        }
+        stack.push(snapshot);
+    }
+
+    // Brings back the latest snapshot of one stack and saves the current canvas on the other, so undo and redo mirror each other
+    private void restoreSnapshot(Deque<Snapshot> from, Deque<Snapshot> to) {
+        // A held click still owns the top undo step, which its release drops if the click painted nothing
+        if (undoStarted || from.isEmpty()) {
+            return;
+        }
+        pushBounded(to, snapshot());
+        Snapshot snapshot = from.pop();
+        pixels = snapshot.pixels();
+        sidePixels = snapshot.sidePixels();
+        canvasDirty = true;
+        canvasTexture.markDirty();
+        if (holder != null) {
+            updateCanvas(false);
         }
     }
 
@@ -659,20 +748,21 @@ public class GuiCanvasEdit extends BasePalette {
             return super.superMouseClicked(posX, posY, mouseButton);
         }
 
+        // A press on a button is the button's alone, so it must not begin an undo step, stroke or drag; the controls screen also takes its release
+        if (getChildAt(posX, posY).isPresent()) {
+            return super.superMouseClicked(posX, posY, mouseButton);
+        }
+
         int mouseX = (int) Math.floor(posX);
         int mouseY = (int) Math.floor(posY);
 
         undoStarted = true;
         touchedCanvas = false;
-        if (undoStack.size() >= MAX_UNDO_LENGTH) {
-            undoStack.removeLast();
-        }
-        int[] sideSnapshot = sidePixels != null ? sidePixels.clone() : CanvasSides.defaultPixels(canvasType, glass);
-        undoStack.push(new Snapshot(pixels.clone(), sideSnapshot));
+        pushBounded(undoStack, snapshot());
 
         if (inSidesToggle(mouseX, mouseY)) {
             toggleSides();
-            return super.superMouseClicked(mouseX, mouseY, mouseButton);
+            return superMouseClicked(mouseX, mouseY, mouseButton);
         }
 
         if (inPaintable(mouseX, mouseY)) {
@@ -687,7 +777,7 @@ public class GuiCanvasEdit extends BasePalette {
                 paintAt(mouseX, mouseY, mouseButton);
                 playBrushSound();
             }
-            return super.superMouseClicked(mouseX, mouseY, mouseButton);
+            return superMouseClicked(mouseX, mouseY, mouseButton);
         }
 
         if (inBrushMeter(mouseX, mouseY)) {
@@ -695,7 +785,7 @@ public class GuiCanvasEdit extends BasePalette {
             if (selectedSize <= 3 && selectedSize >= 0) {
                 brushSize = selectedSize;
             }
-            return super.superMouseClicked(mouseX, mouseY, mouseButton);
+            return superMouseClicked(mouseX, mouseY, mouseButton);
         }
         if (inBrushOpacityMeter(mouseX, mouseY)) {
             int relativeY = mouseY - brushOpacityMeterY;
@@ -703,12 +793,30 @@ public class GuiCanvasEdit extends BasePalette {
             if (selectedOpacity >= 0 && selectedOpacity <= 3) {
                 brushOpacitySetting = selectedOpacity;
             }
-            return super.superMouseClicked(mouseX, mouseY, mouseButton);
+            return superMouseClicked(mouseX, mouseY, mouseButton);
         }
         if (inCanvasHolder(mouseX, mouseY)) {
             isCarryingCanvas = true;
         }
         return super.mouseClicked(mouseX, mouseY, mouseButton);
+    }
+
+    // 1.20.1 hands a click to every widget under it, so one covered by the canvas, holder, meters or palette must not take it
+    @Override
+    protected boolean superMouseClicked(double posX, double posY, int mouseButton) {
+        return getChildAt(posX, posY).isPresent() && super.superMouseClicked(posX, posY, mouseButton);
+    }
+
+    // The canvas, its holder and frame toggle, the meters and the palette are drawn over the buttons, so a button only takes presses beside them
+    @Override
+    public Optional<GuiEventListener> getChildAt(double mouseX, double mouseY) {
+        int x = (int) Math.floor(mouseX);
+        int y = (int) Math.floor(mouseY);
+        if (!gettingSigned && (inPaintable(x, y) || inCanvasHolder(x, y) || inSidesToggle(x, y) || inBrushMeter(x, y)
+                || inBrushOpacityMeter(x, y) || paletteClick(x, y))) {
+            return Optional.empty();
+        }
+        return super.getChildAt(mouseX, mouseY);
     }
 
     @Override
@@ -719,16 +827,18 @@ public class GuiCanvasEdit extends BasePalette {
         }
         draggedPoints.clear();
 
-        if (undoStarted && !touchedCanvas) {
+        if (undoStarted) {
             undoStarted = false;
-            undoStack.removeFirst();
+            if (!touchedCanvas) {
+                undoStack.removeFirst();
+            }
         }
 
         if (brushSound != null) {
             brushSound.stopSound();
         }
 
-        if (easel != null) {
+        if (holder != null) {
             updateCanvas(false);
         }
 
@@ -740,7 +850,8 @@ public class GuiCanvasEdit extends BasePalette {
         if (gettingSigned) {
             return super.superMouseDragged(posX, posY, mouseButton, deltaX, deltaY);
         }
-        if (!isCarryingColor && !isCarryingWater && !isPickingColor && !isCarryingPalette && !isCarryingCanvas) {
+        // Only a press on the editor paints, not one held over from a button or from the controls screen
+        if (undoStarted && !isCarryingColor && !isCarryingWater && !isPickingColor && !isCarryingPalette && !isCarryingCanvas) {
             int mouseX = (int) Math.floor(posX);
             int mouseY = (int) Math.floor(posY);
             if (inPaintable(mouseX, mouseY)) {
@@ -767,7 +878,8 @@ public class GuiCanvasEdit extends BasePalette {
 
         int margin = sideMargin();
         brushMeterX = (int) canvasX + canvasWidth + 2 + margin;
-        brushMeterY = (int) canvasY + canvasHeight / 2 + 30;
+        // Beside the canvas middle, but never up into the opacity meter beside a short canvas
+        brushMeterY = (int) canvasY + Math.max(canvasHeight / 2 + 30, BRUSH_OPACITY_SPRITE_SIZE * 4 + 6);
 
         brushOpacityMeterX = (int) canvasX + canvasWidth + 2 + margin;
         brushOpacityMeterY = (int) canvasY;
@@ -789,8 +901,11 @@ public class GuiCanvasEdit extends BasePalette {
         PALETTE_YS[typeIndex] = paletteY;
     }
 
+    // Uses the whole-pixel origin the canvas is drawn at, which a drag can leave between pixels
     private boolean inCanvas(int x, int y) {
-        return x < canvasX + canvasWidth && x >= canvasX && y < canvasY + canvasHeight && y >= canvasY;
+        int left = (int) canvasX;
+        int top = (int) canvasY;
+        return x >= left && x < left + canvasWidth && y >= top && y < top + canvasHeight;
     }
 
     private boolean inCanvasHolder(int x, int y) {
@@ -800,47 +915,6 @@ public class GuiCanvasEdit extends BasePalette {
 
     private boolean inSidesToggle(int x, int y) {
         return x >= sidesToggleX && x < sidesToggleX + SIDES_TOGGLE_SIZE && y >= sidesToggleY && y < sidesToggleY + SIDES_TOGGLE_SIZE;
-    }
-
-    private static final int CHECKER_LIGHT = 0xFFBFBFBF;
-    private static final int CHECKER_DARK = 0xFF7F7F7F;
-
-    /**
-     * Writes one coloured quad into the shared GUI buffer, like {@link GuiGraphics#fill} but without flushing.
-     */
-    private static void batchFill(VertexConsumer buffer, Matrix4f matrix, int x1, int y1, int x2, int y2, int color) {
-        buffer.vertex(matrix, x1, y1, 0.0f).color(color).endVertex();
-        buffer.vertex(matrix, x1, y2, 0.0f).color(color).endVertex();
-        buffer.vertex(matrix, x2, y2, 0.0f).color(color).endVertex();
-        buffer.vertex(matrix, x2, y1, 0.0f).color(color).endVertex();
-    }
-
-    private void fillChecker(VertexConsumer buffer, Matrix4f matrix, int x, int y, int parity) {
-        batchFill(buffer, matrix, x, y, x + canvasPixelScale, y + canvasPixelScale, (parity & 1) == 0 ? CHECKER_LIGHT : CHECKER_DARK);
-    }
-
-    private void drawSideLines(VertexConsumer buffer, Matrix4f matrix) {
-        int scale = canvasPixelScale;
-        int cx = (int) canvasX;
-        int cy = (int) canvasY;
-        for (int k = 0; k < canvasPixelWidth; k++) {
-            int x = cx + k * scale;
-            if (glass) {
-                fillChecker(buffer, matrix, x, cy - scale, k - 1);
-                fillChecker(buffer, matrix, x, cy + canvasHeight, k + canvasPixelHeight);
-            }
-            batchFill(buffer, matrix, x, cy - scale, x + scale, cy, getSidePixel(CanvasSides.topOffset() + k));
-            batchFill(buffer, matrix, x, cy + canvasHeight, x + scale, cy + canvasHeight + scale, getSidePixel(CanvasSides.bottomOffset(canvasType) + k));
-        }
-        for (int i = 0; i < canvasPixelHeight; i++) {
-            int y = cy + i * scale;
-            if (glass) {
-                fillChecker(buffer, matrix, cx - scale, y, i - 1);
-                fillChecker(buffer, matrix, cx + canvasWidth, y, i + canvasPixelWidth);
-            }
-            batchFill(buffer, matrix, cx - scale, y, cx, y + scale, getSidePixel(CanvasSides.leftOffset(canvasType) + i));
-            batchFill(buffer, matrix, cx + canvasWidth, y, cx + canvasWidth + scale, y + scale, getSidePixel(CanvasSides.rightOffset(canvasType) + i));
-        }
     }
 
     private void drawSidesToggle(GuiGraphics guiGraphics) {
@@ -862,9 +936,10 @@ public class GuiCanvasEdit extends BasePalette {
             ensureSidePixels();
         }
         canvasDirty = true;
+        canvasTexture.markDirty();
         updateCanvasPos(0, 0);
         playSound(SoundEvents.MIX.get(), 0.5f);
-        if (easel != null) {
+        if (holder != null) {
             updateCanvas(false);
         }
     }
@@ -879,6 +954,12 @@ public class GuiCanvasEdit extends BasePalette {
 
     @Override
     public void removed() {
+        // The controls screen opened over the editor needs the cursor back
+        glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        if (controlsOpen) {
+            return;
+        }
+        canvasTexture.close();
         updateCanvas(true);
     }
 
@@ -887,11 +968,12 @@ public class GuiCanvasEdit extends BasePalette {
         if (closing) {
             if (canvasDirty) {
                 version++;
-                CanvasUpdatePacket pack = new CanvasUpdatePacket(pixels, isSigned, canvasTitle, canvasId, version, easel, customColors, canvasType, sidesActive, sideData);
+                int holderId = holder == null ? -1 : holder.getId();
+                CanvasUpdatePacket pack = new CanvasUpdatePacket(pixels, isSigned, canvasTitle, canvasId, version, holderId, customColors, canvasType, sidesActive, sideData);
                 XercaPaint.NETWORK_HANDLER.sendToServer(pack);
             } else {
-                if (easel != null) {
-                    XercaPaint.NETWORK_HANDLER.sendToServer(new EaselLeftPacket(easel));
+                if (holder != null) {
+                    XercaPaint.NETWORK_HANDLER.sendToServer(new EaselLeftPacket(holder.getId()));
                 }
                 if (paletteDirty) {
                     PaletteUpdatePacket pack = new PaletteUpdatePacket(customColors);
@@ -904,8 +986,8 @@ public class GuiCanvasEdit extends BasePalette {
                     skippedUpdate = true;
                 } else {
                     version++;
-                    if (easel != null) {
-                        CanvasMiniUpdatePacket miniPack = new CanvasMiniUpdatePacket(pixels, canvasId, version, easel, canvasType, sidesActive, sideData);
+                    if (holder != null) {
+                        CanvasMiniUpdatePacket miniPack = new CanvasMiniUpdatePacket(pixels, canvasId, version, holder.getId(), canvasType, sidesActive, sideData);
                         XercaPaint.NETWORK_HANDLER.sendToServer(miniPack);
                     }
                     canvasDirty = false;
@@ -948,6 +1030,34 @@ public class GuiCanvasEdit extends BasePalette {
             int xTexStartNew = this.xTexStart + (showHelp ? 0 : this.width);
             guiGraphics.blit(resourceLocation, this.getX(), this.getY(), xTexStartNew, yTexStartNew, this.width, this.height, this.texWidth, this.texHeight);
             postRender();
+        }
+    }
+
+    /**
+     * Opens the controls screen: a square button showing a keypad of two rows of keys over a space bar, as the music GUIs do
+     */
+    static final class ControlsButton extends Button {
+        static final int SIZE = 20;
+        private static final int ICON_SIZE = 8;
+
+        ControlsButton(int x, int y, OnPress onPress) {
+            super(x, y, SIZE, SIZE, Component.translatable("canvas.controls.title"), onPress, DEFAULT_NARRATION);
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        // Draws the icon where vanilla draws the label, over the button sprite
+        @Override
+        public void renderString(GuiGraphics guiGraphics, Font font, int color) {
+            int x = getX() + (width - ICON_SIZE) / 2;
+            int y = getY() + (height - ICON_SIZE) / 2;
+            for (int row = 0; row < 2; row++) {
+                for (int key = 0; key < 3; key++) {
+                    int keyX = x + key * 3;
+                    int keyY = y + row * 3;
+                    guiGraphics.fill(keyX, keyY, keyX + 2, keyY + 2, color);
+                }
+            }
+            guiGraphics.fill(x + 1, y + ICON_SIZE - 2, x + ICON_SIZE - 1, y + ICON_SIZE, color);
         }
     }
 }

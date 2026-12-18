@@ -2,14 +2,13 @@ package xerca.xercapaint.common.packets;
 
 import net.minecraft.network.FriendlyByteBuf;
 import xerca.xercapaint.common.XercaPaint;
-import xerca.xercapaint.common.entity.EntityEasel;
 
 public class EaselLeftPacket {
-    private int easelId;
+    private int holderId;
     private boolean messageIsValid;
 
-    public EaselLeftPacket(EntityEasel easel) {
-        easelId = easel.getId();
+    public EaselLeftPacket(int holderId) {
+        this.holderId = holderId;
     }
 
     public EaselLeftPacket() {
@@ -17,13 +16,13 @@ public class EaselLeftPacket {
     }
 
     public static void encode(EaselLeftPacket pkt, FriendlyByteBuf buf) {
-        buf.writeInt(pkt.easelId);
+        buf.writeInt(pkt.holderId);
     }
 
     public static EaselLeftPacket decode(FriendlyByteBuf buf) {
         EaselLeftPacket result = new EaselLeftPacket();
         try {
-            result.easelId = buf.readInt();
+            result.holderId = buf.readInt();
         } catch (RuntimeException ioe) {
             XercaPaint.LOGGER.error("Exception while reading CanvasUpdatePacket", ioe);
             return null;
@@ -32,8 +31,8 @@ public class EaselLeftPacket {
         return result;
     }
 
-    public int getEaselId() {
-        return easelId;
+    public int getHolderId() {
+        return holderId;
     }
 
     public boolean isMessageValid() {

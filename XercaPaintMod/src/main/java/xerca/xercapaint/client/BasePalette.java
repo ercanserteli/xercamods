@@ -14,10 +14,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec2;
 import org.jetbrains.annotations.Nullable;
+import xerca.xercapaint.common.CanvasType;
 import xerca.xercapaint.common.XercaPaint;
 import xerca.xercapaint.common.PaletteUtil;
 import xerca.xercapaint.common.SoundEvents;
 import xerca.xercapaint.common.item.ItemPalette;
+
+import java.util.Arrays;
 
 import static xerca.xercapaint.common.PaletteUtil.EMPTINESS_COLOR;
 
@@ -40,8 +43,15 @@ public abstract class BasePalette extends Screen {
     static final int COLOR_PICKER_POS_Y = 62;
     static final int COLOR_PICKER_SIZE = 14;
 
-    static final double[] PALETTE_XS = {-1000, -1000, -1000, -1000, -1000};
-    static final double[] PALETTE_YS = {-1000, -1000, -1000, -1000, -1000};
+    // One remembered position per canvas type, plus the last slot for the palette-only screen
+    static final double[] PALETTE_XS = unsetPositions(CanvasType.values().length + 1);
+    static final double[] PALETTE_YS = unsetPositions(CanvasType.values().length + 1);
+
+    static double[] unsetPositions(int count) {
+        double[] positions = new double[count];
+        Arrays.fill(positions, -1000);
+        return positions;
+    }
     double paletteX;
     double paletteY;
     static final PaletteUtil.Color WATER_COLOR = new PaletteUtil.Color(53, 118, 191);
@@ -253,7 +263,7 @@ public abstract class BasePalette extends Screen {
                 isCarryingPalette = true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, mouseButton);
+        return superMouseClicked(mouseX, mouseY, mouseButton);
     }
 
     protected boolean inColorPicker(int x, int y) {

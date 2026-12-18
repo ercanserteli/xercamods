@@ -253,9 +253,17 @@ public class ItemCanvas extends Item {
     public static Item canvasItemFor(CanvasType type, boolean glass) {
         return switch (type) {
             case SMALL -> glass ? Items.ITEM_CANVAS_GLASS.get() : Items.ITEM_CANVAS.get();
-            case LONG -> glass ? Items.ITEM_CANVAS_GLASS_LONG.get() : Items.ITEM_CANVAS_LONG.get();
-            case TALL -> glass ? Items.ITEM_CANVAS_GLASS_TALL.get() : Items.ITEM_CANVAS_TALL.get();
-            case LARGE -> glass ? Items.ITEM_CANVAS_GLASS_LARGE.get() : Items.ITEM_CANVAS_LARGE.get();
+            case SIZE_2X1 -> glass ? Items.ITEM_CANVAS_GLASS_2X1.get() : Items.ITEM_CANVAS_2X1.get();
+            case SIZE_1X2 -> glass ? Items.ITEM_CANVAS_GLASS_1X2.get() : Items.ITEM_CANVAS_1X2.get();
+            case SIZE_2X2 -> glass ? Items.ITEM_CANVAS_GLASS_2X2.get() : Items.ITEM_CANVAS_2X2.get();
+            case SIZE_3X2 -> glass ? Items.ITEM_CANVAS_GLASS_3X2.get() : Items.ITEM_CANVAS_3X2.get();
+            case SIZE_2X3 -> glass ? Items.ITEM_CANVAS_GLASS_2X3.get() : Items.ITEM_CANVAS_2X3.get();
+            case SIZE_3X3 -> glass ? Items.ITEM_CANVAS_GLASS_3X3.get() : Items.ITEM_CANVAS_3X3.get();
+            case SIZE_4X2 -> glass ? Items.ITEM_CANVAS_GLASS_4X2.get() : Items.ITEM_CANVAS_4X2.get();
+            case SIZE_2X4 -> glass ? Items.ITEM_CANVAS_GLASS_2X4.get() : Items.ITEM_CANVAS_2X4.get();
+            case SIZE_4X3 -> glass ? Items.ITEM_CANVAS_GLASS_4X3.get() : Items.ITEM_CANVAS_4X3.get();
+            case SIZE_3X4 -> glass ? Items.ITEM_CANVAS_GLASS_3X4.get() : Items.ITEM_CANVAS_3X4.get();
+            case SIZE_4X4 -> glass ? Items.ITEM_CANVAS_GLASS_4X4.get() : Items.ITEM_CANVAS_4X4.get();
         };
     }
 }

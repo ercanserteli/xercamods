@@ -1,6 +1,7 @@
 package xerca.xercapaint.tests;
 
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -10,12 +11,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import org.jetbrains.annotations.Nullable;
+import xerca.xercapaint.common.CanvasType;
 import xerca.xercapaint.common.item.ItemCanvas;
 import xerca.xercapaint.common.item.Items;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 import static xerca.xercapaint.common.XercaPaint.MODID;
 
@@ -28,15 +30,21 @@ public class CanvasRecipeGameTests {
     }
 
     private static final CanvasRecipeSpec[] SMALL_CANVAS_RECIPES = {
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_long"), 2, 1, Items.ITEM_CANVAS_LONG.get()),
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_tall"), 1, 2, Items.ITEM_CANVAS_TALL.get()),
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_large"), 2, 2, Items.ITEM_CANVAS_LARGE.get())
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_long"), 2, 1, Items.ITEM_CANVAS_2X1.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_tall"), 1, 2, Items.ITEM_CANVAS_1X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_large"), 2, 2, Items.ITEM_CANVAS_2X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_3x2_from_w111_h11"), 3, 2, Items.ITEM_CANVAS_3X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_2x3_from_w11_h111"), 2, 3, Items.ITEM_CANVAS_2X3.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_3x3_from_w111_h111"), 3, 3, Items.ITEM_CANVAS_3X3.get())
     };
 
     private static final CanvasRecipeSpec[] SMALL_GLASS_CANVAS_RECIPES = {
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_long"), 2, 1, Items.ITEM_CANVAS_GLASS_LONG.get()),
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_tall"), 1, 2, Items.ITEM_CANVAS_GLASS_TALL.get()),
-            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_large"), 2, 2, Items.ITEM_CANVAS_GLASS_LARGE.get())
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_long"), 2, 1, Items.ITEM_CANVAS_GLASS_2X1.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_tall"), 1, 2, Items.ITEM_CANVAS_GLASS_1X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_large"), 2, 2, Items.ITEM_CANVAS_GLASS_2X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_3x2_from_w111_h11"), 3, 2, Items.ITEM_CANVAS_GLASS_3X2.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_2x3_from_w11_h111"), 2, 3, Items.ITEM_CANVAS_GLASS_2X3.get()),
+            new CanvasRecipeSpec(new ResourceLocation(MODID, "item_canvas_glass_3x3_from_w111_h111"), 3, 3, Items.ITEM_CANVAS_GLASS_3X3.get())
     };
 
     private static TestCraftingInput createFilledGrid(int width, int height, ItemStack fillStack) {
@@ -82,10 +90,122 @@ public class CanvasRecipeGameTests {
         return stack;
     }
 
+    /**
+     * Ways to split a length in blocks into one to three crafting columns (or rows), in order.
+     */
+    private static List<int[]> splits(int total) {
+        List<int[]> result = new ArrayList<>();
+        for (int first = 1; first <= total; first++) {
+            if (first == total) {
+                result.add(new int[]{first});
+            }
+            for (int second = 1; first + second <= total; second++) {
+                int third = total - first - second;
+                result.add(third == 0 ? new int[]{first, second} : new int[]{first, second, third});
+            }
+        }
+        return result;
+    }
+
+    private static @Nullable CanvasType typeOfSize(int width, int height) {
+        for (CanvasType type : CanvasType.values()) {
+            if (CanvasType.getWidth(type) == width * 16 && CanvasType.getHeight(type) == height * 16) {
+                return type;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The crafting grid whose cells hold the canvases of each column width and row height, or null if a cell has no canvas.
+     */
+    private static @Nullable TestCraftingInput canvasGrid(int[] columns, int[] rows, boolean glass) {
+        List<ItemStack> cells = new ArrayList<>();
+        for (int row : rows) {
+            for (int column : columns) {
+                CanvasType piece = typeOfSize(column, row);
+                if (piece == null) {
+                    return null;
+                }
+                cells.add(new ItemStack(ItemCanvas.canvasItemFor(piece, glass)));
+            }
+        }
+        return TestCraftingInput.of(columns.length, rows.length, cells);
+    }
+
+    private static Optional<CraftingRecipe> findRecipe(GameTestHelper helper, TestCraftingInput grid) {
+        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel());
+    }
+
+    /**
+     * Whether the recipe is in the recipe book group of the canvas it makes, which shows all of them as one entry.
+     */
+    private static boolean inCanvasGroup(CraftingRecipe recipe, Item canvas) {
+        return recipe.getGroup().equals(BuiltInRegistries.ITEM.getKey(canvas).toString());
+    }
+
     @PrefixGameTestTemplate(false)
 
     @GameTest(template = BASIC_TEMPLATE, batch = CANVAS_RECIPES_BATCH)
-    public static void smallFreshCanvasesCraftLongTallAndLarge(GameTestHelper helper) {
+    public static void everyGridOfSmallerCanvasesCraftsTheCanvasItTiles(GameTestHelper helper) {
+        for (boolean glass : new boolean[]{false, true}) {
+            for (CanvasType target : CanvasType.values()) {
+                Item expected = ItemCanvas.canvasItemFor(target, glass);
+                boolean craftable = false;
+                for (int[] columns : splits(CanvasType.getWidth(target) / 16)) {
+                    for (int[] rows : splits(CanvasType.getHeight(target) / 16)) {
+                        TestCraftingInput grid = columns.length * rows.length > 1 ? canvasGrid(columns, rows, glass) : null;
+                        if (grid == null) {
+                            continue;
+                        }
+                        Optional<CraftingRecipe> recipe = findRecipe(helper, grid);
+                        helper.assertTrue(recipe.isPresent() && recipe.get().assemble(grid, helper.getLevel().registryAccess()).is(expected),
+                                "Expected columns " + Arrays.toString(columns) + " by rows " + Arrays.toString(rows) + " to craft " + expected);
+                        helper.assertTrue(inCanvasGroup(recipe.get(), expected),
+                                "Expected " + recipe.get().getId() + " to be in the recipe book group of " + expected);
+                        craftable = true;
+                    }
+                }
+                helper.assertTrue(target == CanvasType.SMALL || craftable, "Expected " + expected + " to be craftable from smaller canvases");
+            }
+        }
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+
+    @GameTest(template = BASIC_TEMPLATE, batch = CANVAS_RECIPES_BATCH)
+    public static void loneCanvasesThatAreNotSquareTurnIntoTheirRotatedSize(GameTestHelper helper) {
+        for (boolean glass : new boolean[]{false, true}) {
+            for (CanvasType type : CanvasType.values()) {
+                ItemCanvas item = (ItemCanvas) ItemCanvas.canvasItemFor(type, glass);
+                TestCraftingInput lone = TestCraftingInput.of(1, 1, List.of(new ItemStack(item)));
+                Optional<CraftingRecipe> recipe = findRecipe(helper, lone);
+                if (type.isSquare()) {
+                    helper.assertTrue(recipe.isEmpty(), "Expected a lone " + item + " not to craft anything");
+                    continue;
+                }
+                CanvasType rotated = typeOfSize(item.getHeight() / 16, item.getWidth() / 16);
+                helper.assertTrue(rotated != null && recipe.isPresent()
+                                && recipe.get().assemble(lone, helper.getLevel().registryAccess()).is(ItemCanvas.canvasItemFor(rotated, glass)),
+                        "Expected a lone " + item + " to turn into its rotated size");
+                helper.assertTrue(inCanvasGroup(recipe.get(), ItemCanvas.canvasItemFor(rotated, glass)),
+                        "Expected the rotation of " + item + " to be in the recipe book group of its result");
+
+                ItemStack painted = new ItemStack(item);
+                painted.getOrCreateTag().putString(ItemCanvas.TAG_CANVAS_ID, "rotation_canvas");
+                painted.getOrCreateTag().putIntArray(ItemCanvas.TAG_PIXELS, emptyPixels(item.getWidth() * item.getHeight()));
+                helper.assertTrue(findRecipe(helper, TestCraftingInput.of(1, 1, List.of(painted))).isEmpty(),
+                        "Expected a painted " + item + " not to rotate");
+            }
+        }
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+
+    @GameTest(template = BASIC_TEMPLATE, batch = CANVAS_RECIPES_BATCH)
+    public static void smallFreshCanvasesCraftBiggerCanvases(GameTestHelper helper) {
         for (CanvasRecipeSpec spec : SMALL_CANVAS_RECIPES) {
             CraftingRecipe recipe = requireCraftingRecipe(helper, spec.recipeId());
             TestCraftingInput grid = createFilledGrid(spec.width(), spec.height(), createFreshSmallCanvas());
@@ -101,7 +221,7 @@ public class CanvasRecipeGameTests {
     @PrefixGameTestTemplate(false)
 
     @GameTest(template = BASIC_TEMPLATE, batch = CANVAS_RECIPES_BATCH)
-    public static void smallFreshGlassCanvasesCraftLongTallAndLarge(GameTestHelper helper) {
+    public static void smallFreshGlassCanvasesCraftBiggerCanvases(GameTestHelper helper) {
         ItemStack freshGlass = new ItemStack(Items.ITEM_CANVAS_GLASS.get());
         for (CanvasRecipeSpec spec : SMALL_GLASS_CANVAS_RECIPES) {
             CraftingRecipe recipe = requireCraftingRecipe(helper, spec.recipeId());
