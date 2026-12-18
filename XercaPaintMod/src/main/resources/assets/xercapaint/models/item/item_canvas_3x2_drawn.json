@@ -1,0 +1,38 @@
+{
+  "parent": "builtin/entity",
+  "textures": {
+    "layer0": "xercapaint:item/item_canvas_3x2_drawn"
+  },
+  "gui_light": "front",
+  "display": {
+    "gui": {
+      "scale": [
+        1.2,
+        1.2,
+        1.2
+      ],
+      "translation": [
+        1.02,
+        -3.88,
+        0
+      ]
+    },
+    "fixed": {
+      "translation": [
+        -1.19,
+        -4.53,
+        0
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    }
+  }
+}

@@ -11,18 +11,26 @@
       "xerca.xercapaint.tests.CanvasSidesGameTests",
       "xerca.xercapaint.tests.CanvasTagCompatibilityGameTests",
       "xerca.xercapaint.tests.CanvasRecipeGameTests",
+      "xerca.xercapaint.tests.CanvasSizeGameTests",
+      "xerca.xercapaint.tests.CanvasCornerGameTests",
       "xerca.xercapaint.tests.BaseCraftingGameTests",
       "xerca.xercapaint.tests.PaletteDropperGameTests",
-      "xerca.xercapaint.tests.EaselTests"
+      "xerca.xercapaint.tests.EaselTests",
+      "xerca.xercapaint.tests.CanvasWallPaintingGameTests"
     ],
     "fabric-client-gametest": [
       "xerca.xercapaint.client.GuiPaletteClientTest",
       "xerca.xercapaint.client.GuiCanvasEditClientTest",
+      "xerca.xercapaint.client.PaintControlsClientTest",
       "xerca.xercapaint.client.CanvasSidesClientTest",
       "xerca.xercapaint.client.CanvasSidesRenderClientTest",
       "xerca.xercapaint.client.PaintCommandsClientTest",
       "xerca.xercapaint.client.CanvasTooltipClientTest",
-      "xerca.xercapaint.client.CanvasGuiItemClientTest"
+      "xerca.xercapaint.client.CanvasGuiItemClientTest",
+      "xerca.xercapaint.client.CanvasSizesRenderClientTest",
+      "xerca.xercapaint.client.CanvasCornerRenderClientTest",
+      "xerca.xercapaint.client.CanvasWallPaintingClientTest",
+      "xerca.xercapaint.client.CanvasRotationLockClientTest"
     ]
   },
   "depends": {

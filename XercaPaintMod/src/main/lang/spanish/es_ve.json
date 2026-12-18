@@ -1,6 +1,14 @@
 {
   "item.xercapaint.item_canvas_glass": "Lienzo de cristal",
-  "item.xercapaint.item_canvas_glass_large": "Lienzo de cristal grande",
-  "item.xercapaint.item_canvas_glass_long": "Lienzo de cristal largo",
-  "item.xercapaint.item_canvas_glass_tall": "Lienzo de cristal alto"
+  "item.xercapaint.item_canvas_glass_large": "Lienzo de cristal 2x2",
+  "item.xercapaint.item_canvas_glass_long": "Lienzo de cristal 2x1",
+  "item.xercapaint.item_canvas_glass_tall": "Lienzo de cristal 1x2",
+  "item.xercapaint.item_canvas_glass_3x2": "Lienzo de cristal 3x2",
+  "item.xercapaint.item_canvas_glass_2x3": "Lienzo de cristal 2x3",
+  "item.xercapaint.item_canvas_glass_3x3": "Lienzo de cristal 3x3",
+  "item.xercapaint.item_canvas_glass_4x2": "Lienzo de cristal 4x2",
+  "item.xercapaint.item_canvas_glass_2x4": "Lienzo de cristal 2x4",
+  "item.xercapaint.item_canvas_glass_4x3": "Lienzo de cristal 4x3",
+  "item.xercapaint.item_canvas_glass_3x4": "Lienzo de cristal 3x4",
+  "item.xercapaint.item_canvas_glass_4x4": "Lienzo de cristal 4x4"
 }
