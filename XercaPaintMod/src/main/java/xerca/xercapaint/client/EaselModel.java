@@ -78,6 +78,6 @@ public class EaselModel extends EntityModel<EaselRenderState> {
      */
     static float squareness(CanvasType canvasType) {
         float ratio = (float) CanvasType.getHeight(canvasType) / CanvasType.getWidth(canvasType);
-        return Mth.clamp(ratio * 2 - 1, 0, 1);
+        return Math.clamp(ratio * 2 - 1, 0f, 1f);
     }
 }

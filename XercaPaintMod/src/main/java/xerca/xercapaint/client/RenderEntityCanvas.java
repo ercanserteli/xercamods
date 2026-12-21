@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.Direction;
@@ -66,16 +66,16 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
     }
 
     private Identifier createWhiteTexture() {
-        DynamicTexture texture = new DynamicTexture("xercapaint white", 1, 1, false);
+        PixelTexture texture = new PixelTexture("xercapaint white", 1, 1);
         NativeImage image = texture.getPixels();
         image.setPixel(0, 0, 0xFFFFFFFF);
         texture.upload();
         return registerDynamicTexture("canvas_side_white", texture);
     }
 
-    private Identifier registerDynamicTexture(String name, DynamicTexture texture) {
+    private Identifier registerDynamicTexture(String name, PixelTexture texture) {
         Identifier location = Mod.id("dynamic/" + sanitizePath(name) + "_" + DYNAMIC_TEXTURE_COUNTER.getAndIncrement());
-        textureManager.register(location, texture);
+        textureManager.registerProvider(location, new ExternalTextureProvider(texture.resources(), texture::dumpContents));
         return location;
     }
 
@@ -188,7 +188,7 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
         boolean started;
         boolean sidesActive;
         int[] sidePixels = new int[0];
-        public final DynamicTexture canvasTexture;
+        public final PixelTexture canvasTexture;
         public final Identifier location;
 
         private Instance(RenderEntityCanvas renderer, String key, String name, int width, int height) {
@@ -197,7 +197,7 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
             this.loaded = false;
             this.width = width;
             this.height = height;
-            this.canvasTexture = new DynamicTexture("xercapaint canvas " + key, width, height, true);
+            this.canvasTexture = new PixelTexture("xercapaint canvas " + key, width, height);
             this.location = renderer.registerDynamicTexture("canvas/" + key, this.canvasTexture);
 
             updateCanvasTexture(name);
@@ -500,8 +500,8 @@ public class RenderEntityCanvas extends EntityRenderer<EntityCanvas, CanvasRende
 
         @Override
         public void close() {
-            this.canvasTexture.close();
             renderer.textureManager.release(location);
+            this.canvasTexture.close();
         }
     }
 }

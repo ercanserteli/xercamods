@@ -24,10 +24,13 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Client render gametest for the canvas sizes beyond 2x2 on walls, easels, item frames and the hotbar, SSIM-diffed against goldens.
@@ -93,6 +96,7 @@ public final class CanvasSizesRenderClientTest implements FabricClientGameTest {
             });
             settle(context, singleplayer);
             assertMatchesGolden(context, GOLDEN_WALL);
+            assertCanvasTexturesDumped(context);
 
             server.runOnServer(s -> s.overworld().getEntitiesOfClass(EntityCanvas.class, new AABB(BlockPos.ZERO.atY(100)).inflate(30))
                     .forEach(EntityCanvas::discard));
@@ -167,6 +171,42 @@ public final class CanvasSizesRenderClientTest implements FabricClientGameTest {
             }
         } catch (IOException e) {
             throw new AssertionError("Failed to compare regions of " + GOLDEN_ITEMS, e);
+        }
+    }
+
+    /**
+     * The debug texture dump writes each wall canvas from its pixels, since its GPU texture cannot be read back
+     */
+    private static void assertCanvasTexturesDumped(ClientGameTestContext context) {
+        Path dir = context.computeOnClient(client -> {
+            Path target = client.gameDirectory.toPath().resolve("canvas_texture_dump");
+            try {
+                if (Files.isDirectory(target)) {
+                    try (Stream<Path> old = Files.list(target)) {
+                        for (Path file : old.toList()) {
+                            Files.delete(file);
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            client.getTextureManager().dumpTextures(target);
+            return target;
+        });
+        for (CanvasType type : SIZES) {
+            int width = CanvasType.getWidth(type);
+            int height = CanvasType.getHeight(type);
+            String prefix = "xercapaint_dynamic_canvas_sizes_" + type.toByte() + "-" + width + "x" + height + "_";
+            try (Stream<Path> files = Files.list(dir)) {
+                Path dump = files.filter(file -> file.getFileName().toString().startsWith(prefix)).findFirst()
+                        .orElseThrow(() -> new AssertionError("Expected the texture dump to hold the " + type + " canvas"));
+                BufferedImage image = ImageIO.read(dump.toFile());
+                PaintClientTests.check(image.getWidth() == width && image.getHeight() == height
+                        && image.getRGB(0, 0) == BORDER && image.getRGB(4, 4) == MARKER, "Expected the dumped " + type + " canvas to show its painting");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to read the texture dump", e);
+            }
         }
     }
 

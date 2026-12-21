@@ -18,7 +18,7 @@ import static xerca.xercatools.Mod.sendToClientsAround;
 public class ItemConfetti extends Item {
 
     public ItemConfetti(String name) {
-        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)));
+        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)).dispensed(xerca.xercatools.Mod.CONFETTI_DISPENSE_BEHAVIOR));
     }
 
     @Override

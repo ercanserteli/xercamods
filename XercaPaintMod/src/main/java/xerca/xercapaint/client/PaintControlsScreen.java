@@ -119,13 +119,13 @@ final class PaintControlsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         if (selected != null) {
             // Scrolls when wider than the screen, as on the narrowest screens
             prompt.setMaxWidth(width - 20, StringWidget.TextOverflow.SCROLLING);
             prompt.setPosition((width - prompt.getWidth()) / 2, HEADER_HEIGHT - 12);
-            prompt.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            prompt.extractRenderState(guiGraphics);
         }
     }
 
@@ -181,16 +181,16 @@ final class PaintControlsScreen extends Screen {
             }
 
             @Override
-            public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+            public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isHovering) {
                 int y = getContentY() - 2;
                 resetButton.setPosition(scrollBarX() - 10 - resetButton.getWidth(), y);
                 changeButton.setPosition(resetButton.getX() - 5 - changeButton.getWidth(), y);
-                resetButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
-                changeButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+                resetButton.extractRenderState(guiGraphics);
+                changeButton.extractRenderState(guiGraphics);
                 // A label too long for the room left of its key scrolls, like a long button message
                 label.setMaxWidth(changeButton.getX() - 8 - getContentX(), StringWidget.TextOverflow.SCROLLING);
                 label.setPosition(getContentX(), getContentYMiddle() - font.lineHeight / 2);
-                label.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+                label.extractRenderState(guiGraphics);
                 if (conflicting) {
                     int x = changeButton.getX() - 6;
                     guiGraphics.fill(x, getContentY() - 1, x + 3, getContentBottom(), 0xFFFF5555);

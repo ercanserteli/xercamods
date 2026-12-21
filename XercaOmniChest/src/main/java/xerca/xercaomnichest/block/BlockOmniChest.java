@@ -145,7 +145,7 @@ public class BlockOmniChest extends BaseEntityBlock implements SimpleWaterlogged
     @Override
     protected FluidState getFluidState(BlockState state) {
         boolean waterlogged = state.getValue(WATERLOGGED);
-        return waterlogged ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+        return waterlogged ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Override

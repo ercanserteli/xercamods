@@ -1,11 +1,11 @@
 package xerca.xercamusic.common;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -35,8 +35,8 @@ public final class CommandImport {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("musicimport")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .executes(p -> musicImport(p.getSource(), StringArgumentType.getString(p, "name"))))
+                        .then(Commands.argument("name", StringArgument.word())
+                                .executes(p -> musicImport(p.getSource(), StringArgument.getString(p, "name"))))
         );
     }
 

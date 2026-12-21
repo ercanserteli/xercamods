@@ -144,7 +144,7 @@ public final class MusicEditAndPlaybackClientTest implements FabricClientGameTes
 
     private static float enginePitch(Minecraft client, NoteSound sound) {
         // The engine resolves a sound before it reads its pitch
-        sound.getOrResolve(client.getSoundManager());
+        sound.resolveAndSelectSound(client.getSoundManager());
         try {
             SoundEngine engine = readField(client.getSoundManager(), SoundManager.class, "soundEngine");
             Method calculatePitch = SoundEngine.class.getDeclaredMethod("calculatePitch", SoundInstance.class);

@@ -491,7 +491,7 @@ public final class GuiCanvasEditClientTest implements FabricClientGameTest {
     private static int guiElementCount(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
             GuiRenderState state = new GuiRenderState();
-            client.gui.screen().extractRenderState(new GuiGraphicsExtractor(client, state, 0, 0), 0, 0, 0);
+            client.gui.screen().extractRenderState(new GuiGraphicsExtractor(client, state, 0, 0));
             int[] count = {0};
             state.forEachElement(element -> count[0]++, GuiRenderState.TraverseRange.ALL);
             return count[0];

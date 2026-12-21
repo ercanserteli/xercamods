@@ -6,11 +6,11 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties;
-import net.minecraft.client.renderer.special.SpecialModelRenderers;
+import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -119,14 +119,14 @@ public class ModClient implements ClientModInitializer {
     public void onInitializeClient() {
         canvasItemRenderer = new CanvasItemRenderer();
 
-        EntityRenderers.register(Entities.EASEL, new RenderEntityEasel.RenderEntityEaselFactory());
-        EntityRenderers.register(Entities.CANVAS, new RenderEntityCanvas.RenderEntityCanvasFactory());
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Entities.EASEL, new RenderEntityEasel.RenderEntityEaselFactory());
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Entities.CANVAS, new RenderEntityCanvas.RenderEntityCanvasFactory());
         ModelLayerRegistry.registerModelLayer(EASEL_MAIN_LAYER, EaselModel::createBodyLayer);
         ModelLayerRegistry.registerModelLayer(EASEL_CANVAS_LAYER, EaselModel::createBodyLayer);
 
         // Client Items: canvas special model renderer + palette colors property
-        SpecialModelRenderers.ID_MAPPER.put(Mod.id("canvas"), CanvasSpecialRenderer.Unbaked.MAP_CODEC);
-        RangeSelectItemModelProperties.ID_MAPPER.put(ColorsProperty.ID, ColorsProperty.MAP_CODEC);
+        Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, Mod.id("canvas"), CanvasSpecialRenderer.Unbaked.MAP_CODEC);
+        Registry.register(BuiltInClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE, ColorsProperty.ID, ColorsProperty.MAP_CODEC);
 
         ClientPlayNetworking.registerGlobalReceiver(CloseGuiPacket.PACKET_ID, new CloseGuiPacketHandler());
         ClientPlayNetworking.registerGlobalReceiver(ExportPaintingPacket.PACKET_ID, new ExportPaintingPacketHandler());

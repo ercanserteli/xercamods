@@ -1,19 +1,24 @@
 package xerca.xercatools.item;
 
+import net.minecraft.core.Direction;
+import net.minecraft.core.Position;
+import net.minecraft.core.dispenser.DispenseBehaviorIds;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileItem;
 import net.minecraft.world.level.Level;
 import xerca.xercatools.entity.EntityConfettiBall;
 
-public class ItemConfettiBall extends Item {
+public class ItemConfettiBall extends Item implements ProjectileItem {
 
     public ItemConfettiBall(String name) {
-        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)));
+        super(new Item.Properties().setId(xerca.xercatools.Mod.itemKey(name)).dispensed(DispenseBehaviorIds.DEFAULT_PROJECTILE));
     }
 
     /**
@@ -33,5 +38,12 @@ public class ItemConfettiBall extends Item {
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public Projectile asProjectile(Level level, Position position, ItemStack itemStack, Direction direction) {
+        EntityConfettiBall ball = new EntityConfettiBall(level, position.x(), position.y(), position.z());
+        ball.setItem(itemStack.copyWithCount(1));
+        return ball;
     }
 }

@@ -551,7 +551,7 @@ class SheetInputHandler {
     }
 
     private static boolean isActive(@Nullable AbstractWidget editBox) {
-        return editBox != null && editBox.active && editBox.visible;
+        return editBox != null && editBox.active && editBox.isVisible();
     }
 
     boolean handleMouseScrolled(double x, double y, double scrollX, double scrollY) {
@@ -821,7 +821,7 @@ class SheetInputHandler {
         if (keyIndex >= 0 && GuiMusicSheet.getCurrentOctave() >= 0) {
             if (gui.recording) {
                 // Key repeats are ignored, so a held key keeps the pitch it started even after an octave change
-                InputConstants.Key key = InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers));
+                InputConstants.Key key = InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers, false));
                 int noteId = IItemInstrument.noteToId((byte) ((keyIndex + IItemInstrument.MIN_NOTE) + 12 * GuiMusicSheet.getCurrentOctave()));
                 // A note the MIDI keyboard already holds stays its own, so releasing this key does not cut it off
                 if (!heldKeyNoteIds.containsKey(key) && !gui.isNoteHeld(noteId)) {
@@ -860,7 +860,7 @@ class SheetInputHandler {
         gui.setFocused(null);
         gui.callSuperKeyReleased(scanCode, keyCode, modifiers);
         // The note ends with its key even if the modifiers it was pressed with were let go first
-        Integer noteId = heldKeyNoteIds.remove(InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers)));
+        Integer noteId = heldKeyNoteIds.remove(InputConstants.getKey(new KeyEvent(scanCode, keyCode, modifiers, false)));
         if (noteId != null) {
             gui.endSound(noteId);
         }

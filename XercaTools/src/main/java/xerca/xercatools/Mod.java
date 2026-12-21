@@ -1,5 +1,6 @@
 package xerca.xercatools;
 
+import com.mojang.serialization.MapCodec;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -12,10 +13,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Position;
 import net.minecraft.core.Registry;
 import net.minecraft.core.dispenser.BlockSource;
-import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
+import net.minecraft.core.dispenser.DispenseBehavior;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -51,6 +51,7 @@ import xerca.xercatools.item.Items;
 import xerca.xercatools.packet.ConfettiParticlePacket;
 
 import java.util.Collection;
+import java.util.List;
 
 public class Mod implements ModInitializer {
     private enum EnchantTargetType {
@@ -77,6 +78,7 @@ public class Mod implements ModInitializer {
     public static final EntityType<EntityConfettiBall> ENTITY_CONFETTI_BALL = EntityType.Builder.<EntityConfettiBall>of(EntityConfettiBall::new, MobCategory.MISC)
             .sized(0.25f, 0.25f).updateInterval(10).build(ResourceKey.create(Registries.ENTITY_TYPE, id("confetti_ball")));
     public static final SimpleParticleType CONFETTI_PARTICLE = FabricParticleTypes.simple();
+    public static final ResourceKey<List<DispenseBehavior>> CONFETTI_DISPENSE_BEHAVIOR = ResourceKey.create(Registries.DISPENSE_BEHAVIOR, id("confetti"));
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(MOD_ID, path);
@@ -98,19 +100,7 @@ public class Mod implements ModInitializer {
         Registry.register(BuiltInRegistries.ENTITY_TYPE, id("confetti_ball"), ENTITY_CONFETTI_BALL);
         Registry.register(BuiltInRegistries.PARTICLE_TYPE, id("confetti_particle"), CONFETTI_PARTICLE);
 
-        DispenserBlock.registerBehavior(Items.CONFETTI_BALL, new DefaultDispenseItemBehavior() {
-            @Override
-            protected ItemStack execute(BlockSource source, ItemStack stackIn) {
-                Position position = DispenserBlock.getDispensePosition(source);
-                EntityConfettiBall projectile = new EntityConfettiBall(source.level(), position.x(), position.y(), position.z());
-                projectile.setItem(stackIn.copyWithCount(1));
-                projectile.shoot(source.state().getValue(DispenserBlock.FACING).getStepX(), source.state().getValue(DispenserBlock.FACING).getStepY() + 0.1F, source.state().getValue(DispenserBlock.FACING).getStepZ(), 1.1F, 6.0F);
-                source.level().addFreshEntity(projectile);
-                stackIn.shrink(1);
-                return stackIn;
-            }
-        });
-        DispenserBlock.registerBehavior(Items.CONFETTI, new Mod.ConfettiDispenseItemBehavior());
+        Registry.register(BuiltInRegistries.DISPENSE_BEHAVIOR_TYPE, id("confetti"), ConfettiDispenseBehavior.MAP_CODEC);
 
         registerEnchantmentRules();
         registerCombatHooks();
@@ -345,18 +335,24 @@ public class Mod implements ModInitializer {
         }
     }
 
-    public static class ConfettiDispenseItemBehavior extends DefaultDispenseItemBehavior {
+    public static final class ConfettiDispenseBehavior implements DispenseBehavior {
+        public static final ConfettiDispenseBehavior INSTANCE = new ConfettiDispenseBehavior();
+        public static final MapCodec<ConfettiDispenseBehavior> MAP_CODEC = MapCodec.unit(INSTANCE);
+
+        private ConfettiDispenseBehavior() {
+        }
+
         @Override
-        protected ItemStack execute(BlockSource source, ItemStack stack) {
+        public DispenseResult execute(BlockSource source, ItemStack stack) {
             stack.shrink(1);
-            return stack;
+            return DispenseResult.success(stack);
         }
 
         /**
          * Play the dispense sound from the specified block.
          */
         @Override
-        protected void playSound(BlockSource source) {
+        public void playSuccessSound(BlockSource source) {
             var pos = DispenserBlock.getDispensePosition(source);
             ItemConfetti.playSound(source.level(), null, pos.x(), pos.y(), pos.z());
         }
@@ -365,13 +361,18 @@ public class Mod implements ModInitializer {
          * Order clients to display dispense particles from the specified block and facing.
          */
         @Override
-        protected void playAnimation(BlockSource source, Direction facingIn) {
+        public void playAnimation(BlockSource source, Direction facingIn) {
             var pos = DispenserBlock.getDispensePosition(source);
             double x = pos.x() + facingIn.getStepX();
             double y = pos.y() + facingIn.getStepY();
             double z = pos.z() + facingIn.getStepZ();
             ConfettiParticlePacket pack = new ConfettiParticlePacket(x, y, z, facingIn.getUnitVec3i());
             sendToClientsAround(source.level(), new Vec3(x, y, z), 64, pack);
+        }
+
+        @Override
+        public MapCodec<ConfettiDispenseBehavior> codec() {
+            return MAP_CODEC;
         }
     }
 }

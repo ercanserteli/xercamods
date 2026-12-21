@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.sdl.SDLKeyboard;
 
 import java.lang.reflect.Field;
+import java.util.List;
 
 /**
  * Shared helpers for the paint-mod client gametests.
@@ -37,7 +38,7 @@ final class PaintClientTests {
         context.runOnClient(client -> {
             Screen screen = client.gui.screen();
             if (screen != null) {
-                screen.keyPressed(new KeyEvent(scanCode, keyCode, modifiers));
+                screen.keyPressed(new KeyEvent(scanCode, keyCode, modifiers, false));
             }
         });
         context.waitTick();
@@ -126,6 +127,10 @@ final class PaintClientTests {
 
     static @Nullable Component tooltipMessage(AbstractWidget widget) {
         Tooltip tooltip = PaintClientTests.<WidgetTooltipHolder>readField(widget, AbstractWidget.class, "tooltip").get();
-        return tooltip == null ? null : readField(tooltip, Tooltip.class, "message");
+        if (tooltip == null) {
+            return null;
+        }
+        List<Component> messages = readField(tooltip, Tooltip.class, "messages");
+        return messages.size() == 1 ? messages.getFirst() : null;
     }
 }

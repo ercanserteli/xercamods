@@ -9,7 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -25,7 +25,7 @@ public class BlockTeaPlant extends CropBlock implements BonemealableBlock {
 
 
     BlockTeaPlant() {
-        super(BlockBehaviour.Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_tea_plant")).sound(SoundType.GRASS).strength(0.0f).randomTicks().noCollision());
+        super(BlockBehaviour.Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_tea_plant")).sound(BlockSoundSets.GRASS).strength(0.0f).randomTicks().noCollision());
     }
 
     @Override

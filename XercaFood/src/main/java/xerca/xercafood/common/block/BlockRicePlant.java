@@ -8,8 +8,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import xerca.xercafood.common.item.Items;
@@ -17,7 +20,7 @@ import xerca.xercafood.common.item.Items;
 public class BlockRicePlant extends CropBlock implements BonemealableBlock {
 
     BlockRicePlant() {
-        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_rice_plant")).sound(SoundType.GRASS).strength(0.0f).randomTicks().noCollision());
+        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_rice_plant")).sound(BlockSoundSets.GRASS).strength(0.0f).randomTicks().noCollision());
     }
 
     @Override

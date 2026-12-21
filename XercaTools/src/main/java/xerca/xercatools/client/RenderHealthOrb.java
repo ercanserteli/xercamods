@@ -28,7 +28,7 @@ public class RenderHealthOrb extends EntityRenderer<EntityHealthOrb, HealthOrbRe
 
     @Override
     protected int getBlockLightLevel(EntityHealthOrb entity, BlockPos pos) {
-        return Mth.clamp(super.getBlockLightLevel(entity, pos) + 7, 0, 15);
+        return Math.clamp(super.getBlockLightLevel(entity, pos) + 7, 0, 15);
     }
 
     @Override

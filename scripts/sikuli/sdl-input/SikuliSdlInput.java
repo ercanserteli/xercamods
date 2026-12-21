@@ -17,6 +17,10 @@ import org.lwjgl.sdl.SDL_WindowsMessageHook;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.windows.MSG;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED;
 
 public final class SikuliSdlInput implements ClientModInitializer {
@@ -28,6 +32,7 @@ public final class SikuliSdlInput implements ClientModInitializer {
     private static final String PHYSICAL_KEYS = "1234567890-=\0\0qwertyuiop[]\0\0asdfghjkl;'\u0060\0\\zxcvbnm,./";
     // Keys held through posted messages, which KeyStateMixin reports as down
     private static final boolean[] HELD_SCANCODES = new boolean[SDLScancode.SDL_SCANCODE_COUNT];
+    private static final MethodHandle NEW_KEY_EVENT = findKeyEventConstructor();
 
     private SDL_WindowsMessageHook hook;
     private long hwnd;
@@ -100,7 +105,32 @@ public final class SikuliSdlInput implements ClientModInitializer {
         SDLKeyboard.SDL_SetModState(modifiers);
         int scancode = SDLKeyboard.SDL_GetScancodeFromKey(key, null);
         HELD_SCANCODES[scancode] = down;
-        client.keyboardHandler.keyPress(handle, down ? InputConstants.PRESS : InputConstants.RELEASE, new KeyEvent(scancode, key, modifiers));
+        client.keyboardHandler.keyPress(handle, down ? InputConstants.PRESS : InputConstants.RELEASE, newKeyEvent(scancode, key, modifiers));
+    }
+
+    // Minecraft 26.4 adds a repeat flag to KeyEvent; posted keys are never repeats
+    private static MethodHandle findKeyEventConstructor() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        try {
+            MethodHandle withRepeat = lookup.findConstructor(KeyEvent.class, MethodType.methodType(void.class, int.class, int.class, int.class, boolean.class));
+            return MethodHandles.insertArguments(withRepeat, 3, false);
+        } catch (NoSuchMethodException e) {
+            try {
+                return lookup.findConstructor(KeyEvent.class, MethodType.methodType(void.class, int.class, int.class, int.class));
+            } catch (ReflectiveOperationException inner) {
+                throw new IllegalStateException(inner);
+            }
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static KeyEvent newKeyEvent(int scancode, int key, int modifiers) {
+        try {
+            return (KeyEvent) NEW_KEY_EVENT.invokeExact(scancode, key, modifiers);
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static boolean isHeld(int scancode) {

@@ -631,7 +631,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
         String result = context.computeOnClient(client -> {
             NoteSound sound = new NoteSound(SoundEvents.NOTE_BLOCK_HARP.value(), SoundSource.PLAYERS, 0, 0, 0, 0.0f, 4.0f, 10);
             // The engine resolves a sound before it reads its pitch
-            sound.getOrResolve(client.getSoundManager());
+            sound.resolveAndSelectSound(client.getSoundManager());
             try {
                 SoundEngine engine = readField(client.getSoundManager(), SoundManager.class, "soundEngine");
                 Method calculatePitch = SoundEngine.class.getDeclaredMethod("calculatePitch", SoundInstance.class);
@@ -646,8 +646,9 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
 
     private static void assertControllerSustainsAndStopsItsNotes(ClientGameTestContext context) {
         List<SoundInstance> played = new CopyOnWriteArrayList<>();
-        SoundEventListener listener = (sound, accessor, range) -> {
-            if (sound instanceof NoteSound) {
+        SoundEventListener listener = (sound, accessor, range, loaded) -> {
+            // Listeners also hear sounds that an unloaded engine never starts
+            if (loaded && sound instanceof NoteSound) {
                 played.add(sound);
             }
         };
@@ -672,8 +673,9 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
 
     private static void assertControllerStartsFromItsStartBeat(ClientGameTestContext context) {
         List<SoundInstance> played = new CopyOnWriteArrayList<>();
-        SoundEventListener listener = (sound, accessor, range) -> {
-            if (sound instanceof NoteSound) {
+        SoundEventListener listener = (sound, accessor, range, loaded) -> {
+            // Listeners also hear sounds that an unloaded engine never starts
+            if (loaded && sound instanceof NoteSound) {
                 played.add(sound);
             }
         };
@@ -873,7 +875,7 @@ public final class MusicFixesClientTest implements FabricClientGameTest {
             }
             float end = MusicClientTests.<Float>readField(slide, AbstractSoundInstance.class, "pitch");
             NoteSound low = new NoteSound(SoundEvents.NOTE_BLOCK_HARP.value(), SoundSource.PLAYERS, 0, 0, 0, 0.0f, 1.0f / 16, 10);
-            low.getOrResolve(client.getSoundManager());
+            low.resolveAndSelectSound(client.getSoundManager());
             try {
                 SoundEngine engine = readField(client.getSoundManager(), SoundManager.class, "soundEngine");
                 Method calculatePitch = SoundEngine.class.getDeclaredMethod("calculatePitch", SoundInstance.class);

@@ -5,7 +5,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +29,7 @@ public record PullProperty() implements RangeSelectItemModelProperty {
         float fullUseTime = stack.getItem() instanceof ItemWarhammer
                 ? ItemWarhammer.getFullUseSeconds(registryAccess, stack) * 20.0F
                 : ItemScythe.FULL_USE_SECONDS * 20.0F;
-        return Mth.clamp(useTime / fullUseTime, 0.0F, 1.0F);
+        return Math.clamp(useTime / fullUseTime, 0.0F, 1.0F);
     }
 
     @Override

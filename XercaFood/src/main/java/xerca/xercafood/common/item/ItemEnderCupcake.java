@@ -3,7 +3,6 @@ package xerca.xercafood.common.item;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -26,7 +25,7 @@ class ItemEnderCupcake extends Item {
 
             for (int teleportAttempt = 0; teleportAttempt < 16; ++teleportAttempt) {
                 double x = entity.getX() + (entity.getRandom().nextDouble() - 0.5D) * 8.0D;
-                double y = Mth.clamp(entity.getY() + (entity.getRandom().nextInt(8) - 4), 0.0D, (world.getHeight() - 1));
+                double y = Math.clamp(entity.getY() + (entity.getRandom().nextInt(8) - 4), 0.0D, (world.getHeight() - 1));
                 double z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5D) * 8.0D;
                 if (entity.isPassenger()) {
                     entity.stopRiding();

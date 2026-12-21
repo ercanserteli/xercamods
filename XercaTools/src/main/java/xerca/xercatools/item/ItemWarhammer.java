@@ -287,7 +287,7 @@ public class ItemWarhammer extends Item {
 
         List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
                 new net.minecraft.world.phys.AABB(position.subtract(4, 4, 4), position.add(4, 4, 4)),
-                entity -> !entity.is(player) && entity.position().distanceToSqr(position) < range * range);
+                entity -> entity != player && entity.position().distanceToSqr(position) < range * range);
         for (LivingEntity target : targets) {
             Vec3 knockvec = target.position().subtract(position).normalize().scale(push);
             target.push(knockvec.x, knockvec.y, knockvec.z);

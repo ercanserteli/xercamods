@@ -120,8 +120,8 @@ final class MusicControlsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         Bindable control = selected;
         if (control != null) {
             Component hint = Component.translatable(control.isDrag() ? "note.controls.pressDrag" : "note.controls.pressKey");
@@ -184,7 +184,7 @@ final class MusicControlsScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isHovering) {
             guiGraphics.centeredText(font, name, getContentXMiddle(), getContentBottom() - font.lineHeight - 1, 0xFFFFFFFF);
         }
 
@@ -221,13 +221,13 @@ final class MusicControlsScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isHovering) {
             ControlList controlList = requireList();
             int y = getContentY() - 2;
             resetButton.setPosition(controlList.rowRight() - resetButton.getWidth(), y);
             changeButton.setPosition(resetButton.getX() - 5 - changeButton.getWidth(), y);
-            resetButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
-            changeButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            resetButton.extractRenderState(guiGraphics);
+            changeButton.extractRenderState(guiGraphics);
             guiGraphics.text(font, control.label(), getContentX(), getContentYMiddle() - font.lineHeight / 2, 0xFFFFFFFF);
             if (conflicting) {
                 int x = changeButton.getX() - 6;

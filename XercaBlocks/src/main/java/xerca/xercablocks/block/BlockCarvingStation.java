@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -31,7 +31,7 @@ public class BlockCarvingStation extends HorizontalDirectionalBlock {
                 .mapColor(MapColor.WOOD)
                 .ignitedByLava()
                 .instrument(NoteBlockInstrument.BASS)
-                .sound(SoundType.WOOD)
+                .sound(BlockSoundSets.WOOD)
                 .strength(2.0F, 3.0F));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }

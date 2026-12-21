@@ -4,7 +4,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -13,7 +13,7 @@ import net.minecraft.world.level.material.MapColor;
 public class BlockCarvedLog extends HorizontalDirectionalBlock {
     public BlockCarvedLog(Properties properties) {
         super(properties
-                .sound(SoundType.WOOD)
+                .sound(BlockSoundSets.WOOD)
                 .ignitedByLava()
                 .mapColor(MapColor.WOOD)
                 .instrument(NoteBlockInstrument.BASS)

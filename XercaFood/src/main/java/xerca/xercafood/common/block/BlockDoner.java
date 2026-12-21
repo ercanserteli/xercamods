@@ -12,11 +12,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -40,7 +43,7 @@ public class BlockDoner extends Block implements EntityBlock {
     public static final BooleanProperty IS_RAW = BooleanProperty.create("is_raw");
 
     public BlockDoner() {
-        super(BlockBehaviour.Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_doner")).sound(SoundType.METAL).strength(1).noOcclusion());
+        super(BlockBehaviour.Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_doner")).sound(BlockSoundSets.METAL).strength(1).noOcclusion());
         registerDefaultState(this.stateDefinition.any().setValue(MEAT_AMOUNT, 1).setValue(SIDE, 0).setValue(IS_RAW, true));
     }
 
@@ -78,7 +81,7 @@ public class BlockDoner extends Block implements EntityBlock {
             world.setBlockAndUpdate(pos, state.setValue(MEAT_AMOUNT, meatAmount + 1));
             heldItem.shrink(1);
         }
-        world.playSound(null, pos, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.BLOCKS, 0.8f, 0.9f + world.getRandom().nextFloat() * 0.1f);
+        world.playSound(null, pos, SoundEvents.SLIME_BLOCK.placeSound().orElseThrow().value(), SoundSource.BLOCKS, 0.8f, 0.9f + world.getRandom().nextFloat() * 0.1f);
         return true;
     }
 

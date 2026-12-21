@@ -2,7 +2,6 @@ package xerca.xercapaint.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.jspecify.annotations.Nullable;
 import xerca.xercapaint.CanvasSides;
 import xerca.xercapaint.CanvasType;
@@ -19,7 +18,7 @@ final class CanvasGuiTexture implements AutoCloseable {
     private final boolean glass;
     private final int width;
     private final int height;
-    private @Nullable DynamicTexture texture;
+    private @Nullable PixelTexture texture;
     private boolean dirty = true;
     private boolean uploadedSidesActive;
 
@@ -39,7 +38,7 @@ final class CanvasGuiTexture implements AutoCloseable {
      */
     void draw(GuiGraphicsExtractor guiGraphics, int x, int y, int scale, int[] pixels, boolean sidesActive, int @Nullable [] sidePixels) {
         if (texture == null) {
-            texture = new DynamicTexture("xercapaint canvas gui", width + 2, height + 2, true);
+            texture = new PixelTexture("xercapaint canvas gui", width + 2, height + 2);
             dirty = true;
         }
         if (dirty || sidesActive != uploadedSidesActive) {
@@ -47,10 +46,10 @@ final class CanvasGuiTexture implements AutoCloseable {
             uploadedSidesActive = sidesActive;
             dirty = false;
         }
-        guiGraphics.blit(texture.getTextureView(), texture.getSampler(), x - scale, y - scale, x + (width + 1) * scale, y + (height + 1) * scale, 0, 1, 0, 1);
+        guiGraphics.blit(texture.resources().textureView(), texture.resources().sampler(), x - scale, y - scale, x + (width + 1) * scale, y + (height + 1) * scale, 0, 1, 0, 1);
     }
 
-    private void upload(DynamicTexture target, int[] pixels, boolean sidesActive, int @Nullable [] sidePixels) {
+    private void upload(PixelTexture target, int[] pixels, boolean sidesActive, int @Nullable [] sidePixels) {
         NativeImage image = target.getPixels();
         image.fillRect(0, 0, width + 2, height + 2, 0);
         for (int row = 0; row < height; row++) {

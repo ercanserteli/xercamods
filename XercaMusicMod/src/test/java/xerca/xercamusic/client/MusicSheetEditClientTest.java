@@ -470,7 +470,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
     }
 
     private static boolean noteEditBoxVisible(ClientGameTestContext context) {
-        return context.computeOnClient(client -> Objects.requireNonNull(((GuiMusicSheet) client.gui.screen()).noteEditBox).visible);
+        return context.computeOnClient(client -> Objects.requireNonNull(((GuiMusicSheet) client.gui.screen()).noteEditBox).isVisible());
     }
 
     // The beat and note under the grid center, and the zoomed cell size in px.
@@ -529,7 +529,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
     private static void assertNoteEditBoxClicksAreSilent(ClientGameTestContext context) {
         AtomicInteger clicks = new AtomicInteger();
         Identifier clickSound = SoundEvents.UI_BUTTON_CLICK.value().location();
-        SoundEventListener listener = (sound, accessor, range) -> {
+        SoundEventListener listener = (sound, accessor, range, loaded) -> {
             if (clickSound.equals(sound.getIdentifier())) {
                 clicks.incrementAndGet();
             }
@@ -614,8 +614,8 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             box.appear(boxX, boxY, plain);
             int plainHeight = box.getHeight();
             int plainVibratoY = box.vibrato.button.getY() - box.getY();
-            check(!box.buttonClearGlissando.visible, "Expected no glissando row for a note without glissando");
-            check(box.buttonAddGlissando.visible, "Expected an add glissando button for a note without glissando");
+            check(!box.buttonClearGlissando.isVisible(), "Expected no glissando row for a note without glissando");
+            check(box.buttonAddGlissando.isVisible(), "Expected an add glissando button for a note without glissando");
             check(box.buttonAddGlissando.getY() + box.buttonAddGlissando.getHeight() <= box.vibrato.button.getY(),
                     "Expected the add glissando button above the vibrato button");
 
@@ -623,8 +623,8 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             slide.setGlissandoWaypoints(new byte[]{4, 7}, new byte[]{50, 100});
             sheet.insertNoteSorted(slide);
             box.appear(boxX, boxY, slide);
-            check(box.buttonClearGlissando.visible, "Expected a remove button on the glissando row");
-            check(!box.buttonAddGlissando.visible, "Expected no add glissando button for a note that has a glissando");
+            check(box.buttonClearGlissando.isVisible(), "Expected a remove button on the glissando row");
+            check(!box.buttonAddGlissando.isVisible(), "Expected no add glissando button for a note that has a glissando");
             check(box.getHeight() == plainHeight && box.vibrato.button.getY() - box.getY() == plainVibratoY,
                     "Expected the glissando row to take the add button's place without moving the vibrato controls");
             checkText(box.glissandoSummary(client.font), "C4" + arrow + "E4" + arrow + "G4");
@@ -669,8 +669,8 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             box.appear(sheet.noteImageLeftX + 120, sheet.noteImageY + 20, slide);
             box.buttonClearGlissando.onPress(new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             check(!slide.hasGlissando(), "Expected the remove button to clear the glissando");
-            check(!box.buttonClearGlissando.visible, "Expected the glissando row to disappear after removal");
-            check(box.buttonAddGlissando.visible, "Expected the add glissando button to return after removal");
+            check(!box.buttonClearGlissando.isVisible(), "Expected the glissando row to disappear after removal");
+            check(box.buttonAddGlissando.isVisible(), "Expected the add glissando button to return after removal");
         });
         context.waitTicks(2);
         check(countGlissandoRowPixels(context, row, "note_edit_box_glissando_removed") == 0,
@@ -711,7 +711,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
         clickAt(context, origin[3], origin[4], InputConstants.MOUSE_BUTTON_LEFT);
         check(context.computeOnClient(client -> {
             GuiMusicSheet sheet = (GuiMusicSheet) client.gui.screen();
-            return !Objects.requireNonNull(sheet.noteEditBox).visible && sheet.glissandoMode
+            return !Objects.requireNonNull(sheet.noteEditBox).isVisible() && sheet.glissandoMode
                     && sheet.glissandoSourceNote == note
                     && Objects.requireNonNull(sheet.glissandoPendingWaypoints).isEmpty();
         }), "Expected the add glissando button to close the box and start a glissando from its note");
@@ -844,9 +844,9 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             clickAt(context, effectButton[0], effectButton[1], InputConstants.MOUSE_BUTTON_LEFT);
             int[] toggle = context.computeOnClient(client -> {
                 GuiMusicSheet.BrushEffectBox box = brushEffectBox(client);
-                check(box.visible, "Expected the brush effect button to open its box");
+                check(box.isVisible(), "Expected the brush effect button to open its box");
                 check(box.getY() >= effectButton[2], "Expected the brush effect box below its button");
-                check(!box.vibrato.sliderDepth.visible, "Expected the brush to start without vibrato");
+                check(!box.vibrato.sliderDepth.isVisible(), "Expected the brush to start without vibrato");
                 return new int[]{box.vibrato.button.getX() + 5, box.vibrato.button.getY() + 5};
             });
 
@@ -856,7 +856,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
                 GuiMusicSheet.BrushEffectBox box = brushEffectBox(client);
                 VibratoControls vibrato = box.vibrato;
                 check(GuiMusicSheet.brushEffect.hasVibrato(), "Expected the box's vibrato button to turn the brush vibrato on");
-                check(vibrato.sliderFade.visible && vibrato.sliderFade.getY() + vibrato.sliderFade.getHeight() <= box.getY() + box.getHeight(),
+                check(vibrato.sliderFade.isVisible() && vibrato.sliderFade.getY() + vibrato.sliderFade.getHeight() <= box.getY() + box.getHeight(),
                         "Expected the brush effect box to grow to show the vibrato sliders");
                 return new int[]{
                         vibrato.sliderDepth.getX() + vibrato.sliderDepth.getWidth() - 1, vibrato.sliderDepth.getY() + 5,
@@ -876,7 +876,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
 
             // Pressing the button again closes the box, and the next note placed in the grid takes the brush vibrato.
             clickAt(context, effectButton[0], effectButton[1], InputConstants.MOUSE_BUTTON_LEFT);
-            check(!context.computeOnClient(client -> brushEffectBox(client).visible), "Expected a second press of the brush effect button to close its box");
+            check(!context.computeOnClient(client -> brushEffectBox(client).isVisible()), "Expected a second press of the brush effect button to close its box");
             context.waitTicks(2);
             int tinted = countVibratoTintPixels(context, effectButtonRect, "brush_effect_button_tinted");
             check(tinted > 20, "Expected the brush effect button's label tinted purple while the brush adds vibrato, got " + tinted + " purple pixels");
@@ -888,7 +888,7 @@ public final class MusicSheetEditClientTest implements FabricClientGameTest {
             // With the brush vibrato turned back off, new notes are plain again.
             clickAt(context, effectButton[0], effectButton[1], InputConstants.MOUSE_BUTTON_LEFT);
             clickAt(context, toggle[0], toggle[1], InputConstants.MOUSE_BUTTON_LEFT);
-            check(!context.computeOnClient(client -> GuiMusicSheet.brushEffect.hasVibrato() || brushEffectBox(client).vibrato.sliderDepth.visible),
+            check(!context.computeOnClient(client -> GuiMusicSheet.brushEffect.hasVibrato() || brushEffectBox(client).vibrato.sliderDepth.isVisible()),
                     "Expected the box's vibrato button to turn the brush vibrato back off");
             clickAt(context, effectButton[0], effectButton[1], InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(2);

@@ -1,10 +1,10 @@
 package xerca.xercapaint;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,8 +28,8 @@ public class CommandExport {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("paintexport")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .executes(p -> paintExport(p.getSource(), StringArgumentType.getString(p, "name"))))
+                        .then(Commands.argument("name", StringArgument.word())
+                                .executes(p -> paintExport(p.getSource(), StringArgument.getString(p, "name"))))
         );
     }
 

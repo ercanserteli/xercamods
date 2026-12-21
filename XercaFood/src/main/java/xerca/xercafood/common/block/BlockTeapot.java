@@ -17,7 +17,7 @@ import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -52,7 +52,7 @@ public class BlockTeapot extends Block {
             box(2.0D, 3.0D, 7.0D, 4.0D, 9.0D, 9.0D)), box(12.0D, 8.0D, 7.0D, 13.0D, 9.0D, 9.0D));
 
     public BlockTeapot() {
-        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_teapot")).strength(0.0F, 1.0F).sound(SoundType.STONE));
+        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey("block_teapot")).strength(0.0F, 1.0F).sound(BlockSoundSets.STONE));
         this.registerDefaultState(this.stateDefinition.any().setValue(TEA_AMOUNT, 0).setValue(FACING, Direction.NORTH));
     }
 

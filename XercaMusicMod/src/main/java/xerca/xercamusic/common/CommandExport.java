@@ -2,10 +2,10 @@ package xerca.xercamusic.common;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.CompoundTag;
@@ -52,8 +52,8 @@ public final class CommandExport {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("musicexport")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .executes(p -> musicExport(p.getSource(), StringArgumentType.getString(p, "name"))))
+                        .then(Commands.argument("name", StringArgument.word())
+                                .executes(p -> musicExport(p.getSource(), StringArgument.getString(p, "name"))))
         );
     }
 

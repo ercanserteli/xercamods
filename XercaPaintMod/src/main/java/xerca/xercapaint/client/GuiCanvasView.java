@@ -107,7 +107,7 @@ public class GuiCanvasView extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float f) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         canvasTexture.draw(guiGraphics, canvasX, canvasY, canvasPixelScale, pixels, sidesActive, sidePixels);
 
         if (generation > 0 && !canvasTitle.isEmpty()) {
@@ -127,7 +127,7 @@ public class GuiCanvasView extends Screen {
             guiGraphics.text(font, title, (int) titleX, (canvasY - 35), 0xFF111111, false);
             guiGraphics.text(font, gen, (int) genX, canvasY - 24, 0xFF444444, false);
         }
-        super.extractRenderState(guiGraphics, mouseX, mouseY, f);
+        super.extractRenderState(guiGraphics);
     }
 
     @Override

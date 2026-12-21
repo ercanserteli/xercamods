@@ -100,6 +100,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);  // facing south (+z)
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
         return spawnStillPig(helper, new BlockPos(2, 3, 3));
     }
@@ -369,6 +370,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(4.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
 
         // Place block at y=3 so the ray at eye-height 3.62 can hit it
@@ -402,6 +404,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(4.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
 
         helper.setBlock(new BlockPos(4, 3, 3), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
@@ -431,6 +434,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);  // facing south (+z)
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
         player.setDeltaMovement(Vec3.ZERO);
 
@@ -458,6 +462,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);  // facing south (+z)
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
 
         // pig a few blocks ahead at eye height, within the warhammer's hit range
@@ -485,6 +490,7 @@ public class WeaponsGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
 
         Pig pig = spawnStillPig(helper, new BlockPos(2, 3, 5));
@@ -597,6 +603,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(true);
         pig.setYRot(0.0f);
         player.setYRot(0.0f);  // both face same direction → attacker is behind target
+        player.setYHeadRot(0.0f);
 
         ItemStack knife = new ItemStack(Items.IRON_KNIFE);
         float crit = ItemKnife.critDamage(pig, player, knife);
@@ -613,6 +620,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(true);
         pig.setYRot(0.0f);
         player.setYRot(180.0f);  // player facing opposite direction → attacker is in front
+        player.setYHeadRot(180.0f);
 
         ItemStack knife = new ItemStack(Items.IRON_KNIFE);
         float crit = ItemKnife.critDamage(pig, player, knife);
@@ -629,6 +637,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(false);
         pig.setYRot(0.0f);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
 
         float crit = ItemKnife.critDamage(pig, player, new ItemStack(Items.IRON_KNIFE));
         TestAsserts.assertTrue(helper, crit == 0.0f,
@@ -645,6 +654,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(true);
         pig.setYRot(0.0f);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
 
         ItemStack knife = new ItemStack(Items.IRON_KNIFE);
         ItemEnchantments.Mutable enc = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
@@ -666,6 +676,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(true);
         pig.setYRot(0.0f);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
 
         ItemStack knife = new ItemStack(Items.IRON_KNIFE);
         ItemEnchantments.Mutable enc = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
@@ -746,6 +757,7 @@ public class WeaponsGameTests {
         player.setShiftKeyDown(true);
         pig.setYRot(0.0f);
         player.setYRot(0.0f);
+        player.setYHeadRot(0.0f);
 
         ItemStack knife = new ItemStack(Items.IRON_KNIFE);
         player.setItemSlot(EquipmentSlot.MAINHAND, knife);

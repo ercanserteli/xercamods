@@ -5,13 +5,13 @@ import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -262,21 +262,21 @@ public class GuiCanvasEdit extends BasePalette {
 
     private void updateButtons() {
         if (this.rotationLockButton != null) {
-            this.rotationLockButton.visible = !this.gettingSigned;
+            this.rotationLockButton.setVisible(!this.gettingSigned);
         }
         if (this.buttonControls != null) {
-            this.buttonControls.visible = !this.gettingSigned;
+            this.buttonControls.setVisible(!this.gettingSigned);
         }
         if (!this.isSigned) {
             if (this.buttonSign != null) {
-                this.buttonSign.visible = !this.gettingSigned;
+                this.buttonSign.setVisible(!this.gettingSigned);
             }
             if (this.buttonCancel != null) {
-                this.buttonCancel.visible = this.gettingSigned;
+                this.buttonCancel.setVisible(this.gettingSigned);
                 this.buttonCancel.setX((int) canvasX - 100);
             }
             if (this.buttonFinalize != null) {
-                this.buttonFinalize.visible = this.gettingSigned;
+                this.buttonFinalize.setVisible(this.gettingSigned);
                 this.buttonFinalize.active = !this.canvasTitle.trim().isEmpty();
                 this.buttonFinalize.setX((int) canvasX - 100);
             }
@@ -471,11 +471,13 @@ public class GuiCanvasEdit extends BasePalette {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float f) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         if (!gettingSigned) {
-            super.extractRenderState(guiGraphics, mouseX, mouseY, f);
+            super.extractRenderState(guiGraphics);
         } else {
-            super.superRender(guiGraphics, mouseX, mouseY, f);
+            super.superRender(guiGraphics);
         }
 
         // Draw the canvas holder
@@ -493,12 +495,12 @@ public class GuiCanvasEdit extends BasePalette {
                 int y = brushMeterY + i * BRUSH_SPRITE_SIZE;
                 guiGraphics.fill(brushMeterX, y, brushMeterX + 3, y + 3, currentColor.rgbVal());
             }
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, brushMeterX, brushMeterY + (3 - brushSize) * BRUSH_SPRITE_SIZE, 15, 246, 10, 10, 256, 256);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, brushMeterX, brushMeterY, BRUSH_SPRITE_X, BRUSH_SPRITE_Y - BRUSH_SPRITE_SIZE * 3, BRUSH_SPRITE_SIZE, BRUSH_SPRITE_SIZE * 4, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, brushMeterX, brushMeterY + (3 - brushSize) * BRUSH_SPRITE_SIZE, 15, 246, 10, 10, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, brushMeterX, brushMeterY, BRUSH_SPRITE_X, BRUSH_SPRITE_Y - BRUSH_SPRITE_SIZE * 3, BRUSH_SPRITE_SIZE, BRUSH_SPRITE_SIZE * 4, 256, 256);
 
             // Draw opacity meter
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, brushOpacityMeterX, brushOpacityMeterY, BRUSH_OPACITY_SPRITE_X, BRUSH_OPACITY_SPRITE_Y, BRUSH_OPACITY_SPRITE_SIZE, BRUSH_OPACITY_SPRITE_SIZE * 4 + 3, 256, 256);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, brushOpacityMeterX - 1, brushOpacityMeterY - 1 + brushOpacitySetting * (BRUSH_OPACITY_SPRITE_SIZE + 1), 212, 240, 16, 16, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, brushOpacityMeterX, brushOpacityMeterY, BRUSH_OPACITY_SPRITE_X, BRUSH_OPACITY_SPRITE_Y, BRUSH_OPACITY_SPRITE_SIZE, BRUSH_OPACITY_SPRITE_SIZE * 4 + 3, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, brushOpacityMeterX - 1, brushOpacityMeterY - 1 + brushOpacitySetting * (BRUSH_OPACITY_SPRITE_SIZE + 1), 212, 240, 16, 16, 256, 256);
 
             // Draw brush and outline
             renderCursor(guiGraphics, mouseX, mouseY);
@@ -536,20 +538,20 @@ public class GuiCanvasEdit extends BasePalette {
 
     private void renderCursor(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         if (isCarryingColor && carriedColor != null) {
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, mouseX - BRUSH_SPRITE_SIZE / 2, mouseY - BRUSH_SPRITE_SIZE / 2, BRUSH_SPRITE_X + BRUSH_SPRITE_SIZE, BRUSH_SPRITE_Y, DROP_SPRITE_WIDTH, BRUSH_SPRITE_SIZE, 256, 256, carriedColor.rgbVal());
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, mouseX - BRUSH_SPRITE_SIZE / 2, mouseY - BRUSH_SPRITE_SIZE / 2, BRUSH_SPRITE_X + BRUSH_SPRITE_SIZE, BRUSH_SPRITE_Y, DROP_SPRITE_WIDTH, BRUSH_SPRITE_SIZE, 256, 256, carriedColor.rgbVal());
 
         } else if (isCarryingWater) {
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, mouseX - BRUSH_SPRITE_SIZE / 2, mouseY - BRUSH_SPRITE_SIZE / 2, BRUSH_SPRITE_X + BRUSH_SPRITE_SIZE, BRUSH_SPRITE_Y, DROP_SPRITE_WIDTH, BRUSH_SPRITE_SIZE, 256, 256, WATER_COLOR.rgbVal());
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, mouseX - BRUSH_SPRITE_SIZE / 2, mouseY - BRUSH_SPRITE_SIZE / 2, BRUSH_SPRITE_X + BRUSH_SPRITE_SIZE, BRUSH_SPRITE_Y, DROP_SPRITE_WIDTH, BRUSH_SPRITE_SIZE, 256, 256, WATER_COLOR.rgbVal());
         } else if (isPickingColor) {
             drawOutline(guiGraphics, mouseX, mouseY, 0);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, mouseX, mouseY - COLOR_PICKER_SIZE, COLOR_PICKER_SPRITE_X, COLOR_PICKER_SPRITE_Y, COLOR_PICKER_SIZE, COLOR_PICKER_SIZE, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, mouseX, mouseY - COLOR_PICKER_SIZE, COLOR_PICKER_SPRITE_X, COLOR_PICKER_SPRITE_Y, COLOR_PICKER_SIZE, COLOR_PICKER_SIZE, 256, 256);
         } else {
             drawOutline(guiGraphics, mouseX, mouseY, brushSize);
 
             guiGraphics.fill(mouseX, mouseY, mouseX + 3, mouseY + 3, currentColor.rgbVal());
 
             int trueBrushY = BRUSH_SPRITE_Y - BRUSH_SPRITE_SIZE * brushSize;
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, PALETTE_TEXTURES, mouseX, mouseY, BRUSH_SPRITE_X, trueBrushY, BRUSH_SPRITE_SIZE, BRUSH_SPRITE_SIZE, 256, 256);
+            guiGraphics.blit(GuiPipeline.TEXTURED, PALETTE_TEXTURES, mouseX, mouseY, BRUSH_SPRITE_X, trueBrushY, BRUSH_SPRITE_SIZE, BRUSH_SPRITE_SIZE, 256, 256);
         }
     }
 
@@ -1004,13 +1006,13 @@ public class GuiCanvasEdit extends BasePalette {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
             int yTexStartNew = this.yTexStart;
             if (this.isHovered) {
                 yTexStartNew += this.yDiffText;
             }
             int xTexStartNew = this.xTexStart + (showHelp ? 0 : this.width);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, resourceLocation, this.getX(), this.getY(), xTexStartNew, yTexStartNew, this.width, this.height, this.texWidth, this.texHeight);
+            guiGraphics.blit(GuiPipeline.TEXTURED, resourceLocation, this.getX(), this.getY(), xTexStartNew, yTexStartNew, this.width, this.height, this.texWidth, this.texHeight);
         }
     }
 
@@ -1027,7 +1029,7 @@ public class GuiCanvasEdit extends BasePalette {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
             extractDefaultSprite(guiGraphics);
             int x = getX() + (width - ICON_SIZE) / 2;
             int y = getY() + (height - ICON_SIZE) / 2;

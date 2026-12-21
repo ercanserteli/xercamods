@@ -79,7 +79,7 @@ public class ItemCanvas extends HangingEntityItem {
                 if (!context.getLevel().isClientSide()) {
                     EntityCanvas entityCanvas = new EntityCanvas(context.getLevel(), itemstack, pos, direction, canvasType, rotation);
 
-                    if (entityCanvas.survives()) {
+                    if (entityCanvas.canBePlaced()) {
                         entityCanvas.playPlacementSound();
                         context.getLevel().addFreshEntity(entityCanvas);
                         itemstack.shrink(1);

@@ -208,7 +208,7 @@ public class EntityCanvas extends HangingEntity implements CanvasHolder {
     @Override
     public void dropItem(ServerLevel serverLevel, @Nullable Entity brokenEntity) {
         if (serverLevel.getGameRules().get(GameRules.ENTITY_DROPS)) {
-            this.playSound(isGlass() ? SoundEvents.GLASS_BREAK : SoundEvents.PAINTING_BREAK, 1.0F, 1.0F);
+            this.playSound(isGlass() ? SoundEvents.GLASS.breakSound().orElseThrow().value() : SoundEvents.PAINTING_BREAK, 1.0F, 1.0F);
             if (brokenEntity instanceof Player playerEntity && playerEntity.getAbilities().instabuild) {
                 return;
             }
@@ -326,7 +326,7 @@ public class EntityCanvas extends HangingEntity implements CanvasHolder {
 
     @Override
     public void playPlacementSound() {
-        this.playSound(isGlass() ? SoundEvents.GLASS_PLACE : SoundEvents.PAINTING_PLACE, 1.0F, 1.0F);
+        this.playSound(isGlass() ? SoundEvents.GLASS.placeSound().orElseThrow().value() : SoundEvents.PAINTING_PLACE, 1.0F, 1.0F);
     }
 
     @Override

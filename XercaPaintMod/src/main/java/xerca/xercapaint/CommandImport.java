@@ -1,12 +1,12 @@
 package xerca.xercapaint;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,8 +31,8 @@ public class CommandImport {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("paintimport")
-                        .then(Commands.argument("name", StringArgumentType.word())
-                                .executes(p -> paintImport(p.getSource(), StringArgumentType.getString(p, "name"))))
+                        .then(Commands.argument("name", StringArgument.word())
+                                .executes(p -> paintImport(p.getSource(), StringArgument.getString(p, "name"))))
         );
     }
 

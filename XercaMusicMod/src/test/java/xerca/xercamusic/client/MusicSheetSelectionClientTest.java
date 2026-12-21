@@ -67,6 +67,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             assertKeyEndsSelectionDrag(context);
             assertDragsStopAtGridEdges(context);
             assertRightPressAtGridEdgeAnchorsOnVisibleBeat(context);
+            assertRightPressOnEditButtonKeepsSelection(context);
 
             context.setScreen(() -> null);
         }
@@ -76,7 +77,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
             sheet.layoutSelectionButtons();
-            check(!edit(sheet).visible && !move(sheet).visible, "Expected no selection buttons without a selection");
+            check(!edit(sheet).isVisible() && !move(sheet).isVisible(), "Expected no selection buttons without a selection");
         });
 
         // A shift + right drag selects every pitch, so the edit button sits inside the grid's top edge.
@@ -93,7 +94,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                     "Expected a shift + right drag to select beats 10 to 20, got " + sheet.editCursor + " to " + sheet.editCursorEnd);
             sheet.layoutSelectionButtons();
             AbstractWidget edit = edit(sheet);
-            check(edit.visible && !move(sheet).visible, "Expected only the edit button on a plain selection");
+            check(edit.isVisible() && !move(sheet).isVisible(), "Expected only the edit button on a plain selection");
             check(edit.getY() == gridTop(sheet), "Expected the edit button on the grid's top edge, got y " + edit.getY());
             check(edit.getX() + SIZE == selectionRight(sheet), "Expected the edit button's right edge on the selection's");
         });
@@ -110,7 +111,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             sheet.layoutSelectionButtons();
             AbstractWidget edit = edit(sheet);
             AbstractWidget move = move(sheet);
-            check(edit.visible && move.visible, "Expected the edit button and the move handle on a rectangular selection");
+            check(edit.isVisible() && move.isVisible(), "Expected the edit button and the move handle on a rectangular selection");
             check(move.getY() + SIZE == sheet.noteToPixelY(60) && edit.getY() == move.getY(),
                     "Expected both buttons right above the rectangle's top edge");
             check(edit.getX() + SIZE == selectionRight(sheet), "Expected the edit button's right edge on the rectangle's");
@@ -374,13 +375,13 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             GuiMusicSheet.SelectionEditBox box = box(client);
             AbstractWidget edit = edit(sheet(client));
             check(box.getX() == edit.getX() && box.getY() > edit.getY(), "Expected the edit box to open under the edit button");
-            check(!box.sliderVolume.visible && !box.vibrato.sliderDepth.visible && pitchShift(box) == 0,
+            check(!box.sliderVolume.isVisible() && !box.vibrato.sliderDepth.isVisible() && pitchShift(box) == 0,
                     "Expected the box to open with only the pitch shift slider, at 0");
             assertTogglesFit(client, box);
         });
 
         clickIn(context, box -> box.buttonSetVolume, 0.5);
-        check(context.computeOnClient(client -> box(client).setVolume && box(client).sliderVolume.visible),
+        check(context.computeOnClient(client -> box(client).setVolume && box(client).sliderVolume.isVisible()),
                 "Expected the set volume button to show the volume slider");
         clickIn(context, box -> box.sliderVolume, 1);
         for (int i = 0; i < 5; i++) {
@@ -390,12 +391,12 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
 
         // Set and remove vibrato turn each other off.
         clickIn(context, box -> box.vibrato.button, 0.5);
-        check(context.computeOnClient(client -> box(client).vibratoTemplate.hasVibrato() && box(client).vibrato.sliderDepth.visible),
+        check(context.computeOnClient(client -> box(client).vibratoTemplate.hasVibrato() && box(client).vibrato.sliderDepth.isVisible()),
                 "Expected the set vibrato button to show the vibrato sliders");
         clickIn(context, box -> box.vibrato.sliderDepth, 1);
         clickIn(context, box -> box.buttonRemoveVibrato, 0.5);
         check(context.computeOnClient(client -> box(client).removeVibrato && !box(client).vibratoTemplate.hasVibrato()
-                && !box(client).vibrato.sliderDepth.visible), "Expected remove vibrato to turn set vibrato off");
+                && !box(client).vibrato.sliderDepth.isVisible()), "Expected remove vibrato to turn set vibrato off");
         context.runOnClient(client -> assertTogglesFit(client, box(client)));
         clickIn(context, box -> box.vibrato.button, 0.5);
         check(context.computeOnClient(client -> !box(client).removeVibrato && box(client).vibratoTemplate.hasVibrato()),
@@ -414,7 +415,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         clickIn(context, box -> box.buttonApply, 0.5);
         context.runOnClient(client -> {
             GuiMusicSheet sheet = sheet(client);
-            check(!box(client).visible, "Expected apply to close the box");
+            check(!box(client).isVisible(), "Expected apply to close the box");
             for (int[] moved : new int[][]{{12, 63}, {15, 65}}) {
                 NoteEvent note = noteAt(sheet, moved[0], moved[1]);
                 check(note != null, "Expected the selected note on beat " + moved[0] + " shifted to pitch " + moved[1]);
@@ -446,7 +447,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         clickIn(context, box -> box.buttonPitchUp, 0.5);
         clickIn(context, box -> box.vibrato.button, 0.5);
         clickIn(context, box -> box.buttonCancel, 0.5);
-        check(!context.computeOnClient(client -> box(client).visible), "Expected cancel to close the box");
+        check(!context.computeOnClient(client -> box(client).isVisible()), "Expected cancel to close the box");
         assertRectangleNotesUntouched(context, "cancel");
 
         openEditBox(context);
@@ -454,14 +455,14 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
                 && pitchShift(box(client)) == 0), "Expected the box to reopen with nothing chosen");
         clickIn(context, box -> box.buttonPitchUp, 0.5);
         clickAt(context, 2, 2, InputConstants.MOUSE_BUTTON_LEFT);
-        check(!context.computeOnClient(client -> box(client).visible), "Expected a click outside to close the box");
+        check(!context.computeOnClient(client -> box(client).isVisible()), "Expected a click outside to close the box");
         assertRectangleNotesUntouched(context, "a click outside");
 
         // Pressing set vibrato a second time takes its sliders away, so applying sets no vibrato.
         openEditBox(context);
         clickIn(context, box -> box.vibrato.button, 0.5);
         clickIn(context, box -> box.vibrato.button, 0.5);
-        check(!context.computeOnClient(client -> box(client).vibrato.sliderDepth.visible), "Expected a second press to hide the vibrato sliders");
+        check(!context.computeOnClient(client -> box(client).vibrato.sliderDepth.isVisible()), "Expected a second press to hide the vibrato sliders");
         clickIn(context, box -> box.buttonApply, 0.5);
         assertRectangleNotesUntouched(context, "applying with set vibrato pressed twice");
         check(context.computeOnClient(client -> sheet(client).undoStack.size()) == undosBefore,
@@ -473,9 +474,9 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         setUpRectangleNotes(context);
         openEditBox(context);
         pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
-        check(context.computeOnClient(client -> box(client).visible), "Expected a key that leaves the selection to keep the edit box open");
+        check(context.computeOnClient(client -> box(client).isVisible()), "Expected a key that leaves the selection to keep the edit box open");
         pressKey(context, InputConstants.KEY_A, 0, InputConstants.MOD_CONTROL);
-        check(context.computeOnClient(client -> !box(client).visible && !sheet(client).rectSelection),
+        check(context.computeOnClient(client -> !box(client).isVisible() && !sheet(client).rectSelection),
                 "Expected Ctrl+A to select the whole sheet and close the edit box");
         assertRectangleNotesUntouched(context, "Ctrl+A with the edit box open");
     }
@@ -647,7 +648,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             GuiMusicSheet sheet = sheet(client);
             sheet.rectSelection = false;
             sheet.layoutSelectionButtons();
-            check(!move(sheet).visible, "Expected no move handle on a plain selection");
+            check(!move(sheet).isVisible(), "Expected no move handle on a plain selection");
         });
     }
 
@@ -698,6 +699,28 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
         context.runOnClient(client -> sheet(client).resetZoom());
         check(beats.equals(view[2] + "-" + view[2]),
                 "Expected a vertical right drag at the grid's right edge to select only the last whole beat " + view[2] + ", got " + beats);
+    }
+
+    // A button the edit button ignores still lands on it, so a right press there does not start a new selection on the grid below.
+    private static void assertRightPressOnEditButtonKeepsSelection(ClientGameTestContext context) {
+        setUpRectangleNotes(context);
+        int[] center = context.computeOnClient(client -> {
+            GuiMusicSheet sheet = sheet(client);
+            sheet.setSliderPos(0);
+            sheet.setNoteRowOffset(12);
+            sheet.layoutSelectionButtons();
+            AbstractWidget edit = edit(sheet);
+            int x = edit.getX() + SIZE / 2;
+            int y = edit.getY() + SIZE / 2;
+            check(edit.isMouseOver(x, y) && x > gridLeft(sheet) && x < gridRight(sheet) && y > gridTop(sheet) && y < gridBottom(sheet),
+                    "Expected the edit button to take presses inside the grid");
+            return new int[]{x, y};
+        });
+        String before = selection(context);
+        clickAt(context, center[0], center[1], InputConstants.MOUSE_BUTTON_RIGHT);
+        check(selection(context).equals(before), "Expected a right press on the edit button to keep the selection " + before + ", got " + selection(context));
+        check(!context.computeOnClient(client -> box(client).isVisible()), "Expected a right press not to open the selection edit box");
+        assertRectangleNotesUntouched(context, "a right press on the edit button");
     }
 
     // A dragged note or rectangle keeps following the cursor outside the grid, stopping where its own edge meets the grid's.
@@ -822,14 +845,14 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             return new int[]{edit.getX() + SIZE / 2, edit.getY() + SIZE / 2};
         });
         clickAt(context, center[0], center[1], InputConstants.MOUSE_BUTTON_LEFT);
-        check(context.computeOnClient(client -> box(client).visible), "Expected the edit button to open the selection edit box");
+        check(context.computeOnClient(client -> box(client).isVisible()), "Expected the edit button to open the selection edit box");
     }
 
     // Clicks a control of the open selection edit box, at a fraction of its width from its left edge.
     private static void clickIn(ClientGameTestContext context, Function<GuiMusicSheet.SelectionEditBox, AbstractWidget> control, double fraction) {
         double[] point = context.computeOnClient(client -> {
             AbstractWidget widget = control.apply(box(client));
-            check(widget.visible, "Expected the box control to be shown before clicking it");
+            check(widget.isVisible(), "Expected the box control to be shown before clicking it");
             return new double[]{widget.getX() + Math.min(fraction * widget.getWidth(), widget.getWidth() - 1), widget.getY() + widget.getHeight() / 2.0};
         });
         clickAt(context, point[0], point[1], InputConstants.MOUSE_BUTTON_LEFT);
@@ -840,7 +863,7 @@ public final class MusicSheetSelectionClientTest implements FabricClientGameTest
             GuiMusicSheet sheet = sheet(client);
             sheet.layoutSelectionButtons();
             AbstractWidget move = move(sheet);
-            check(move.visible, "Expected a move handle on the rectangular selection");
+            check(move.isVisible(), "Expected a move handle on the rectangular selection");
             return new int[]{move.getX() + SIZE / 2, move.getY() + SIZE / 2};
         });
     }

@@ -27,10 +27,19 @@ final class MusicClientTests {
     }
 
     static void pressKey(ClientGameTestContext context, int scanCode, int keyCode, int modifiers) {
+        sendKeyPress(context, scanCode, keyCode, modifiers, false);
+    }
+
+    // An auto-repeat of a held key, which reaches the screen even for keys Minecraft takes on the first press
+    static void repeatKey(ClientGameTestContext context, int scanCode, int keyCode, int modifiers) {
+        sendKeyPress(context, scanCode, keyCode, modifiers, true);
+    }
+
+    private static void sendKeyPress(ClientGameTestContext context, int scanCode, int keyCode, int modifiers, boolean repeat) {
         context.runOnClient(client -> {
             Screen screen = client.gui.screen();
             if (screen != null) {
-                screen.keyPressed(new KeyEvent(scanCode, keyCode == 0 ? SDLKeyboard.SDL_GetKeyFromScancode(scanCode, (short) modifiers, false) : keyCode, modifiers));
+                screen.keyPressed(new KeyEvent(scanCode, keyCode == 0 ? SDLKeyboard.SDL_GetKeyFromScancode(scanCode, (short) modifiers, false) : keyCode, modifiers, repeat));
             }
         });
         context.waitTick();
@@ -40,7 +49,7 @@ final class MusicClientTests {
         context.runOnClient(client -> {
             Screen screen = client.gui.screen();
             if (screen != null) {
-                screen.keyReleased(new KeyEvent(scanCode, keyCode == 0 ? SDLKeyboard.SDL_GetKeyFromScancode(scanCode, (short) modifiers, false) : keyCode, modifiers));
+                screen.keyReleased(new KeyEvent(scanCode, keyCode == 0 ? SDLKeyboard.SDL_GetKeyFromScancode(scanCode, (short) modifiers, false) : keyCode, modifiers, false));
             }
         });
         context.waitTick();

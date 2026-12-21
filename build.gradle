@@ -7,7 +7,7 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.16' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
     id 'com.github.spotbugs' version '6.5.9' apply false
     id 'org.sonarqube' version '7.3.1.8318'
 }

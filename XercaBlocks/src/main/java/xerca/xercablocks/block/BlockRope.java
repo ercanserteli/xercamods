@@ -9,7 +9,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.PipeBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.MapColor;
@@ -39,7 +39,7 @@ public class BlockRope extends PipeBlock {
 
     public BlockRope(Properties properties) {
         // PipeBlock's constructor takes the full width in pixels since 1.21.5 (was an apothem in block units).
-        super(4.0F, properties.mapColor(MapColor.WOOL).noOcclusion().sound(SoundType.WOOL).pushReaction(PushReaction.PUSH_PULL));
+        super(4.0F, properties.mapColor(MapColor.WOOL).noOcclusion().sound(BlockSoundSets.WOOL).pushReaction(PushReaction.PUSH_PULL));
         registerDefaultState(stateDefinition.any()
                 .setValue(NORTH, false)
                 .setValue(EAST, false)

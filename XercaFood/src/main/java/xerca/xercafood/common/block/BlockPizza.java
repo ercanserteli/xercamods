@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -40,7 +40,7 @@ public class BlockPizza extends Block {
     };
 
     public BlockPizza(BlockPizza.Ingredient slot1, BlockPizza.Ingredient slot2, BlockPizza.Ingredient slot3) {
-        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey(blockName(slot1, slot2, slot3))).sound(SoundType.WOOL).strength(0.5F));
+        super(Properties.of().setId(xerca.xercafood.common.Mod.blockKey(blockName(slot1, slot2, slot3))).sound(BlockSoundSets.WOOL).strength(0.5F));
         this.hungerPerBite = 1 + (slot1 == Ingredient.EMPTY ? 0 : 1) + (slot2 == Ingredient.EMPTY ? 0 : 1) + (slot3 == Ingredient.EMPTY ? 0 : 1);
     }
 

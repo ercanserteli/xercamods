@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.IMEPreeditOverlay;
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.*;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -384,8 +384,9 @@ public class GuiMusicSheet extends Screen {
 
     // ---- Super call wrappers for SheetInputHandler ----
 
+    // A widget takes every press on it, even with a button it ignores, so the press never reaches the grid below
     boolean callSuperMouseClicked(double x, double y, int btn) {
-        return super.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(btn, 0)), false);
+        return super.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(btn, 0)), false) || getChildAt(x, y).isPresent();
     }
 
     boolean callSuperMouseDragged(double x, double y, int btn, double dx, double dy) {
@@ -393,11 +394,11 @@ public class GuiMusicSheet extends Screen {
     }
 
     void callSuperKeyPressed(int key, int scan, int mods) {
-        super.keyPressed(new KeyEvent(key, scan, mods));
+        super.keyPressed(new KeyEvent(key, scan, mods, false));
     }
 
     void callSuperKeyReleased(int key, int scan, int mods) {
-        super.keyReleased(new KeyEvent(key, scan, mods));
+        super.keyReleased(new KeyEvent(key, scan, mods, false));
     }
 
     void callSuperCharTyped(int codePoint) {
@@ -717,8 +718,8 @@ public class GuiMusicSheet extends Screen {
         this.selectionEditBox = this.addWidget(new SelectionEditBox());
         this.buttonEditSelection = this.addRenderableWidget(new SelectionEditButton(button ->
                 requireWidget(selectionEditBox, "selectionEditBox").appear(button.getX(), button.getY() + button.getHeight() + 1)));
-        // Not a child, since SheetInputHandler handles the presses that drag the selection from it
-        this.buttonMoveSelection = this.addRenderableOnly(new SelectionMoveHandle());
+        // Not a child, since SheetInputHandler handles the presses that drag the selection from it; drawn by extractSheetWidgets
+        this.buttonMoveSelection = new SelectionMoveHandle();
 
         this.buttonHelp = this.addRenderableWidget(Button.builder(Component.literal("?"), button -> toggleHelp()).
                 bounds(noteImageLeftX + NOTE_REGION_RIGHT + 30, noteImageY + BPM_BUT_Y, 20, 20).build());
@@ -794,56 +795,56 @@ public class GuiMusicSheet extends Screen {
             var buttonSign = requireWidget(this.buttonSign, "buttonSign");
             var buttonCancel = requireWidget(this.buttonCancel, "buttonCancel");
             var buttonFinalize = requireWidget(this.buttonFinalize, "buttonFinalize");
-            buttonSign.visible = !this.gettingSigned;
+            buttonSign.setVisible(!this.gettingSigned);
             buttonSign.active = !this.helpOn && notRecording;
-            buttonCancel.visible = this.gettingSigned;
-            buttonFinalize.visible = this.gettingSigned;
+            buttonCancel.setVisible(this.gettingSigned);
+            buttonFinalize.setVisible(this.gettingSigned);
             buttonFinalize.active = !this.noteTitle.isBlank();
         }
-        bpmUp.visible = showNormal && editable;
-        bpmDown.visible = bpmUp.visible;
+        bpmUp.setVisible(showNormal && editable);
+        bpmDown.setVisible(bpmUp.isVisible());
         bpmUp.active = notRecording;
         bpmDown.active = bpmUp.active;
-        buttonPreview.visible = showNormal;
+        buttonPreview.setVisible(showNormal);
         buttonPreview.active = notRecording;
-        buttonLockPrevIns.visible = showNormal;
+        buttonLockPrevIns.setVisible(showNormal);
         buttonLockPrevIns.active = editable && notRecording;
-        sliderSheetVolume.visible = showNormal;
+        sliderSheetVolume.setVisible(showNormal);
         sliderSheetVolume.active = editable && notRecording;
-        noteEditBox.visible = false;
+        noteEditBox.setVisible(false);
         noteEditBox.active = false;
-        markerEditBox.visible = false;
+        markerEditBox.setVisible(false);
         markerEditBox.active = false;
-        brushEffectBox.visible = false;
+        brushEffectBox.setVisible(false);
         brushEffectBox.active = false;
-        selectionEditBox.visible = false;
+        selectionEditBox.setVisible(false);
         selectionEditBox.active = false;
-        octaveDown.visible = showNormal;
-        octaveUp.visible = showNormal;
-        sliderTime.visible = showNormal;
+        octaveDown.setVisible(showNormal);
+        octaveUp.setVisible(showNormal);
+        sliderTime.setVisible(showNormal);
         sliderTime.active = notRecording;
-        hlUp.visible = showNormal && editable;
+        hlUp.setVisible(showNormal && editable);
         hlUp.active = editable && notRecording;
-        hlDown.visible = showNormal && editable;
+        hlDown.setVisible(showNormal && editable);
         hlDown.active = editable && notRecording;
-        sliderNoteVolume.visible = !hideForHelp && !hideForGlissando && !this.isSigned && !this.gettingSigned;
-        sliderNoteVolume.active = sliderNoteVolume.visible && notRecording;
-        buttonBrushEffect.visible = sliderNoteVolume.visible;
+        sliderNoteVolume.setVisible(!hideForHelp && !hideForGlissando && !this.isSigned && !this.gettingSigned);
+        sliderNoteVolume.active = sliderNoteVolume.isVisible() && notRecording;
+        buttonBrushEffect.setVisible(sliderNoteVolume.isVisible());
         buttonBrushEffect.active = sliderNoteVolume.active;
-        buttonHelp.visible = !this.isSigned && !this.gettingSigned && !helpOn;
-        buttonHelp.active = buttonHelp.visible && notRecording;
-        buttonResetZoom.visible = buttonHelp.visible;
-        buttonResetZoom.active = buttonResetZoom.visible && notRecording && zoomLevel != 0;
-        buttonZoomIn.visible = buttonResetZoom.visible;
-        buttonZoomOut.visible = buttonResetZoom.visible;
-        buttonZoomIn.active = buttonZoomIn.visible && notRecording && zoomLevel < MAX_ZOOM_LEVEL;
-        buttonZoomOut.active = buttonZoomOut.visible && notRecording && zoomLevel > 0;
-        buttonControls.visible = buttonHelp.visible;
-        buttonControls.active = buttonControls.visible && notRecording;
-        buttonHideNeighbors.visible = showNormal && !this.neighborNotes.isEmpty();
+        buttonHelp.setVisible(!this.isSigned && !this.gettingSigned && !helpOn);
+        buttonHelp.active = buttonHelp.isVisible() && notRecording;
+        buttonResetZoom.setVisible(buttonHelp.isVisible());
+        buttonResetZoom.active = buttonResetZoom.isVisible() && notRecording && zoomLevel != 0;
+        buttonZoomIn.setVisible(buttonResetZoom.isVisible());
+        buttonZoomOut.setVisible(buttonResetZoom.isVisible());
+        buttonZoomIn.active = buttonZoomIn.isVisible() && notRecording && zoomLevel < MAX_ZOOM_LEVEL;
+        buttonZoomOut.active = buttonZoomOut.isVisible() && notRecording && zoomLevel > 0;
+        buttonControls.setVisible(buttonHelp.isVisible());
+        buttonControls.active = buttonControls.isVisible() && notRecording;
+        buttonHideNeighbors.setVisible(showNormal && !this.neighborNotes.isEmpty());
         buttonHideNeighbors.active = notRecording;
-        buttonRecord.visible = showNormal && !this.isSigned;
-        buttonRecord.active = buttonRecord.visible && (this.recording || this.preRecording || !this.previewing);
+        buttonRecord.setVisible(showNormal && !this.isSigned);
+        buttonRecord.active = buttonRecord.isVisible() && (this.recording || this.preRecording || !this.previewing);
     }
 
     // Enters glissando placement with the source note already picked, awaiting its target points
@@ -860,10 +861,10 @@ public class GuiMusicSheet extends Screen {
     }
 
     boolean isEditBoxUnderMouse(double mouseX, double mouseY) {
-        return (noteEditBox != null && noteEditBox.visible && noteEditBox.isMouseOver(mouseX, mouseY))
-                || (markerEditBox != null && markerEditBox.visible && markerEditBox.isMouseOver(mouseX, mouseY))
-                || (brushEffectBox != null && brushEffectBox.visible && brushEffectBox.isMouseOver(mouseX, mouseY))
-                || (selectionEditBox != null && selectionEditBox.visible && selectionEditBox.isMouseOver(mouseX, mouseY));
+        return (noteEditBox != null && noteEditBox.isVisible() && noteEditBox.isMouseOver(mouseX, mouseY))
+                || (markerEditBox != null && markerEditBox.isVisible() && markerEditBox.isMouseOver(mouseX, mouseY))
+                || (brushEffectBox != null && brushEffectBox.isVisible() && brushEffectBox.isMouseOver(mouseX, mouseY))
+                || (selectionEditBox != null && selectionEditBox.isVisible() && selectionEditBox.isMouseOver(mouseX, mouseY));
     }
 
     // A note is selected when it lies wholly inside the selection's beats, and for a rectangle also inside its pitch range
@@ -912,10 +913,10 @@ public class GuiMusicSheet extends Screen {
         var edit = requireWidget(buttonEditSelection, "buttonEditSelection");
         var move = requireWidget(buttonMoveSelection, "buttonMoveSelection");
         boolean show = !isSigned && !gettingSigned && !helpOn && !glissandoMode && editCursor != editCursorEnd;
-        edit.visible = show;
+        edit.setVisible(show);
         edit.active = show;
-        move.visible = show && rectSelection;
-        move.active = move.visible;
+        move.setVisible(show && rectSelection);
+        move.active = move.isVisible();
         if (!show) {
             return;
         }
@@ -929,7 +930,7 @@ public class GuiMusicSheet extends Screen {
         int top = rectSelection ? noteToPixelY(rectSelectNoteTop) : gridTop;
         int y = Math.clamp(top - size, gridTop, noteImageY + NOTE_REGION_BOTTOM - size);
         int editX = right - size;
-        if (move.visible) {
+        if (move.isVisible()) {
             // Leaves room right of the handle for the edit button, so the two never overlap
             int moveX = Math.clamp((left + right - size) / 2, gridLeft, gridRight - 2 * size - 1);
             move.setPosition(moveX, y);
@@ -1400,13 +1401,20 @@ public class GuiMusicSheet extends Screen {
         }
     }
 
+    private void extractSheetWidgets(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
+        requireWidget(this.buttonMoveSelection, "buttonMoveSelection").extractRenderState(guiGraphics);
+    }
+
     @Override
-    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
         // Rendering is handled in render()
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         Matrix3x2fStack stack = guiGraphics.pose();
         renderMouseX = mouseX;
         renderMouseY = mouseY;
@@ -1474,8 +1482,8 @@ public class GuiMusicSheet extends Screen {
             }
         }
 
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, NOTE_GUI_LEFT_TEXTURE, noteImageLeftX, noteImageY + 7, NOTE_IMAGE_LEFT_TEX_X, NOTE_IMAGE_LEFT_TEX_Y, NOTE_IMAGE_LEFT_WIDTH, NOTE_IMAGE_LEFT_HEIGHT, 256, 256);
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, NOTE_GUI_TEXTURES, noteImageX, noteImageY, NOTE_IMAGE_TEX_X, NOTE_IMAGE_TEX_Y, NOTE_IMAGE_WIDTH, NOTE_IMAGE_HEIGHT, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, NOTE_GUI_LEFT_TEXTURE, noteImageLeftX, noteImageY + 7, NOTE_IMAGE_LEFT_TEX_X, NOTE_IMAGE_LEFT_TEX_Y, NOTE_IMAGE_LEFT_WIDTH, NOTE_IMAGE_LEFT_HEIGHT, 256, 256);
+        guiGraphics.blit(GuiPipeline.TEXTURED, NOTE_GUI_TEXTURES, noteImageX, noteImageY, NOTE_IMAGE_TEX_X, NOTE_IMAGE_TEX_Y, NOTE_IMAGE_WIDTH, NOTE_IMAGE_HEIGHT, 256, 256);
         if (gettingSigned) {
             drawSigning(guiGraphics);
         } else if (!helpOn) {
@@ -1607,12 +1615,15 @@ public class GuiMusicSheet extends Screen {
 
         layoutSelectionButtons();
         // Widgets under an open edit box must not show hover, since clicks there go to the box.
-        boolean editBoxUnderMouse = isEditBoxUnderMouse(mouseX, mouseY);
-        super.extractRenderState(guiGraphics, editBoxUnderMouse ? -1 : mouseX, editBoxUnderMouse ? -1 : mouseY, partialTicks);
-        requireWidget(this.noteEditBox, "noteEditBox").extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
-        requireWidget(this.markerEditBox, "markerEditBox").extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
-        requireWidget(this.brushEffectBox, "brushEffectBox").extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
-        requireWidget(this.selectionEditBox, "selectionEditBox").extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        if (isEditBoxUnderMouse(mouseX, mouseY)) {
+            guiGraphics.extractWithoutMouse(() -> extractSheetWidgets(guiGraphics));
+        } else {
+            extractSheetWidgets(guiGraphics);
+        }
+        requireWidget(this.noteEditBox, "noteEditBox").extractRenderState(guiGraphics);
+        requireWidget(this.markerEditBox, "markerEditBox").extractRenderState(guiGraphics);
+        requireWidget(this.brushEffectBox, "brushEffectBox").extractRenderState(guiGraphics);
+        requireWidget(this.selectionEditBox, "selectionEditBox").extractRenderState(guiGraphics);
 
         if (!helpOn && requireWidget(this.buttonHelp, "buttonHelp").isHovered()) {
             guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.helpTooltip"), mouseX, mouseY);
@@ -2607,7 +2618,7 @@ public class GuiMusicSheet extends Screen {
 
     // A hidden widget keeps the hover it had when it was last drawn
     private static boolean isShownAndHovered(AbstractWidget widget) {
-        return widget.visible && widget.isHovered();
+        return widget.isVisible() && widget.isHovered();
     }
 
     private record GlissandoPreviewPoint(int beatIndex, byte interval) {
@@ -2657,9 +2668,9 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
             int yTexStartNew = preRender();
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, resourceLocation, this.getX(), this.getY(), this.xTexStart, yTexStartNew, this.width, this.height, this.texWidth, this.texHeight);
+            guiGraphics.blit(GuiPipeline.TEXTURED, resourceLocation, this.getX(), this.getY(), this.xTexStart, yTexStartNew, this.width, this.height, this.texWidth, this.texHeight);
         }
     }
 
@@ -2676,7 +2687,7 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
             int x = getX();
             int y = getY();
             int border = (active && isHovered) ? 0xFFFFFFFF : 0xFF000000;
@@ -2826,7 +2837,7 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics) {
             if (!instrumentStack.isEmpty()) {
                 guiGraphics.item(instrumentStack, getX(), getY());
             }
@@ -2836,7 +2847,7 @@ public class GuiMusicSheet extends Screen {
             }
 
             if (prevInsLocked) {
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, LOCK_TEXTURE, getX() + 1, getY(), 0, 0, 5, 7, 5, 7);
+                guiGraphics.blit(GuiPipeline.TEXTURED, LOCK_TEXTURE, getX() + 1, getY(), 0, 0, 5, 7, 5, 7);
             }
         }
     }
@@ -3003,9 +3014,9 @@ public class GuiMusicSheet extends Screen {
         private void updateControls() {
             vibrato.refresh();
             boolean glissando = hasGlissandoRow();
-            buttonClearGlissando.visible = glissando;
+            buttonClearGlissando.setVisible(glissando);
             buttonClearGlissando.active = glissando;
-            buttonAddGlissando.visible = !glissando;
+            buttonAddGlissando.setVisible(!glissando);
             buttonAddGlissando.active = !glissando;
             this.height = boxHeight();
             this.setY(Math.max(0, Math.min(getY(), GuiMusicSheet.this.height - height)));
@@ -3106,7 +3117,9 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX();
+            int mouseY = guiGraphics.mouseY();
             if (this.visible && event != null) {
                 guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
                 Minecraft minecraft = Minecraft.getInstance();
@@ -3121,14 +3134,14 @@ public class GuiMusicSheet extends Screen {
                 vibrato.renderPreview(guiGraphics, event.volume);
 
                 for (AbstractWidget widget : children) {
-                    widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+                    widget.extractRenderState(guiGraphics);
                 }
 
                 if (buttonPrev.isHovered()) {
                     guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.previewNoteTooltip"), mouseX, mouseY);
                 } else if (buttonExit.isHovered()) {
                     guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.closeNoteTooltip"), mouseX, mouseY);
-                } else if (buttonClearGlissando.visible && buttonClearGlissando.isHovered()) {
+                } else if (buttonClearGlissando.isVisible() && buttonClearGlissando.isHovered()) {
                     guiGraphics.setTooltipForNextFrame(font, Component.translatable("note.glissando.clearTooltip"), mouseX, mouseY);
                 } else if (isOverGlissandoRow(mouseX, mouseY)) {
                     guiGraphics.setComponentTooltipForNextFrame(font, glissandoTooltip(), mouseX, mouseY);
@@ -3180,7 +3193,7 @@ public class GuiMusicSheet extends Screen {
                 }
 
                 for (AbstractWidget widget : children) {
-                    if (widget.visible
+                    if (widget.isVisible()
                             && mouseX >= widget.getX() && mouseX < widget.getX() + widget.getWidth() &&
                             mouseY >= widget.getY() && mouseY < widget.getY() + widget.getHeight()) {
                         if (widget instanceof BetterSlider slider) {
@@ -3205,7 +3218,7 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
             // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
-            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.isVisible()) {
                 draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;
@@ -3290,7 +3303,7 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
             if (this.visible && marker != null) {
                 guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
                 Minecraft minecraft = Minecraft.getInstance();
@@ -3306,7 +3319,7 @@ public class GuiMusicSheet extends Screen {
                 guiGraphics.text(font, duration + " beats", getX() + 5, getY() + 18, 0xFF333333, false);
 
                 for (AbstractWidget widget : children) {
-                    widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+                    widget.extractRenderState(guiGraphics);
                 }
             }
         }
@@ -3378,7 +3391,7 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
             // The drag stays with the slider that was pressed, so slipping onto the other one does not move it
-            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.isVisible()) {
                 draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;
@@ -3463,13 +3476,15 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX();
+            int mouseY = guiGraphics.mouseY();
             guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
             Font font = Minecraft.getInstance().font;
             guiGraphics.text(font, getMessage(), getX() + 5, getY() + TITLE_Y, 0xFF333333, false);
             vibrato.renderPreview(guiGraphics, brushNoteVolume());
             for (AbstractWidget widget : children) {
-                widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+                widget.extractRenderState(guiGraphics);
             }
 
             Component tooltip = buttonExit.isHovered() ? Component.translatable("note.closeNoteTooltip") : vibrato.hoveredTooltip();
@@ -3504,7 +3519,7 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
             // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
-            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.isVisible()) {
                 draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;
@@ -3657,7 +3672,7 @@ public class GuiMusicSheet extends Screen {
             vibrato.refresh();
             buttonSetVolume.setMessage(toggleLabel("note.selectionEdit.setVolume", setVolume));
             buttonRemoveVibrato.setMessage(toggleLabel("note.selectionEdit.removeVibrato", removeVibrato));
-            sliderVolume.visible = setVolume;
+            sliderVolume.setVisible(setVolume);
             sliderVolume.active = setVolume;
             int rows = setVolume ? 4 : 3;
             height = FIRST_ROW_Y + rows * ROW_HEIGHT + vibrato.height() + ACTION_BUTTON_HEIGHT + BOTTOM_PADDING;
@@ -3725,14 +3740,16 @@ public class GuiMusicSheet extends Screen {
         }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+            int mouseX = guiGraphics.mouseX();
+            int mouseY = guiGraphics.mouseY();
             guiGraphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFFEEEEEE);
             Font font = Minecraft.getInstance().font;
             guiGraphics.text(font, Component.translatable("note.selectionEdit.title", selectedNotes().size()),
                     getX() + 5, getY() + TITLE_Y, 0xFF333333, false);
             vibrato.renderPreview(guiGraphics, chosenVolume());
             for (AbstractWidget widget : children) {
-                widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+                widget.extractRenderState(guiGraphics);
             }
 
             Component tooltip = sliderPitch.isHovered() ? Component.translatable("note.selectionEdit.pitchTooltip") : vibrato.hoveredTooltip();
@@ -3767,7 +3784,7 @@ public class GuiMusicSheet extends Screen {
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
             // The drag stays with the slider that was pressed, so slipping onto a neighboring one does not move it
-            if (draggedSlider != null && draggedSlider.active && draggedSlider.visible) {
+            if (draggedSlider != null && draggedSlider.active && draggedSlider.isVisible()) {
                 draggedSlider.mouseDragged(event, deltaX, deltaY);
             }
             return true;

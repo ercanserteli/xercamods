@@ -195,8 +195,8 @@ public final class MusicControlsClientTest implements FabricClientGameTest {
 
         // Minecraft takes the fullscreen and screenshot keys before any screen, so a held one's repeats bind nothing either.
         pressChangeButton(context, MusicControl.PREVIEW);
-        pressKey(context, InputConstants.KEY_F11, 0, 0);
-        pressKey(context, InputConstants.KEY_F2, 0, 0);
+        repeatKey(context, InputConstants.KEY_F11, 0, 0);
+        repeatKey(context, InputConstants.KEY_F2, 0, 0);
         check(selected(context) == MusicControl.PREVIEW && binding(context, MusicControl.PREVIEW).equals(MusicControl.PREVIEW.defaultBinding()),
                 "Expected the fullscreen and screenshot keys not to bind");
         clickControls(context, InputConstants.MOUSE_BUTTON_LEFT);

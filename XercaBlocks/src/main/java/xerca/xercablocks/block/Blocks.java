@@ -6,8 +6,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 import xerca.xercablocks.Mod;
 
 import java.util.LinkedHashMap;
@@ -58,9 +59,9 @@ public final class Blocks {
     private static final Map<String, Block> CARVED_WOODS = new LinkedHashMap<>();
 
     public static final Block BLOCK_LEATHER = register("block_leather",
-            new Block(properties("block_leather").ignitedByLava().mapColor(DyeColor.YELLOW).sound(SoundType.WOOL).strength(1.0f)));
+            new Block(properties("block_leather").ignitedByLava().mapColor(MapColor.DYE_TO_DEFAULT_COLOR.yellow()).sound(BlockSoundSets.WOOL).strength(1.0f)));
     public static final Block BLOCK_STRAW = register("block_straw",
-            new Block(properties("block_straw").ignitedByLava().mapColor(DyeColor.YELLOW).sound(SoundType.GRASS).strength(0.8f)));
+            new Block(properties("block_straw").ignitedByLava().mapColor(MapColor.DYE_TO_DEFAULT_COLOR.yellow()).sound(BlockSoundSets.GRASS).strength(0.8f)));
     public static final Block BLOCK_BOOKCASE = register("block_bookcase", new BlockFunctionalBookcase(properties("block_bookcase")));
     public static final Block ROPE = register("rope", new BlockRope(properties("rope")));
     public static final Block CARVING_STATION = register("carving_station", new BlockCarvingStation(properties("carving_station")));

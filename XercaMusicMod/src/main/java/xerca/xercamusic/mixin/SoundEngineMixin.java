@@ -2,7 +2,6 @@ package xerca.xercamusic.mixin;
 
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
-import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,7 +15,7 @@ public abstract class SoundEngineMixin {
     @Inject(method = "calculatePitch", at = @At("HEAD"), cancellable = true)
     private void xercamusic$widenNotePitch(SoundInstance sound, CallbackInfoReturnable<Float> cir) {
         if (sound instanceof NoteSound) {
-            cir.setReturnValue(Mth.clamp(sound.getPitch(), NoteSound.MIN_PITCH, NoteSound.MAX_PITCH));
+            cir.setReturnValue(Math.clamp(sound.getPitch(), NoteSound.MIN_PITCH, NoteSound.MAX_PITCH));
         }
     }
 }

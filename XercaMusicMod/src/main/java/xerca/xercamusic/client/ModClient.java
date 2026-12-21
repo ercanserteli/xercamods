@@ -8,11 +8,14 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.sounds.SoundEvent;
@@ -93,7 +96,9 @@ public class ModClient implements ClientModInitializer {
     public static @Nullable NoteSound playNoteInRange(SoundEvent event, double x, double y, double z, SoundSource category, float volume, float pitch, int lengthTicks) {
         Minecraft minecraft = Minecraft.getInstance();
         NoteSound sound = new NoteSound(event, category, (float) x, (float) y, (float) z, volume, pitch, lengthTicks);
-        sound.getOrResolve(minecraft.getSoundManager());
+        if (!sound.resolveAndSelectSound(minecraft.getSoundManager())) {
+            return null;
+        }
         float range = Math.max(volume, 1.0f) * sound.getSound().getAttenuationDistance();
         if (minecraft.gameRenderer.mainCamera().position().distanceToSqr(x, y, z) > range * range) {
             return null;
@@ -124,8 +129,9 @@ public class ModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(MidiHandler::warmUp);
-        EntityRenderers.register(Entities.MUSIC_SPIRIT, new RenderNothingFactory());
-        BlockEntityRenderers.register(BlockEntities.MUSIC_BOX, MusicBoxRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Entities.MUSIC_SPIRIT, new RenderNothingFactory());
+        BlockEntityRenderers.register((WritableRegistry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+                BlockEntities.MUSIC_BOX, MusicBoxRenderer::new);
 
         ClientPlayNetworking.registerGlobalReceiver(ExportMusicPacket.PACKET_ID, new ExportMusicPacketHandler());
         ClientPlayNetworking.registerGlobalReceiver(ImportMusicPacket.PACKET_ID, new ImportMusicPacketHandler());

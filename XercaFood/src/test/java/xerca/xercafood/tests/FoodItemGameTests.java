@@ -2,6 +2,7 @@ package xerca.xercafood.tests;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -11,8 +12,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import xerca.xercafood.common.entity.Entities;
 import xerca.xercafood.common.item.Items;
 
 import java.util.List;
@@ -30,6 +34,19 @@ public class FoodItemGameTests {
         assertCompostingChance(helper, player, pos, List.of(Items.TEA_SEEDS, Items.TOMATO_SEEDS, Items.RICE_SEEDS), 30);
         assertCompostingChance(helper, player, pos, List.of(Items.TOMATO, Items.TEA_DRIED, Items.TEA_LEAF), 65);
         helper.succeed();
+    }
+
+    @GameTest
+    public void dispenserShootsTomato(GameTestHelper helper) {
+        BlockPos dispenserPos = new BlockPos(1, 2, 1);
+        helper.setBlock(dispenserPos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.EAST));
+        DispenserBlockEntity dispenser = helper.getBlockEntity(dispenserPos, DispenserBlockEntity.class);
+        dispenser.setItem(0, new ItemStack(Items.TOMATO, 2));
+        helper.setBlock(dispenserPos.above(), Blocks.REDSTONE_BLOCK);
+        helper.succeedWhen(() -> {
+            helper.assertEntityPresent(Entities.TOMATO);
+            GameTestHelpers.assertTrue(helper, dispenser.getItem(0).getCount() == 1, "Expected the dispenser to use one tomato");
+        });
     }
 
     // Each item starts an empty composter, then adds at most one layer with about the given chance

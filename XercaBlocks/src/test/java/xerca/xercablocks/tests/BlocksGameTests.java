@@ -616,8 +616,8 @@ public final class BlocksGameTests {
         stonecutterMenu.getSlot(0).container.setItem(0, oakLog.copy());
         stonecutterMenu.slotsChanged(stonecutterMenu.getSlot(0).container);
 
-        helper.assertTrue(carvingMenu.getNumberOfVisibleRecipes() > 0, Component.literal("Expected carving station menu to expose carving recipes"));
-        helper.assertTrue(stonecutterMenu.getNumberOfVisibleRecipes() == 0, Component.literal("Expected vanilla stonecutter to reject carving recipes"));
+        helper.assertTrue(!carvingMenu.getVisibleRecipes().isEmpty(), Component.literal("Expected carving station menu to expose carving recipes"));
+        helper.assertTrue(stonecutterMenu.getVisibleRecipes().isEmpty(), Component.literal("Expected vanilla stonecutter to reject carving recipes"));
 
         helper.assertTrue(carvingMenu.clickMenuButton(player, 0), Component.literal("Expected carving station menu to accept the first carving recipe selection"));
         helper.assertTrue(!carvingMenu.getSlot(1).getItem().isEmpty(),
@@ -647,8 +647,8 @@ public final class BlocksGameTests {
         stonecutterMenu.getSlot(0).container.setItem(0, stone.copy());
         stonecutterMenu.slotsChanged(stonecutterMenu.getSlot(0).container);
 
-        helper.assertTrue(carvingMenu.getNumberOfVisibleRecipes() == 0, Component.literal("Expected carving station to reject vanilla stonecutter inputs like stone"));
-        helper.assertTrue(stonecutterMenu.getNumberOfVisibleRecipes() > 0, Component.literal("Expected vanilla stonecutter to still show stonecutting recipes for stone"));
+        helper.assertTrue(carvingMenu.getVisibleRecipes().isEmpty(), Component.literal("Expected carving station to reject vanilla stonecutter inputs like stone"));
+        helper.assertTrue(!stonecutterMenu.getVisibleRecipes().isEmpty(), Component.literal("Expected vanilla stonecutter to still show stonecutting recipes for stone"));
 
         helper.assertTrue(stonecutterMenu.clickMenuButton(player, 0), Component.literal("Expected stonecutter to accept its first stonecutting recipe selection"));
         helper.assertTrue(!stonecutterMenu.getSlot(1).getItem().isEmpty(),

@@ -83,9 +83,9 @@ public final class MusicRegressionClientTest implements FabricClientGameTest {
         context.getInput().holdShift();
         mouseDown(context, beatX(grid, 10), startY, InputConstants.MOUSE_BUTTON_RIGHT);
         mouseDragTo(context, beatX(grid, 5), endY, InputConstants.MOUSE_BUTTON_RIGHT, -15, 30);
-        pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
+        repeatKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
         mouseDragTo(context, beatX(grid, 15), endY, InputConstants.MOUSE_BUTTON_RIGHT, 30, 0);
-        pressKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
+        repeatKey(context, InputConstants.KEY_LSHIFT, 0, InputConstants.MOD_SHIFT);
         mouseUp(context, beatX(grid, 15), endY, InputConstants.MOUSE_BUTTON_RIGHT);
         context.getInput().releaseShift();
 

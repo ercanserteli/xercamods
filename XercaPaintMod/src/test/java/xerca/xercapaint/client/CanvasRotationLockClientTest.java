@@ -126,7 +126,7 @@ public final class CanvasRotationLockClientTest implements FabricClientGameTest 
     private static void clickLockButton(ClientGameTestContext context, Class<?> screenClass) {
         double[] center = context.computeOnClient(client -> {
             RotationLockButton button = PaintClientTests.readField(client.gui.screen(), screenClass, "rotationLockButton");
-            check(button != null && button.visible && button.getWidth() == button.getHeight(),
+            check(button != null && button.isVisible() && button.getWidth() == button.getHeight(),
                     "Expected " + screenClass.getSimpleName() + " to show the square rotation lock button");
             return new double[]{button.getX() + button.getWidth() / 2.0D, button.getY() + button.getHeight() / 2.0D};
         });

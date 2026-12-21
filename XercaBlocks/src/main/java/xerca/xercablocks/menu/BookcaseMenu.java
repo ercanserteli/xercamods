@@ -56,13 +56,13 @@ public class BookcaseMenu extends AbstractContainerMenu {
         final int xSpacing = 18;
 
         for (int slot = 0; slot < 9; slot++) {
-            addSlot(new Slot(playerInventory, slot, 8 + slot * xSpacing, 142));
+            addSlot(new Slot(playerInventory, slot, 8 + slot * xSpacing, 142, Slot.Section.HOTBAR));
         }
 
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 int slot = 9 + row * 9 + column;
-                addSlot(new Slot(playerInventory, slot, 8 + column * xSpacing, 84 + row * 18));
+                addSlot(new Slot(playerInventory, slot, 8 + column * xSpacing, 84 + row * 18, Slot.Section.INVENTORY));
             }
         }
     }
@@ -113,7 +113,7 @@ public class BookcaseMenu extends AbstractContainerMenu {
 
     private static final class BookSlot extends Slot {
         private BookSlot(Container container, int slot, int x, int y) {
-            super(container, slot, x, y);
+            super(container, slot, x, y, Section.CONTAINER);
         }
 
         private static boolean isAllowedBook(ItemStack stack) {

@@ -111,7 +111,7 @@ public class BlockVat extends Block {
             entity.syncVelocity = true;
             level.addFreshEntity(entity);
             level.setBlockAndUpdate(blockPos, Blocks.VAT.defaultBlockState());
-            level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK.breakSound().orElseThrow().value(), SoundSource.BLOCKS, 1.0F, 1.0F);
             level.gameEvent(null, GameEvent.FLUID_PICKUP, blockPos);
         }
         return InteractionResult.SUCCESS;
@@ -121,7 +121,7 @@ public class BlockVat extends Block {
     public void randomTick(BlockState blockState, ServerLevel level, BlockPos blockPos, RandomSource random) {
         if (content == VatContent.MILK) {
             level.setBlockAndUpdate(blockPos, Blocks.VAT_CHEESE.defaultBlockState());
-            level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK_STEP, SoundSource.BLOCKS, 0.7F, 0.9F + level.getRandom().nextFloat() * 0.2f);
+            level.playSound(null, blockPos, SoundEvents.SLIME_BLOCK.stepSound().orElseThrow().value(), SoundSource.BLOCKS, 0.7F, 0.9F + level.getRandom().nextFloat() * 0.2f);
         }
     }
 }

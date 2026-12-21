@@ -80,16 +80,16 @@ public abstract class BetterSlider extends AbstractSliderButton {
 
     private double snapToNearest(double sliderValue) {
         if (stepSize <= 0D) {
-            return Mth.clamp(sliderValue, 0D, 1D);
+            return Math.clamp(sliderValue, 0D, 1D);
         }
 
-        sliderValue = Mth.lerp(Mth.clamp(sliderValue, 0D, 1D), minValue, maxValue);
+        sliderValue = Mth.lerp(Math.clamp(sliderValue, 0D, 1D), minValue, maxValue);
         sliderValue = (stepSize * Math.round(sliderValue / stepSize));
 
         if (minValue > maxValue) {
-            sliderValue = Mth.clamp(sliderValue, maxValue, minValue);
+            sliderValue = Math.clamp(sliderValue, maxValue, minValue);
         } else {
-            sliderValue = Mth.clamp(sliderValue, minValue, maxValue);
+            sliderValue = Math.clamp(sliderValue, minValue, maxValue);
         }
 
         return Mth.map(sliderValue, minValue, maxValue, 0D, 1D);

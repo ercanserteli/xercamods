@@ -3,13 +3,13 @@ package xerca.xercamusic.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.CommonComponents;
@@ -172,17 +172,19 @@ public class GuiInstrument extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
         // All rendering is handled in render()
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INS_GUI_TEXTURES, guiBaseX, guiBaseY, 0, 0, GUI_WIDTH, GUI_HEIGHT, 512, 512);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
+        guiGraphics.blit(GuiPipeline.TEXTURED, INS_GUI_TEXTURES, guiBaseX, guiBaseY, 0, 0, GUI_WIDTH, GUI_HEIGHT, 512, 512);
 
         for (int i = 0; i < buttonPushStates.length; i++) {
             if (buttonPushStates[i]) {
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INS_GUI_TEXTURES, keyX(i), keyY(i), 402, 11, GUI_KEY_WIDTH, GUI_KEY_HEIGHT, 512, 512);
+                guiGraphics.blit(GuiPipeline.TEXTURED, INS_GUI_TEXTURES, keyX(i), keyY(i), 402, 11, GUI_KEY_WIDTH, GUI_KEY_HEIGHT, 512, 512);
             }
         }
 
@@ -204,7 +206,7 @@ public class GuiInstrument extends Screen {
                 octaveHighlightX -= 4 * GUI_OCTAVE_WIDTH;
                 octaveHighlightY = guiBaseY + GUI_BOTTOM_KEYBOARD_TOP - 6;
             }
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INS_GUI_TEXTURES, octaveHighlightX, octaveHighlightY, 0, GUI_OCTAVE_HIGHLIGHT_Y, GUI_OCTAVE_HIGHLIGHT_WIDTH, GUI_OCTAVE_HIGHLIGHT_HEIGHT, 512, 512);
+            guiGraphics.blit(GuiPipeline.TEXTURED, INS_GUI_TEXTURES, octaveHighlightX, octaveHighlightY, 0, GUI_OCTAVE_HIGHLIGHT_Y, GUI_OCTAVE_HIGHLIGHT_WIDTH, GUI_OCTAVE_HIGHLIGHT_HEIGHT, 512, 512);
         }
 
         for (int i = 0; i < 8; i++) {
@@ -215,12 +217,12 @@ public class GuiInstrument extends Screen {
                     x -= 4 * GUI_OCTAVE_WIDTH;
                     y = guiBaseY + GUI_BOTTOM_KEYBOARD_TOP + 2;
                 }
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INS_GUI_TEXTURES, x, y, GUI_OCTAVE_BLOCK_X, GUI_OCTAVE_BLOCK_Y, GUI_OCTAVE_BLOCK_WIDTH, GUI_OCTAVE_BLOCK_HEIGHT, 512, 512);
+                guiGraphics.blit(GuiPipeline.TEXTURED, INS_GUI_TEXTURES, x, y, GUI_OCTAVE_BLOCK_X, GUI_OCTAVE_BLOCK_Y, GUI_OCTAVE_BLOCK_WIDTH, GUI_OCTAVE_BLOCK_HEIGHT, 512, 512);
             }
         }
 
         guiGraphics.centeredText(this.font, Integer.toString(ClientConfig.keyboardOctave()), octaveButtonX + 4, OCTAVE_BUTTON_Y + 14, 0xFFFFFFFF);
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        super.extractRenderState(guiGraphics);
     }
 
     private void renderKeyLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {

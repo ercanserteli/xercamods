@@ -30,7 +30,7 @@ final class CarvedCrimsonAnimationTestHelper {
             if ("xercablocks".equals(id.getNamespace()) && id.getPath().startsWith(OVERLAY_PREFIX)
                     && id.getPath().endsWith("_o")) {
                 for (int mip = 0; mip <= accessor.xercablocksTests$getMaxMipLevel(); mip++) {
-                    entry.getValue().uploadFirstFrame(atlas.getTexture(), mip);
+                    entry.getValue().uploadFirstFrame(atlas.getTexture().texture(), mip);
                 }
                 overlayCount++;
             }

@@ -300,8 +300,8 @@ public class EntityGrabHook extends Entity {
                 caught.hurtServer(serverLevel, this.damageSources().thrown(this, angler), 3.0F);
             }
         } else {
-            this.level().playSound(null, this, net.minecraft.sounds.SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 2.0F, pitch);
-            this.level().playSound(null, angler, net.minecraft.sounds.SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 1.0F, pitch);
+            this.level().playSound(null, this, net.minecraft.sounds.SoundEvents.CHAIN.hitSound().orElseThrow(), SoundSource.PLAYERS, 2.0F, pitch);
+            this.level().playSound(null, angler, net.minecraft.sounds.SoundEvents.CHAIN.hitSound().orElseThrow(), SoundSource.PLAYERS, 1.0F, pitch);
             this.level().playSound(null, angler, SoundEvents.HOOK_CLINK, SoundSource.PLAYERS, 0.25F, pitch);
         }
 

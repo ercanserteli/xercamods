@@ -36,6 +36,7 @@ public class GrabHookGameTests {
         Vec3 abs = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         player.setPos(abs.x, abs.y, abs.z);
         player.setYRot(0.0f);  // facing south (+Z)
+        player.setYHeadRot(0.0f);
         player.setXRot(0.0f);
         return player;
     }

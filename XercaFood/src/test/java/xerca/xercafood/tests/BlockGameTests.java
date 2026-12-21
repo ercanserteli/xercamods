@@ -377,7 +377,9 @@ public class BlockGameTests {
                 placedState,
                 helper.getLevel(),
                 teapotPos,
-                helper.getLevel().getBlockEntity(teapotPos)
+                helper.getLevel().getBlockEntity(teapotPos),
+                null,
+                ItemStack.EMPTY
         );
         assertTrue(helper, drops.size() == 1, "Expected placed teapot block to drop a single item");
         assertTrue(helper, drops.getFirst().is(Items.HOT_TEAPOT_4), "Expected placed teapot block to drop the matching hot teapot item");

@@ -116,7 +116,7 @@ abstract class VibratoControls {
         boolean on = target().hasVibrato();
         button.setMessage(buttonLabel(on));
         for (BetterSlider slider : new BetterSlider[]{sliderDepth, sliderRate, sliderDelay, sliderFade}) {
-            slider.visible = on;
+            slider.setVisible(on);
             slider.active = on;
         }
     }
@@ -135,13 +135,13 @@ abstract class VibratoControls {
     }
 
     @Nullable Component hoveredTooltip() {
-        if (sliderDepth.visible && sliderDepth.isHovered()) {
+        if (sliderDepth.isVisible() && sliderDepth.isHovered()) {
             return Component.translatable("note.vibrato.depthTooltip");
-        } else if (sliderRate.visible && sliderRate.isHovered()) {
+        } else if (sliderRate.isVisible() && sliderRate.isHovered()) {
             return Component.translatable("note.vibrato.rateTooltip");
-        } else if (sliderDelay.visible && sliderDelay.isHovered()) {
+        } else if (sliderDelay.isVisible() && sliderDelay.isHovered()) {
             return Component.translatable("note.vibrato.delayTooltip");
-        } else if (sliderFade.visible && sliderFade.isHovered()) {
+        } else if (sliderFade.isVisible() && sliderFade.isHovered()) {
             return Component.translatable("note.vibrato.fadeTooltip");
         }
         return null;

@@ -43,7 +43,7 @@ record ControlBinding(InputConstants.Key key, int modifiers) {
 
     boolean matchesKey(int scanCode, int keyCode, int eventModifiers) {
         return !isUnbound() && normalizeModifiers(eventModifiers) == modifiers
-                && key.equals(InputConstants.getKey(new KeyEvent(scanCode, keyCode, eventModifiers)));
+                && key.equals(InputConstants.getKey(new KeyEvent(scanCode, keyCode, eventModifiers, false)));
     }
 
     boolean matchesMouse(int button, int heldModifiers) {
